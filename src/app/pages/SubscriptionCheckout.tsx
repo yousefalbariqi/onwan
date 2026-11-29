@@ -12,13 +12,16 @@ type Quote = { checkout: ReturnType<typeof subscriptionCheckoutPolicy>; account:
 export const checkoutMoney = (value: number) => `${value.toLocaleString('en', { maximumFractionDigits: 2 })} ريال`;
 
 // Geidea popup: the browser only gets a session id; the server re-checks the order before publishing.
+// One download per script, shared by the early preload and the payment start.
+const scripts = new Map<string, Promise<void>>();
 function loadScript(src: string) {
-  return new Promise<void>((resolve, reject) => {
-    if ((window as any).GeideaCheckout || (window as any).GeideaExpressCheckout) return resolve();
+  if ((window as any).GeideaCheckout) return Promise.resolve();
+  if (!scripts.has(src)) scripts.set(src, new Promise<void>((resolve, reject) => {
     const tag = document.createElement('script'); tag.src = src; tag.async = true;
-    tag.onload = () => resolve(); tag.onerror = () => reject(new Error('تعذر تحميل صفحة الدفع.'));
+    tag.onload = () => resolve(); tag.onerror = () => { scripts.delete(src); reject(new Error('تعذر تحميل صفحة الدفع.')); };
     document.head.appendChild(tag);
-  });
+  }));
+  return scripts.get(src)!;
 }
 async function startGeideaPopup(src: string, sessionId: string, orderId: string, go: (path: string) => void, fail: (m: string) => void, container?: string) {
   const url = new URL(src); if (url.protocol !== 'https:' || !url.hostname.endsWith('geidea.net')) throw new Error('تعذر فتح رابط دفع آمن.');
@@ -31,7 +34,7 @@ async function startGeideaPopup(src: string, sessionId: string, orderId: string,
 
 export default function SubscriptionCheckout() {
   const navigate = useNavigate();
-  const { pageData, isAuthenticated, loadingPage, setAccount, saveDraft } = usePageContext();
+  const { pageData, isAuthenticated, loadingPage, setAccount, saveDraft, hasPendingChanges } = usePageContext();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -39,6 +42,7 @@ export default function SubscriptionCheckout() {
   const [busy, setBusy] = useState(false);
   const [embedded, setEmbedded] = useState(false);
   const running = useRef(false);
+  useEffect(() => { void loadScript('https://www.ksamerchant.geidea.net/hpp/geideaCheckout.min.js').catch(() => undefined); }, []);
   useEffect(() => { if (!loadingPage && !isAuthenticated) navigate('/login', { replace: true }); }, [loadingPage, isAuthenticated, navigate]);
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -58,7 +62,7 @@ export default function SubscriptionCheckout() {
     setMethod(chosen);
     running.current = true; setBusy(true); setError('');
     try {
-      await saveDraft();
+      if (hasPendingChanges()) await saveDraft();
       const result = await accountCall<{ checkoutUrl?: string; state?: string; cartNumber?: number; sessionId?: string; orderId?: string; scriptUrl?: string }>(viaGateway ? 'checkout.start' : 'checkout.publish', { plan: 'annual', method: chosen, expectedTotal: policy.total });
       if (result.sessionId && result.orderId && result.scriptUrl) {
         setEmbedded(true);
@@ -80,7 +84,7 @@ export default function SubscriptionCheckout() {
     if (autoStarted.current || !ready || !card || embedded || error) return;
     autoStarted.current = true; void pay(card.id);
   }, [ready, card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (paddleSandboxRequested(import.meta.env) && quote?.account.kind !== 'nonprofit' && !quote?.checkout.paymentConfigured) {
+  if (paddleSandboxRequested(import.meta.env) && quote && !quote.checkout.paymentConfigured) {
     return <PaddleSandboxCheckout ready={Boolean(quote && isAuthenticated && !loadingPage)} email={quote?.account.email}
       features={policy?.features ?? []} loadError={error} retry={() => setAttempt(value => value + 1)} saveDraft={saveDraft}
       prepareCheckout={currencyCode => accountCall('paddle.checkout.start',{currencyCode})} />;
