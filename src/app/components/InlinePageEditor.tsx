@@ -1,6 +1,6 @@
 import { TemporaryPasswordGate } from './TemporaryPasswordGate';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronRight, Eye, Image, Layers, Link2, Check, Loader2, Palette, Pencil, Plus, RectangleHorizontal, Redo2, Save, Settings, Settings2, Share2, Type, Undo2, UserRound, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, Image, Layers, Link2, Check, Loader2, Palette, Pencil, Plus, RectangleHorizontal, Redo2, Save, Settings, Settings2, Share2, Type, Undo2, UserRound, X } from 'lucide-react';
 import { FONT_OPTIONS, usePageContext } from '../context/PageContext';
 import { PageView } from './PageView';
 import { draftHasContent, editorPreview, withSampleLinks } from '../lib/editorPreview';
@@ -264,7 +264,7 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
         {hasEdits ? <>
           <button type="button" className="inline-editor__cancel" disabled={saving || mediaBusy} onClick={() => { setError(''); setDiscardOpen(true); }}>إلغاء</button>
           <button type="button" className="inline-editor__save" disabled={saving || conflict || mediaBusy} onClick={() => void persist().catch(problem => setError(problem instanceof Error ? problem.message : 'تعذر الحفظ. حاول مجددًا.'))}>{saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}<span>حفظ</span></button>
-        </> : onContinue && <button type="button" className="inline-editor__save" disabled={saving || loadingPage || conflict || mediaBusy} onClick={() => void finish()}>{saving ? <Loader2 size={18} className="animate-spin" /> : <ChevronRight size={18} />}<span>{continueLabel.includes('حفظ') ? 'التالي' : continueLabel}</span></button>}
+        </> : onContinue && <button type="button" className="inline-editor__save" disabled={saving || loadingPage || conflict || mediaBusy} onClick={() => void finish()}><span>{continueLabel.includes('حفظ') ? 'التالي' : continueLabel}</span>{saving ? <Loader2 size={18} className="animate-spin" /> : <ChevronLeft size={18} aria-hidden="true" />}</button>}
 
       </div>
     </header>

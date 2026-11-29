@@ -40,3 +40,26 @@
 .pay-sheet__result-link { padding: 10px 16px; border-radius: 14px; background: #f5f5f3; font-weight: 700; color: #111 !important; }
 .pay-sheet__result-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pay-sheet__result-actions button { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #d9d8d1; border-radius: 14px; background: #fff; font: 600 14px 'Cairo', sans-serif; cursor: pointer; }
+.pay-sheet__gateway { width: 100%; min-height: 420px; border-radius: 16px; overflow: hidden; }
+.pay-sheet__gateway iframe { width: 100% !important; border: 0; }
+.pay-sheet__btn--apple { background: #000; color: #fff; }
+.pay-sheet__apple-mark { font-family: -apple-system, system-ui, sans-serif; font-size: 20px; font-weight: 600; letter-spacing: -0.2px; }
+.pay-sheet__marks { display: inline-flex; gap: 5px; margin-inline-start: 10px; align-items: center; }
+.pay-sheet__mark { display: inline-flex; align-items: center; justify-content: center; height: 22px; min-width: 36px; padding: 0 5px; border-radius: 4px; background: #fff; font: 700 10px/1 Arial, sans-serif; box-sizing: border-box; }
+.pay-sheet__mark--visa { color: #1a1f71; font-style: italic; font-size: 11px; }
+.pay-sheet__mark--mada { color: #1d1d1b; gap: 2px; font-size: 9px; }
+.pay-sheet__mark--mada i { display: block; width: 7px; height: 3px; }
+.pay-sheet__mark--mada i:first-child { background: #259bd6; }
+.pay-sheet__mark--mada i:nth-child(2) { background: #84b740; margin-inline-end: 2px; }
+.pay-sheet__mark--mc i { display: block; width: 13px; height: 13px; border-radius: 50%; }
+.pay-sheet__mark--mc i:first-child { background: #eb001b; }
+.pay-sheet__mark--mc i:last-child { background: #f79e1b; margin-left: -6px; mix-blend-mode: multiply; }
+.pay-sheet__circle { width: 84px; height: 84px; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.pay-sheet__circle--spin { border: 4px solid #ecebe6; border-top-color: #111; animation: pay-sheet-spin 1s linear infinite; }
+.pay-sheet__circle--ok { background: #e8f6ee; color: #2f9e5b; animation: pay-sheet-pop .5s ease-out; }
+@keyframes pay-sheet-spin { to { transform: rotate(360deg); } }
+@keyframes pay-sheet-pop { 0% { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pay-sheet__circle--spin, .pay-sheet__circle--ok { animation-duration: 0s; } .pay-sheet__circle--spin { animation: none; border-top-color: #737373; } }
+.pay-sheet__hint { font-size: 12px !important; color: #8a8c81 !important; }
+.pay-sheet__page--result { width: 100%; box-sizing: border-box; text-align: right; }
+.pay-sheet__result .pay-sheet__btn { width: 100%; }

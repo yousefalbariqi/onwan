@@ -76,6 +76,8 @@ export async function startGeideaCheckout(_params: unknown, user: SessionUser) {
       callbackUrl: `${c.callbackOrigin}/api/geidea/callback`,
       ...(c.returnOrigin.startsWith('https://') ? { returnUrl: `${c.returnOrigin}/payment/success?geidea=${order.id}` } : {}),
       language: 'ar', paymentOperation: 'Pay',
+      // Embedded in our pay sheet: no Geidea logo, dark header to match, no extra fields or receipt page.
+      appearance: { showEmail: false, showAddress: false, showPhone: false, receiptPage: false, styles: { hideGeideaLogo: true, headerColor: '#111111' } },
       customer: { email: user.email ?? undefined },
     }),
   });
@@ -156,6 +158,30 @@ export async function fulfillGeideaOrder(id: string) {
 }
 
 // Called by the result page after Geidea redirects back. Shape matches checkout.status.
+// Why a payment failed, in plain Arabic, from Geidea's own record of the last failed step.
+const DECLINE_REASONS: Record<string, string> = {
+  '57': 'بطاقتك لا تسمح بالدفع الإلكتروني. فعّل المدفوعات الإلكترونية من تطبيق البنك ثم أعد المحاولة.',
+  '51': 'الرصيد غير كافٍ في البطاقة.',
+  '54': 'البطاقة منتهية الصلاحية.',
+  '05': 'رفض البنك العملية. تواصل مع البنك أو جرّب بطاقة أخرى.',
+  '61': 'تجاوزت الحد المسموح للبطاقة. جرّب بطاقة أخرى أو راجع البنك.',
+  '65': 'تجاوزت عدد العمليات المسموح للبطاقة. جرّب لاحقًا أو بطاقة أخرى.',
+};
+async function failureReason(geideaOrderId: string | null) {
+  const c = geideaConfig();
+  if (!c || !geideaOrderId) return null;
+  try {
+    const response = await fetch(`${c.apiBase}/pgw/api/v1/direct/order/${geideaOrderId}`, { headers: { authorization: auth(c) } });
+    const transactions: any[] = (await response.json())?.order?.transactions ?? [];
+    const failed = [...transactions].reverse().find(t => String(t?.status).toLowerCase() !== 'success');
+    if (!failed) return null;
+    const code = String(failed.codes?.acquirerCode ?? '');
+    if (DECLINE_REASONS[code]) return DECLINE_REASONS[code];
+    if (String(failed.type).toLowerCase() === 'authentication') return 'لم يكتمل التحقق من البنك (رمز التحقق). أعد المحاولة.';
+    return 'رفضت البطاقة العملية. جرّب بطاقة أخرى أو تواصل مع البنك.';
+  } catch { return null; }
+}
+
 export async function geideaCheckoutStatus(params: any, user: SessionUser) {
   requireConfig();
   const id = String(params.order ?? '');
@@ -169,7 +195,8 @@ export async function geideaCheckoutStatus(params: any, user: SessionUser) {
   order = (await find()).rows[0];
   const state = order.status === 'published' ? 'published' : order.status === 'failed' ? 'failed'
     : order.paid_at ? 'publication_pending' : 'pending';
-  return { state, demo: false, test: order.environment === 'test', username: state === 'published' ? order.username : null,
+  return { state, demo: false, test: order.environment === 'test', amount: Number(order.amount), username: state === 'published' ? order.username : null,
+    ...(state === 'failed' ? { reason: await failureReason(order.geidea_order_id) } : {}),
     ...(state === 'published' ? { account: await getAccountSummary(user.id) } : {}) };
 }
 

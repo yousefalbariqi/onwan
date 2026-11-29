@@ -20,12 +20,22 @@ function loadScript(src: string) {
     document.head.appendChild(tag);
   });
 }
-async function startGeideaPopup(src: string, sessionId: string, orderId: string, go: (path: string) => void, fail: (m: string) => void) {
+async function startGeideaPopup(src: string, sessionId: string, orderId: string, go: (path: string) => void, fail: (m: string) => void, container?: string) {
   const url = new URL(src); if (url.protocol !== 'https:' || !url.hostname.endsWith('geidea.net')) throw new Error('تعذر فتح رابط دفع آمن.');
   await loadScript(url.href);
   const done = (data: any) => go(`/payment/success?geidea=${encodeURIComponent(orderId)}${data?.orderId ? `&orderId=${encodeURIComponent(data.orderId)}` : ''}`);
   const checkout = new (window as any).GeideaCheckout(done, (data: any) => { if (data?.orderId) done(data); else fail(data?.detailedResponseMessage || data?.detailResponseMessage || 'لم تكتمل عملية الدفع. لم يُخصم أي مبلغ.'); }, () => fail('أُلغيت عملية الدفع.'));
-  checkout.startPayment(sessionId);
+  // Drop-in: Geidea's form (Apple Pay + card) renders inside our own sheet, no separate page.
+  if (container) checkout.startPayment(sessionId, null, container); else checkout.startPayment(sessionId);
+}
+
+// Acceptance marks for the card button (simple drawn marks, no external images).
+function CardMarks() {
+  return <span className="pay-sheet__marks" dir="ltr" aria-hidden="true">
+    <span className="pay-sheet__mark pay-sheet__mark--mada"><i /><i />mada</span>
+    <span className="pay-sheet__mark pay-sheet__mark--visa">VISA</span>
+    <span className="pay-sheet__mark pay-sheet__mark--mc"><i /><i /></span>
+  </span>;
 }
 
 export default function SubscriptionCheckout() {
@@ -36,6 +46,7 @@ export default function SubscriptionCheckout() {
   const [attempt, setAttempt] = useState(0);
   const [method, setMethod] = useState('');
   const [busy, setBusy] = useState(false);
+  const [embedded, setEmbedded] = useState(false);
   const running = useRef(false);
   useEffect(() => { if (!loadingPage && !isAuthenticated) navigate('/login', { replace: true }); }, [loadingPage, isAuthenticated, navigate]);
   useEffect(() => {
@@ -59,13 +70,15 @@ export default function SubscriptionCheckout() {
       await saveDraft();
       const result = await accountCall<{ checkoutUrl?: string; state?: string; cartNumber?: number; sessionId?: string; orderId?: string; scriptUrl?: string }>(viaGateway ? 'checkout.start' : 'checkout.publish', { plan: 'annual', method: chosen, expectedTotal: policy.total });
       if (result.sessionId && result.orderId && result.scriptUrl) {
-        await startGeideaPopup(result.scriptUrl, result.sessionId, result.orderId, path => navigate(path), setError);
+        setEmbedded(true);
+        await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+        await startGeideaPopup(result.scriptUrl, result.sessionId, result.orderId, path => navigate(path), message => { setEmbedded(false); setError(message); }, 'geidea-checkout');
       } else if (result.checkoutUrl) {
         const target = new URL(result.checkoutUrl); if (target.protocol !== 'https:') throw new Error('تعذر فتح رابط دفع آمن.');
         window.location.assign(target.href);
       } else if (result.cartNumber) window.location.assign(`/payment/success?cart=${encodeURIComponent(result.cartNumber)}`);
       else throw new Error('تعذر بدء الدفع. لم يتم تأكيد أي عملية.');
-    } catch (problem) { setError(problem instanceof Error ? problem.message : 'تعذر بدء الدفع.'); }
+    } catch (problem) { setEmbedded(false); setError(problem instanceof Error ? problem.message : 'تعذر بدء الدفع.'); }
     finally { running.current = false; setBusy(false); }
   }
   if (paddleSandboxRequested(import.meta.env) && quote?.account.kind !== 'nonprofit' && !quote?.checkout.paymentConfigured) {
@@ -75,18 +88,20 @@ export default function SubscriptionCheckout() {
   }
   // Note 32: one short sheet; each payment button pays straight away.
   const gateway = policy?.paymentConfigured ? policy.methods : [];
-  const apple = gateway.find(item => /apple/i.test(item.id));
-  const cards = gateway.filter(item => item !== apple);
+  // Apple Pay only where the browser can actually pay with it (Safari on Apple devices with a card in Wallet).
+  const applePay = typeof window !== 'undefined' && Boolean((window as any).ApplePaySession?.canMakePayments?.());
+  const card = gateway[0];
   return <PaySheet title="فعّل صفحتك" onBack={() => navigate('/builder')} name={pageData.name} image={pageData.profileImage} username={pageData.username}
     loading={!policy} loadError={error} onRetry={() => setAttempt(value => value + 1)}
     status={active ? { text: 'اشتراكك فعّال بالفعل.' } : extras ? { text: 'لديك سلة سابقة فيها خيارات إضافية.' } : quote?.demoPrices ? { text: 'السعر المعروض تجريبي.' } : undefined}
     total={policy?.total ?? null} monthly={policy?.monthlyEquivalent} features={policy?.features}
     foot={policy?.paymentConfigured ? undefined : 'تنشر صفحتك الآن، ونرسل لك رابط الدفع'}>
-    {active ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/builder">الانتقال إلى لوحة التحكم</Link>
+    {embedded ? <div id="geidea-checkout" className="pay-sheet__gateway" />
+      : active ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/builder">الانتقال إلى لوحة التحكم</Link>
       : extras ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/plan-selection?extras=1">مراجعة السلة</Link>
       : gateway.length ? <>
-        {apple && <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!ready || busy} onClick={() => void pay(apple.id)}>{busy && method === apple.id ? 'جارٍ فتح الدفع…' : <>ادفع بـ Apple Pay</>}</button>}
-        {cards.map(item => <button type="button" key={item.id} className={`pay-sheet__btn ${apple ? 'pay-sheet__btn--secondary' : 'pay-sheet__btn--primary'}`} disabled={!ready || busy} onClick={() => void pay(item.id)}><CreditCard size={18} />{busy && method === item.id ? 'جارٍ فتح الدفع…' : `ادفع بالبطاقة · ${item.label}`}</button>)}
+        {applePay && card && <button type="button" className="pay-sheet__btn pay-sheet__btn--apple" disabled={!ready || busy} onClick={() => void pay(card.id)} aria-label="ادفع بـ Apple Pay">{busy && method === card.id ? 'جارٍ فتح الدفع…' : <span dir="ltr" className="pay-sheet__apple-mark">{'\uF8FF'} Pay</span>}</button>}
+        {card && <button type="button" className={`pay-sheet__btn ${applePay ? 'pay-sheet__btn--secondary' : 'pay-sheet__btn--primary'}`} disabled={!ready || busy} onClick={() => void pay(card.id)} aria-label="ادفع بالبطاقة: مدى، فيزا، ماستركارد">{busy && method === card.id ? 'جارٍ فتح الدفع…' : <><span>ادفع بالبطاقة</span><CardMarks /></>}</button>}
       </> : <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!canPublish || busy} onClick={() => void pay()}>{busy ? 'جارٍ نشر صفحتك…' : policy?.total === null ? 'النشر غير متاح حاليًا' : 'انشر صفحتي'}</button>}
     {error && policy && <p role="alert" className="pay-sheet__error">{error}</p>}
     <p className="pay-sheet__notice" style={{ fontSize: 11, color: '#8a8c81', margin: 0 }}>بالمتابعة توافق على <Link to="/terms">الشروط</Link> و<Link to="/privacy">الخصوصية</Link></p>
