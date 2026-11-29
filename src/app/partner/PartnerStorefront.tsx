@@ -1,4 +1,4 @@
-import { accountCall } from '../lib/api';
+import { PARTNER_REF, accountCall } from '../lib/api';
 import { getSessionToken } from '../lib/session';
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
@@ -18,8 +18,9 @@ export default function PartnerStorefront({ partnerId: givenId }: { partnerId?: 
     let active = true;
     partnerCall('storefront.view', { partnerId }).then(async r => {
       if (!active) return;
-      sessionStorage.setItem('onwan_partner_ref', r.partner.id);
-      if (getSessionToken()) { await accountCall('referral.claim', { partnerId: r.partner.id }).catch(() => undefined); sessionStorage.removeItem('onwan_partner_ref'); }
+      // First partner wins: a later partner link does not take a visitor already brought by another.
+      if (!localStorage.getItem(PARTNER_REF)) localStorage.setItem(PARTNER_REF, r.partner.id);
+      if (getSessionToken()) { await accountCall('referral.claim', { partnerId: localStorage.getItem(PARTNER_REF) ?? r.partner.id }).catch(() => undefined); localStorage.removeItem(PARTNER_REF); }
       window.history.replaceState(null, '', '/');
     }).catch(() => undefined);
     return () => { active = false; };

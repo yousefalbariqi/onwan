@@ -47,23 +47,32 @@ export async function startGeideaCheckout(params: any, user: SessionUser) {
   // Express: Geidea's own Apple Pay button, which opens the Apple Pay sheet straight away.
   const express = params?.express === 'apple-pay';
   const c = requireConfig();
-  const amount = await annualTotal(user.id);
-  const client = await pool.connect(); let order: any;
+  // Price lookup runs alongside the checks below instead of before them (each DB round trip is slow).
+  const amountPromise = annualTotal(user.id); amountPromise.catch(() => undefined);
+  const client = await pool.connect(); let order: any; let amount: number;
   try {
     await client.query('begin');
-    const owner = (await client.query('select account_kind,email_verified_at,status,email from users where id=$1 for update', [user.id])).rows[0];
-    if (!owner || owner.status !== 'active' || !owner.email_verified_at || owner.account_kind === 'nonprofit') throw new HttpError(403, 'أكمل حسابك وتأكيد بريدك قبل الدفع.');
-    if ((await client.query("select 1 from subscriptions where user_id=$1 and status='active' and expires_at>now()", [user.id])).rowCount) throw new HttpError(409, 'اشتراكك فعّال بالفعل.');
+    // One round trip for every precondition (was five separate queries).
+    const check = (await client.query(`select u.account_kind, u.email_verified_at, u.status,
+        exists(select 1 from subscriptions where user_id = u.id and status = 'active' and expires_at > now()) as active,
+        exists(select 1 from geidea_orders where user_id = u.id and status in ('paid','publication_failed')) as paid,
+        (select username from customer_names where user_id = u.id) as name,
+        r.sale_annual, r.floor_annual, p.status as partner_status, r.user_id is not null as referred
+      from users u
+      left join partner_referrals r on r.user_id = u.id and r.converted_order_id is null
+      left join partners p on p.id = r.partner_id
+      where u.id = $1 for update of u`, [user.id])).rows[0];
+    if (!check || check.status !== 'active' || !check.email_verified_at || check.account_kind === 'nonprofit') throw new HttpError(403, 'أكمل حسابك وتأكيد بريدك قبل الدفع.');
+    if (check.active) throw new HttpError(409, 'اشتراكك فعّال بالفعل.');
     // Partner customers use this same path. Check the partner before charging: activation
     // records the partner's commission and refuses a stopped partner, which must not happen after payment.
-    const referral = (await client.query(`select r.sale_annual, r.floor_annual, p.status from partner_referrals r join partners p on p.id = r.partner_id
-      where r.user_id = $1 and r.converted_order_id is null`, [user.id])).rows[0];
-    if (referral && (referral.status !== 'active' || referral.sale_annual == null || referral.floor_annual == null)) throw new HttpError(409, 'عرض الشريك غير متاح حاليًا. تواصل مع الإدارة.');
-    if ((await client.query("select 1 from geidea_orders where user_id=$1 and status in ('paid','publication_failed')", [user.id])).rowCount) throw new HttpError(409, 'تم استلام دفعتك ونعمل على نشر صفحتك. لا تدفع مرة ثانية.');
+    if (check.referred && (check.partner_status !== 'active' || check.sale_annual == null || check.floor_annual == null)) throw new HttpError(409, 'عرض الشريك غير متاح حاليًا. تواصل مع الإدارة.');
+    if (check.paid) throw new HttpError(409, 'تم استلام دفعتك ونعمل على نشر صفحتك. لا تدفع مرة ثانية.');
     const page = (await client.query('select status,draft_json,draft_saved_at from pages where user_id=$1 for update', [user.id])).rows[0];
     const data = page?.draft_json ?? await getPageDataByUserId(user.id, client);
-    const name = (await client.query('select username from customer_names where user_id=$1', [user.id])).rows[0]?.username;
+    const name = check.name;
     if (!page || page.status === 'suspended' || !name || !data?.name?.trim() || data.editorForm) throw new HttpError(409, 'أكمل صفحتك واختر رابطها واحفظها قبل الدفع.');
+    amount = await amountPromise;
     order = (await client.query(`insert into geidea_orders(user_id,environment,amount,page_json,draft_saved_at,username)
       values($1,$2,$3,$4::jsonb,$5,$6) returning *`, [user.id, c.environment, amount, JSON.stringify(data), page.draft_saved_at, name])).rows[0];
     await client.query('commit');

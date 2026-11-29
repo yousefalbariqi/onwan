@@ -22,6 +22,7 @@ type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH';
   body?: unknown;
   authenticated?: boolean;
+  token?: string; // a token not yet stored (right after sign-in)
   signal?: AbortSignal;
 };
 
@@ -73,8 +74,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     'Content-Type': 'application/json',
   };
 
-  if (options.authenticated) {
-    const token = getSessionToken();
+  if (options.authenticated || options.token) {
+    const token = options.token ?? getSessionToken();
 
     if (token) {
       headers.Authorization = `Bearer ${token}`;
@@ -121,17 +122,24 @@ export function checkUsername(username: string, signal?: AbortSignal) {
   }>(`/api/username/check?username=${encodeURIComponent(username)}`, { signal });
 }
 
+// A visitor who came through a partner's link (kept in this browser until it is attached to an account).
+export const PARTNER_REF = 'onwan_partner_ref';
+
 export function signup(input: { username: string; phone: string; email: string; password: string; organizationName?: string; creationToken?: string; termsAccepted?: boolean }) {
-  const partnerRef = sessionStorage.getItem('onwan_partner_ref');
+  const partnerRef = localStorage.getItem(PARTNER_REF);
   return request<AuthResponse>('/api/auth/signup', { method: 'POST', body: { ...input, partnerRef, turnstileToken: takeTurnstileToken() } }).then(response => {
-    sessionStorage.removeItem('onwan_partner_ref');
+    localStorage.removeItem(PARTNER_REF);
     return response;
   });
 }
 
-export function login(identifier: string, password: string) {
-  sessionStorage.removeItem('onwan_partner_ref');
-  return request<AuthResponse>('/api/auth/login', { method: 'POST', body: { identifier, password, turnstileToken: takeTurnstileToken() } });
+export async function login(identifier: string, password: string) {
+  const response = await request<AuthResponse>('/api/auth/login', { method: 'POST', body: { identifier, password, turnstileToken: takeTurnstileToken() } });
+  // Came through a partner's link, then signed in instead of signing up: the account still belongs
+  // to that partner. The server only attaches accounts with no subscription and no earlier partner.
+  const partnerId = localStorage.getItem(PARTNER_REF);
+  if (partnerId) { localStorage.removeItem(PARTNER_REF); await request('/api/account', { method: 'POST', token: response.token, body: { action: 'referral.claim', partnerId } }).catch(() => undefined); }
+  return response;
 }
 
 // A short-lived, openable URL for the signed-in owner's Apple Wallet card.
