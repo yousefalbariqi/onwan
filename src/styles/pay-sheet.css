@@ -66,3 +66,13 @@
 
 .pay-sheet__express { width: 100%; min-height: 50px; }
 .pay-sheet__express[hidden] { display: none; }
+
+/* Placeholder in the shape of Geidea's form (Apple Pay, card number, expiry/CVV, name, pay). */
+.pay-sheet__skeleton { display: flex; flex-direction: column; gap: 12px; padding: 6px 0; }
+.pay-sheet__skeleton i { display: block; height: 46px; border-radius: 10px; background: #efefed; animation: pay-sheet-pulse 1.2s ease-in-out infinite; }
+.pay-sheet__skeleton span { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pay-sheet__skeleton .is-dark { background: #1b1b1b; height: 44px; }
+.pay-sheet__skeleton .is-line { height: 1px; margin: 4px 30px; }
+.pay-sheet__skeleton .is-pay { background: #cfe1fb; }
+@keyframes pay-sheet-pulse { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .pay-sheet__skeleton i { animation: none; } }

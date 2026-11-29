@@ -33,6 +33,8 @@ async function startGeideaPopup(src: string, sessionId: string, orderId: string,
   if (container) checkout.startPayment(sessionId, null, container); else checkout.startPayment(sessionId);
 }
 
+type StartResult = { checkoutUrl?: string; state?: string; cartNumber?: number; sessionId?: string; orderId?: string; scriptUrl?: string };
+
 export default function SubscriptionCheckout() {
   const navigate = useNavigate();
   const { pageData, isAuthenticated, loadingPage, setAccount, saveDraft } = usePageContext();
@@ -43,11 +45,15 @@ export default function SubscriptionCheckout() {
   const [busy, setBusy] = useState(false);
   const [embedded, setEmbedded] = useState(false);
   const running = useRef(false);
+  const early = useRef<Promise<StartResult> | null>(null);
   useEffect(() => { void loadScript('https://www.ksamerchant.geidea.net/hpp/geideaCheckout.min.js').catch(() => undefined); }, []);
   useEffect(() => { if (!loadingPage && !isAuthenticated) navigate('/login', { replace: true }); }, [loadingPage, isAuthenticated, navigate]);
   useEffect(() => {
     if (!isAuthenticated) return;
     let live = true; setError('');
+    // Prepare Geidea's session at the same time as the price, not after it (saves ~2 s).
+    // The server prices it itself and refuses accounts that cannot pay, so a wasted early start is harmless.
+    if (attempt === 0 && !early.current) { early.current = accountCall<StartResult>('checkout.start', { plan: 'annual', method: 'card' }); early.current.catch(() => undefined); }
     accountCall<Quote>('cart.quote').then(result => { if (!live) return; setQuote(result); setAccount(result.account); }).catch(problem => { if (live) setError(problem.message); });
     return () => { live = false; };
   }, [isAuthenticated, attempt, setAccount]);
@@ -63,7 +69,9 @@ export default function SubscriptionCheckout() {
     setMethod(chosen);
     running.current = true; setBusy(true); setError('');
     try {
-      const result = await accountCall<{ checkoutUrl?: string; state?: string; cartNumber?: number; sessionId?: string; orderId?: string; scriptUrl?: string }>(viaGateway ? 'checkout.start' : 'checkout.publish', { plan: 'annual', method: chosen, expectedTotal: policy.total });
+      const prepared = viaGateway ? early.current : null; early.current = null;
+      const result = (prepared ? await prepared.catch(() => null) : null)
+        ?? await accountCall<StartResult>(viaGateway ? 'checkout.start' : 'checkout.publish', { plan: 'annual', method: chosen, expectedTotal: policy.total });
       if (result.sessionId && result.orderId && result.scriptUrl) {
         // Draw the box now (not "some time soon"), and make sure it exists before Geidea looks for it:
         // a missing box is what produced «null is not an object (evaluating 'a.classList')».
@@ -100,7 +108,9 @@ export default function SubscriptionCheckout() {
     {embedded ? <div id="geidea-checkout" className="pay-sheet__gateway" />
       : active ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/builder">الانتقال إلى لوحة التحكم</Link>
       : extras ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/plan-selection?extras=1">مراجعة السلة</Link>
-      : gateway.length && card ? <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!ready || busy} onClick={() => void pay(card.id)}>{busy ? 'جارٍ تجهيز الدفع…' : 'حاول مرة أخرى'}</button>
+      : gateway.length && card ? (error ? <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!ready || busy} onClick={() => void pay(card.id)}>حاول مرة أخرى</button>
+        // Shape of Geidea's form while it prepares, so the page never looks empty or stuck.
+        : <div className="pay-sheet__skeleton" role="status" aria-label="جارٍ تجهيز الدفع"><i className="is-dark" /><i className="is-line" /><i /><span><i /><i /></span><i /><i className="is-pay" /></div>)
  : <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!canPublish || busy} onClick={() => void pay()}>{busy ? 'جارٍ نشر صفحتك…' : policy?.total === null ? 'النشر غير متاح حاليًا' : 'انشر صفحتي'}</button>}
     {error && policy && <p role="alert" className="pay-sheet__error">{error}</p>}
     <p className="pay-sheet__notice" style={{ fontSize: 11, color: '#8a8c81', margin: 0 }}>بالمتابعة توافق على <Link to="/terms">الشروط</Link> و<Link to="/privacy">الخصوصية</Link></p>
