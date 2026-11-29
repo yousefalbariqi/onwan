@@ -76,3 +76,5 @@
 .pay-sheet__skeleton .is-pay { background: #cfe1fb; }
 @keyframes pay-sheet-pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .pay-sheet__skeleton i { animation: none; } }
+
+.pay-sheet__methods { margin: 8px 0 0; text-align: center; font-size: 12px; color: #8a8c81; }

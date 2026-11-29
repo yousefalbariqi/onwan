@@ -89,7 +89,7 @@ export async function startGeideaCheckout(params: any, user: SessionUser) {
       language: 'ar', paymentOperation: 'Pay',
       // Embedded in our pay sheet: one-step simple shape (card fields + pay, no address step), no Geidea logo, white header like our sheet, no extra fields or receipt page.
       // Geidea allows only these options (no button/font colors). merchant.name must be Latin.
-      appearance: { uiMode: 'dropin', merchant: { name: 'Onwan' }, showEmail: false, showAddress: false, showPhone: false, receiptPage: false, styles: { hideGeideaLogo: true, headerColor: '#FFFFFF', hppProfile: 'simple' } },
+      appearance: { merchant: { name: 'Onwan' }, showEmail: false, showAddress: false, showPhone: false, receiptPage: false, styles: { hideGeideaLogo: true, headerColor: '#FFFFFF', hppProfile: 'simple' } },
       customer: { email: user.email ?? undefined },
       ...(express ? { expressCheckouts: [{ wallet: 'apple-pay', label: 'Apple Pay' }] } : {}),
     }),
@@ -102,7 +102,10 @@ export async function startGeideaCheckout(params: any, user: SessionUser) {
     throw new HttpError(502, 'تعذر فتح صفحة الدفع الآن. لم يُخصم أي مبلغ؛ حاول مرة أخرى.');
   }
   await pool.query('update geidea_orders set session_id=$2,updated_at=now() where id=$1', [order.id, sessionId]);
-  return { orderId: order.id, sessionId, scriptUrl: `${c.hppBase}/hpp/geideaCheckout.min.js` };
+  // Geidea's full payment page (stable, and the bank's verification page works there). It returns to
+  // /payment/success, which needs an https return address; locally (http) the embedded form is used.
+  const fullPage = c.returnOrigin.startsWith('https://');
+  return { orderId: order.id, sessionId, scriptUrl: `${c.hppBase}/hpp/geideaCheckout.min.js`, ...(fullPage ? { checkoutUrl: `${c.hppBase}/hpp/checkout/?${sessionId}` } : {}) };
 }
 
 // Ask Geidea for the order and accept it only if it is ours, paid, and for the frozen amount.

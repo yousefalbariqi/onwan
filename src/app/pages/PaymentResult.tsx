@@ -27,10 +27,18 @@ function LegacyPaymentResult() {
     if (!isAuthenticated) return;
     let live = true; let timer: ReturnType<typeof setTimeout> | undefined;
     let checks = 0;
+    // Back from Geidea's full page: it adds orderId (the text "null" when no order was made) and responseCode.
+    const rawOrder = params.get('orderId') ?? params.get('orderid');
+    const geideaOrderId = rawOrder && rawOrder !== 'null' && rawOrder !== 'undefined' ? rawOrder : undefined;
+    const code = params.get('responseCode');
+    if (geidea && !geideaOrderId && code && code !== '000') {
+      setResult({ state: 'failed', reason: code === '073' ? 'أُلغيت عملية الدفع. لم يُخصم أي مبلغ.' : 'لم تكتمل عملية الدفع. لم يُخصم أي مبلغ.' } as Result);
+      return () => { live = false; };
+    }
     async function check() {
       try {
         const response = geidea
-          ? await accountCall<Result>('geidea.checkout.status', { order: geidea, geideaOrderId: params.get('orderId') ?? params.get('orderid') ?? undefined })
+          ? await accountCall<Result>('geidea.checkout.status', { order: geidea, geideaOrderId })
           : await accountCall<Result>('checkout.status', { cart });
         if (!live) return;
         setResult(response); setError('');
