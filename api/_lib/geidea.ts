@@ -78,9 +78,9 @@ export async function startGeideaCheckout(params: any, user: SessionUser) {
       callbackUrl: `${c.callbackOrigin}/api/geidea/callback`,
       ...(c.returnOrigin.startsWith('https://') ? { returnUrl: `${c.returnOrigin}/payment/success?geidea=${order.id}` } : {}),
       language: 'ar', paymentOperation: 'Pay',
-      // Embedded in our pay sheet: compact drop-in shape, no Geidea logo, white header like our sheet, no extra fields or receipt page.
+      // Embedded in our pay sheet: one-step simple shape (card fields + pay, no address step), no Geidea logo, white header like our sheet, no extra fields or receipt page.
       // Geidea allows only these options (no button/font colors). merchant.name must be Latin.
-      appearance: { uiMode: 'dropin', merchant: { name: 'Onwan' }, showEmail: false, showAddress: false, showPhone: false, receiptPage: false, styles: { hideGeideaLogo: true, headerColor: '#FFFFFF', hppProfile: 'compressed' } },
+      appearance: { uiMode: 'dropin', merchant: { name: 'Onwan' }, showEmail: false, showAddress: false, showPhone: false, receiptPage: false, styles: { hideGeideaLogo: true, headerColor: '#FFFFFF', hppProfile: 'simple' } },
       customer: { email: user.email ?? undefined },
       ...(express ? { expressCheckouts: [{ wallet: 'apple-pay', label: 'Apple Pay' }] } : {}),
     }),
