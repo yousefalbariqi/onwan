@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { digitsOnly } from '../lib/digits';
 import { TurnstileBox, useHumanOk } from '../lib/turnstile';
 import { Link } from 'react-router';
-import { Copy, LogOut, Plus, ArrowLeft, Pencil } from 'lucide-react';
+import { Copy, LogOut, Pencil, Share2 } from 'lucide-react';
 import { BRAND_NAME, ROOT_DOMAIN } from '../lib/site';
 import { Badge, Button, Card, Empty, ErrorNote, Field, PLAN_NAMES, formatDate, inputClass, useAction, useLoad } from '../admin/ui';
 import { PartnerAccount, getPartnerToken, partnerCall, setPartnerToken } from './partnerApi';
@@ -83,15 +83,32 @@ function PartnerLogin({ onLogin }: { onLogin: (partner: PartnerAccount) => void 
   );
 }
 
-function SalesLink({ partner }: { partner: PartnerAccount }) {
+// The partner's own link: everyone who subscribes through it is counted for the partner.
+function PartnerLinkCard({ partner }: { partner: PartnerAccount }) {
   const [notice, setNotice] = useState('');
-  const action = useAction();
   // Note 57/65: the partner's own address when the administration set one.
   const link = partner.slug ? `https://${partner.slug}.${ROOT_DOMAIN}` : `${window.location.origin}/via/${partner.id}`;
+  const copy = async () => { try { await navigator.clipboard.writeText(link); setNotice('تم نسخ الرابط'); } catch { setNotice('انسخ الرابط يدويًا'); } };
+  const share = async () => { if (!navigator.share) return copy(); try { await navigator.share({ title: BRAND_NAME, url: link }); } catch { /* closed */ } };
+  return <section className="rounded-2xl bg-gray-950 p-6 text-white">
+    <p className="mb-2 text-sm font-bold text-emerald-300">رابطك الخاص</p>
+    <h2 className="text-xl font-black">شارك رابطك، وكل اشتراك منه يُحسب لك</h2>
+    <p className="mt-2 text-sm leading-6 text-gray-300">العميل يفتح الرابط، يصمّم صفحته ويدفع بنفسه، والعمولة تُسجّل لك تلقائيًا بعد الدفع.</p>
+    <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-white/10 p-3">
+      <span dir="ltr" className="min-w-0 flex-1 truncate text-base font-bold">{link.replace('https://', '')}</span>
+      <button type="button" onClick={() => void copy()} className="flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-gray-950"><Copy className="h-4 w-4" />نسخ</button>
+      <button type="button" onClick={() => void share()} className="flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2 text-sm font-bold"><Share2 className="h-4 w-4" />مشاركة</button>
+    </div>
+    {notice && <p role="status" className="mt-2 text-sm text-emerald-300">{notice}</p>}
+  </section>;
+}
+
+function SalesLink({ partner }: { partner: PartnerAccount }) {
+  const action = useAction();
   return <>
   <Card title="سعر البيع">
     {partner.priceAnnual === null ? <p className="text-sm leading-6 text-gray-500">لم تحدد الإدارة سعرك بعد. تواصل معنا لتفعيل البيع.</p> : <>
-      <p className="mb-4 text-sm leading-6 text-gray-500">السعر ثابت لكل العملاء: اشتراك سنوي فقط. يُطبّق تلقائيًا على البيع من رابطك ومن «بيع جديد».</p>
+      <p className="mb-4 text-sm leading-6 text-gray-500">السعر ثابت لكل العملاء: اشتراك سنوي فقط. يُطبّق تلقائيًا على كل من يشترك من رابطك.</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Stat label="سعر البيع للعميل (سنوي)" value={partner.saleAnnual === null ? '—' : `${partner.saleAnnual} ريال`} />
         <Stat label="ربحك من كل اشتراك جديد" value={partner.saleAnnual === null ? '—' : `${Math.round((partner.saleAnnual - partner.priceAnnual) * 100) / 100} ريال`} />
@@ -99,11 +116,6 @@ function SalesLink({ partner }: { partner: PartnerAccount }) {
       {partner.saleAnnual === null && <div className="mt-4"><Button tone="primary" disabled={action.busy} onClick={() => action.run(async () => { await partnerCall('storefront.save', {}); window.location.reload(); })}>{action.busy ? 'جارٍ التفعيل…' : 'تفعيل السعر'}</Button></div>}
       <ErrorNote message={action.error} />
     </>}
-  </Card>
-  <Card title="رابطك الخاص">
-    <p className="mb-3 text-sm leading-6 text-gray-500">شارك رابطك ليصمّم العميل صفحته بنفسه ويشتري بأسعارك. تُنسب العملية إليك بعد تأكيد الدفع.</p>
-    <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl bg-gray-50 p-3"><input aria-label="رابط البيع" readOnly value={link} dir="ltr" className="min-w-0 flex-1 bg-transparent text-sm" onFocus={e => e.target.select()} /><button className="text-sm font-bold text-emerald-700" onClick={async () => { try { await navigator.clipboard.writeText(link); setNotice('تم نسخ رابط البيع'); } catch { setNotice('حدد الرابط وانسخه يدويًا.'); } }}>نسخ الرابط</button><a href={link} target="_blank" rel="noreferrer" className="text-sm text-gray-500">معاينة العرض</a></div>
-    {notice && <p role="status" className="mt-2 text-sm text-emerald-700">{notice}</p>}
   </Card>
   </>;
 }
@@ -196,10 +208,7 @@ function Dashboard({ partner, onLogout }: { partner: PartnerAccount; onLogout: (
         </Card>
 
         {!stopped && <>
-          <section className="flex flex-wrap items-center justify-between gap-5 rounded-2xl bg-gray-950 p-6 text-white">
-            <div><p className="mb-2 text-sm font-bold text-emerald-300">بيع جديد</p><h2 className="text-xl font-black">سجّل عميلك في دقيقة</h2><p className="mt-2 text-sm leading-6 text-gray-300">بيانات العميل والاشتراك، ثم أرسل له العرض مباشرة أو صمّم صفحته أولًا. يعاين ويدفع، وتُسجَّل العملية باسمك.</p></div>
-            <Link to="/partner/new" className="flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-gray-950"><Plus className="h-4 w-4" />بيع جديد<ArrowLeft className="h-4 w-4" /></Link>
-          </section>
+          <PartnerLinkCard partner={partner} />
           <SalesLink partner={partner} />
         </>}
 
