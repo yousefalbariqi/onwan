@@ -15,7 +15,6 @@ import { StyleEditor } from './StyleEditor';
 import { SharingPanel } from './QRCodeDisplay';
 import { PrelaunchTools } from './PrelaunchTools';
 import { AccountPanel } from './AccountPanel';
-import { NonprofitSettings } from './NonprofitSettings';
 import { CreationInlineTemplates } from './CreationInlineTemplates';
 import { TemplateGallery } from './TemplateGallery';
 import './inlinePageEditor.css';
@@ -314,7 +313,7 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
           {panel === 'wallpaper' && <BackgroundSettings onBusyChange={mediaState} />}
           {panel === 'style' && <><StyleEditor onBusyChange={mediaState} embedded /><div className="inline-editor__customize"><button type="button" onClick={() => void leave(() => { setPreview(true); setPanel(null); })}><Eye size={20} />معاينة الصفحة</button><button type="button" onClick={() => void leave(onAdvanced)}><Settings2 size={20} />المصمم المتقدم</button></div></>}
           {(panel === 'sharing' || panel === 'settings') && localOnly && <PrelaunchTools kind={panel} needsSave={hasEdits} busy={continuing || saving} disabled={!onContinue || conflict || loadingPage || mediaBusy} onContinue={() => void finish(true)} />}
-          {(panel === 'settings' || panel === 'sharing') && !localOnly && (panel === 'sharing' ? <SharingPanel username={pageData.username} /> : account?.kind === 'nonprofit' ? <NonprofitSettings onLogout={() => { if (hasEdits) { setError('احفظ تعديلاتك أو ألغِها قبل تسجيل الخروج.'); return; } if (window.confirm('تسجيل الخروج من حسابك؟')) { logout(); onBack?.(); } }} /> : <AccountPanel />)}
+          {(panel === 'settings' || panel === 'sharing') && !localOnly && (panel === 'sharing' ? <SharingPanel username={pageData.username} /> : <AccountPanel />)}
           {panel === 'settings' && <button type="button" className="inline-editor__advanced-row" onClick={() => void leave(onAdvanced)}><Settings2 size={20} aria-hidden="true" /><span><b>المصمم المتقدم</b><small>كل خيارات التصميم في شاشة واحدة</small></span></button>}
           {(panel === 'fonts' || panel === 'colors' || panel === 'buttons') && <StyleEditor key={panel} onBusyChange={mediaState} initialTab={panel === 'fonts' ? 'text' : panel} embedded single />}
           {panel === 'templates' && (localOnly ? <CreationInlineTemplates controlsTarget={templateControls} onSearchOpen={() => setExpanded(true)} /> : <TemplateGallery />)}

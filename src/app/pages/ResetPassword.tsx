@@ -6,7 +6,7 @@ import { ArrowRight, KeyRound, Loader2 } from 'lucide-react';
 import { TurnstileBox, useHumanOk } from '../lib/turnstile';
 import { PasswordRules, Row, authTheme, inputClass } from '../components/AuthModal';
 import { PasswordInput } from '../components/PasswordInput';
-import { NonprofitAuthBackdrop } from './NonprofitPortal';
+import { AccountBackdrop } from '../components/AccountEntry';
 import { confirmPasswordReset, requestPasswordReset } from '../lib/api';
 import { useAuthSuccess } from '../lib/useAuthSuccess';
 import { EMAIL_HINT, PASSWORD_HINT, isValidEmailAddress, passwordProblem } from '../../../shared/accountRules';
@@ -68,11 +68,7 @@ function useResetFlow() {
   return { step, humanOk, email, setEmail, code, setCode, password, setPassword, loading, error, notice, request, confirm, changeEmail, resendSeconds };
 }
 
-export default function ResetPassword({ nonprofit = false }: { nonprofit?: boolean }) {
-  return <NonprofitReset nonprofit={nonprofit} />;
-}
-
-function NonprofitReset({ nonprofit }: { nonprofit: boolean }) {
+export default function ResetPassword() {
   const flow = useResetFlow();
   const navigate = useNavigate();
   const { surface, accentText, primaryButton } = authTheme(true);
@@ -82,10 +78,10 @@ function NonprofitReset({ nonprofit }: { nonprofit: boolean }) {
     </button>
   );
   return (
-    <NonprofitAuthBackdrop nonprofit={nonprofit}>
+    <AccountBackdrop>
       <section className={`relative w-full max-w-[400px] rounded-[28px] ${surface} px-5 pb-7 pt-6 shadow-2xl`} role="dialog" aria-modal="true" aria-labelledby="reset-title" dir="rtl" style={{ fontFamily: 'Tajawal, sans-serif' }}>
         {/* Note: its own row above the title, so it never overlaps on small screens. */}
-        <button type="button" onClick={() => navigate(journeyPath(nonprofit ? 'nonprofit' : 'standard', 'login'))} className={`mb-3 flex h-9 w-fit items-center gap-1 rounded-full px-2 text-[15px] ${accentText}`}>
+        <button type="button" onClick={() => navigate('/login')} className={`mb-3 flex h-9 w-fit items-center gap-1 rounded-full px-2 text-[15px] ${accentText}`}>
           <ArrowRight className="h-4 w-4" />رجوع
         </button>
         <div className="mb-5 text-center">
@@ -122,7 +118,7 @@ function NonprofitReset({ nonprofit }: { nonprofit: boolean }) {
           </form>
         )}
       </section>
-    </NonprofitAuthBackdrop>
+    </AccountBackdrop>
   );
 }
 

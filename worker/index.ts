@@ -1,9 +1,7 @@
 import creationEmail from '../api/auth/creation-email.js';
 import creationDraft from '../api/creation-draft.js';
-import nonprofit from '../api/nonprofit.js';
 import googleWallet from '../api/google-wallet.js';
 import walletPass from '../api/wallet-pass.js';
-import { retryNonprofitNotifications, retryCreationStartNotifications } from '../api/_lib/nonprofit.js';
 import signup from '../api/auth/signup.js';
 import login from '../api/auth/login.js';
 import resetPassword from '../api/auth/reset-password.js';
@@ -15,6 +13,7 @@ import report from '../api/report.js';
 import account from '../api/account.js';
 import paddleWebhook from '../api/paddle/webhook.js';
 import { retryPaddleFulfillment } from '../api/_lib/paddleFulfillment.js';
+import templates from '../api/templates.js';
 import geideaCallback from '../api/geidea/callback.js';
 import { retryGeideaFulfillment } from '../api/_lib/geidea.js';
 import admin from '../api/admin.js';
@@ -46,9 +45,9 @@ export const routes: Record<string, (req: any, res: any) => Promise<void>> = {
   '/api/account': account,
   '/api/paddle/webhook': paddleWebhook,
   '/api/geidea/callback': geideaCallback,
+  '/api/templates': templates,
   '/api/admin': admin,
   '/api/partner': partner,
-  '/api/nonprofit': nonprofit,
   '/api/wallet-pass': walletPass,
   '/api/google-wallet': googleWallet,
   '/api/video-upload': videoUpload,
@@ -182,10 +181,6 @@ async function dispatch(request: Request, env: RuntimeEnv): Promise<Response> {
   const root = typeof env.ROOT_DOMAIN === 'string' ? env.ROOT_DOMAIN : 'onwan.link';
   const suffix = `.${root}`;
   const label = url.hostname.endsWith(suffix) ? url.hostname.slice(0, -suffix.length) : '';
-  // Dedicated association landing bypasses public customer lookup and its cache.
-  if (label === 'nonprofit' && path === '/') {
-    return serveStatic(request, env);
-  }
   if (path === '/' && label !== 'www' && label !== 'admin' && /^(?=.{1,30}$)(?!.*--)[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label)) {
     // Override query values, just as the former host rewrite did.
     return cachedPublic(request, () => invokeHandler(request, publicPage, { render: 'html', username: label }));
@@ -229,11 +224,6 @@ export default {
       } catch (error) {
         console.error('[media-cleanup] failed', error);
       }
-      try {
-        await retryNonprofitNotifications();
-      } catch (error) { console.error('[nonprofit-notifications] failed', error); }
-      try { await retryCreationStartNotifications(); }
-      catch (error) { console.error('[nonprofit-creation-notifications] failed', error); }
       try {
         console.log('[visit-rollup]', JSON.stringify(await rollUpOldVisits()));
       } catch (error) {

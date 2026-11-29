@@ -1,7 +1,6 @@
 import { journeyPath, type JourneyKind } from '../lib/journey';
 import { PUBLIC_PLAN_PRICES } from '../../../shared/planPrices';
 import { Link } from 'react-router';
-import { NONPROFIT_ANNUAL_PRICE_LABEL } from '../lib/nonprofit';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUpLeft, BadgeCheck, History, Link2, QrCode, UserPlus, Wallet, Images, Megaphone } from 'lucide-react';
 import { SUPPORT_WHATSAPP } from '../lib/site';
@@ -18,8 +17,8 @@ const SLIDES = [
   { src: '/nonprofit/phone-wallet.webp', alt: 'بطاقة الجمعية في محفظة Apple Wallet مع رمز QR يفتح الصفحة', top: { icon: Wallet, text: 'في كل وقت معك\nمعلومات الجمعية' }, bottom: { icon: QrCode, text: 'رمز QR\nيفتح صفحتكم' } },
   { src: '/nonprofit/phone-contact.webp', alt: 'زر حفظ جهة الاتصال في صفحة الجمعية، وبطاقة الجمعية محفوظة في جهات اتصال الآيفون بالجوال والبريد والرابط', top: { icon: UserPlus, text: 'حفظ جهة الاتصال\nبضغطة واحدة' }, bottom: { icon: History, text: 'بياناتكم في جوالهم\nلسنوات' } },
 ];
-function Scene({ nonprofit }: { nonprofit: boolean }) {
-  const slides = nonprofit ? SLIDES : SLIDES.map((slide, index) => ({ ...slide, alt: ['صفحة عنوان تجمع التعريف وروابط التواصل', 'الصور والمقاطع في صفحة عنوان', 'بطاقة عنوان في المحفظة مع رمز QR', 'حفظ جهة الاتصال من صفحة عنوان'][index], top: { ...slide.top, text: ['هويتك وروابطك\nفي صفحتك', 'مقاطعك وصورك\nفي صفحة واحدة', 'في كل وقت معك\nمعلوماتك', 'حفظ جهة الاتصال\nبضغطة واحدة'][index] }, bottom: { ...slide.bottom, text: ['رابط واحد\nلكل شيء', 'عرّف بخدماتك\nوشارك أعمالك', 'رمز QR\nيفتح صفحتك', 'بياناتك في جوالهم\nلسنوات'][index] } }));
+function Scene() {
+  const slides = SLIDES.map((slide, index) => ({ ...slide, alt: ['صفحة عنوان تجمع التعريف وروابط التواصل', 'الصور والمقاطع في صفحة عنوان', 'بطاقة عنوان في المحفظة مع رمز QR', 'حفظ جهة الاتصال من صفحة عنوان'][index], top: { ...slide.top, text: ['هويتك وروابطك\nفي صفحتك', 'مقاطعك وصورك\nفي صفحة واحدة', 'في كل وقت معك\nمعلوماتك', 'حفظ جهة الاتصال\nبضغطة واحدة'][index] }, bottom: { ...slide.bottom, text: ['رابط واحد\nلكل شيء', 'عرّف بخدماتك\nوشارك أعمالك', 'رمز QR\nيفتح صفحتك', 'بياناتك في جوالهم\nلسنوات'][index] } }));
   const [active, setActive] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -77,19 +76,18 @@ function Scene({ nonprofit }: { nonprofit: boolean }) {
   );
 }
 
-export default function JourneyLanding({ kind = 'nonprofit' }: { kind?: JourneyKind }) {
-  const nonprofit = kind === 'nonprofit';
+export default function JourneyLanding({ kind = 'standard' }: { kind?: JourneyKind }) {
   const path = (page = '') => journeyPath(kind, page);
   useEffect(() => {
     const previous = document.title;
-    document.title = nonprofit ? 'عنوان للجمعيات الأهلية' : 'عنوان — كل ما يعرّف بك في رابط واحد';
+    document.title = 'عنوان — كل ما يعرّف بك في رابط واحد';
     return () => { document.title = previous; };
-  }, [nonprofit]);
+  }, []);
   const signedIn = Boolean(getSessionToken());
   return (
     <div dir="rtl" className="flex min-h-[100svh] flex-col bg-[#F8F8F6] text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6 sm:py-6">
-        <a href="#" aria-label={nonprofit ? "عنوان للجمعيات — الرئيسية" : "عنوان — الرئيسية"} className="flex items-center gap-3"><OnwanLogo /></a>
+        <a href="#" aria-label={"عنوان — الرئيسية"} className="flex items-center gap-3"><OnwanLogo /></a>
         {/* Note 23: a signed-in association comes back here, still signed in. */}
         {signedIn ? (
           <button type="button" onClick={() => { clearSessionToken(); clearLocalAccountData(); window.location.assign(path()); }} className="min-h-11 rounded-full border border-[#E7E7E7] bg-white px-4 text-sm transition hover:border-[#111111]">تسجيل الخروج</button>
@@ -99,25 +97,25 @@ export default function JourneyLanding({ kind = 'nonprofit' }: { kind?: JourneyK
       </header>
       <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-7 px-4 pb-6 sm:px-6 lg:grid-cols-2 lg:gap-12">
         <div>
-          <h1 className="font-brand text-[2rem] font-bold tracking-[-0.02em] leading-[1.45] sm:text-5xl sm:leading-[1.5]">{nonprofit ? 'لرسالتكم أثر.' : 'كل ما يعرّف بك.'}<br /><span className="text-[#FF6B2C]">{nonprofit ? 'ولجمعيتكم عنوان.' : 'في رابط يحمل عنوانك.'}</span></h1>
-          <p className="mt-3 max-w-lg text-base leading-8 text-[#737373] sm:mt-5 sm:text-lg sm:leading-9"><span className="block font-bold text-[#111111]">حضور يليق بكم</span>{nonprofit ? 'نقرّبكم أكثر من المستفيدين والداعمين.' : 'اجمع تعريفك وروابطك وصورك وملفاتك في صفحة تحمل هويتك.'}</p>
+          <h1 className="font-brand text-[2rem] font-bold tracking-[-0.02em] leading-[1.45] sm:text-5xl sm:leading-[1.5]">{'كل ما يعرّف بك.'}<br /><span className="text-[#FF6B2C]">{'في رابط يحمل عنوانك.'}</span></h1>
+          <p className="mt-3 max-w-lg text-base leading-8 text-[#737373] sm:mt-5 sm:text-lg sm:leading-9"><span className="block font-bold text-[#111111]">حضور يليق بكم</span>{'اجمع تعريفك وروابطك وصورك وملفاتك في صفحة تحمل هويتك.'}</p>
           <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-8">
             {/* Note 30: one large filled start button for a new association. */}
-            <Link to={path(signedIn ? (onboardingPending(kind) ? 'onboarding' : 'builder') : 'signup')} className="inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-full bg-[#FF6B2C] px-8 py-3.5 text-base font-bold text-white shadow-md shadow-[#FF6B2C]/25 transition hover:bg-[#F25A18] active:scale-[0.98] focus-visible:outline-[#FF6B2C] focus-visible:outline-2 focus-visible:outline-offset-4 sm:w-auto sm:text-lg">{signedIn ? (nonprofit ? 'متابعة تصميم صفحة الجمعية' : 'متابعة تصميم صفحتك') : (nonprofit ? 'أنشئ صفحة جمعيتك' : 'أنشئ صفحتك')} <ArrowUpLeft size={19} aria-hidden="true" /></Link>
+            <Link to={path(signedIn ? (onboardingPending(kind) ? 'onboarding' : 'builder') : 'signup')} className="inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-full bg-[#FF6B2C] px-8 py-3.5 text-base font-bold text-white shadow-md shadow-[#FF6B2C]/25 transition hover:bg-[#F25A18] active:scale-[0.98] focus-visible:outline-[#FF6B2C] focus-visible:outline-2 focus-visible:outline-offset-4 sm:w-auto sm:text-lg">{signedIn ? ('متابعة تصميم صفحتك') : ('أنشئ صفحتك')} <ArrowUpLeft size={19} aria-hidden="true" /></Link>
             {SUPPORT_WHATSAPP && <a href={`https://wa.me/${SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center px-2 text-sm font-bold underline underline-offset-4">تواصلوا معنا</a>}
           </div>
-          <p className="mt-2 text-xs text-[#737373]">{nonprofit ? 'منتج مخصص للجمعيات الخيرية بتكلفة مخفّضة.' : 'جرّب تصميم صفحتك'}</p>
+          <p className="mt-2 text-xs text-[#737373]">{'جرّب تصميم صفحتك'}</p>
 
         </div>
         <div className="flex min-w-0 flex-col items-center gap-3 pb-4">
-          <Scene nonprofit={nonprofit} />
+          <Scene />
           <div className="relative isolate mx-6 w-[calc(100%_-_3rem)] max-w-[25rem] py-3">
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 inset-y-1 -z-10 rounded-full bg-[#FF6B2C]/[0.08] blur-xl" />
             {/* Note 1: the plan and above all the amount read at a glance. */}
             <p className="flex flex-col items-center text-center text-[#111111]">
-              <span className="text-lg font-bold leading-8">{nonprofit ? 'عام من الحضور وأثر يصل أبعد' : 'اشتراك سنوي'}</span>
+              <span className="text-lg font-bold leading-8">{'اشتراك سنوي'}</span>
               <span className="mt-1 flex items-baseline justify-center gap-2 text-[#FF6B2C]">
-                <span className="text-5xl font-black leading-tight">{nonprofit ? NONPROFIT_ANNUAL_PRICE_LABEL : PUBLIC_PLAN_PRICES.annual.toLocaleString('ar-SA')}</span>
+                <span className="text-5xl font-black leading-tight">{PUBLIC_PLAN_PRICES.annual.toLocaleString('ar-SA')}</span>
                 <span className="text-base font-bold">ريال فقط في السنة</span>
               </span>
             </p>

@@ -27,7 +27,7 @@ export default async function handler(req: any, res: any) {
     await timing.measure('turnstile', () => assertHuman(req, body)); // REQ-020
     const creation = body.creationToken ? await requireCreationDraft({ headers: { authorization: `Bearer ${body.creationToken}` } }, { allowCompleted: true }) : null;
     const email = normalizeEmail(body.email);
-    if (creation && (email !== creation.email || body.nonprofit === true)) throw new HttpError(400, 'استخدم البريد الموثق المرتبط بمسودتك.');
+    if (creation && email !== creation.email) throw new HttpError(400, 'استخدم البريد الموثق المرتبط بمسودتك.');
     if (creation && body.termsAccepted !== true && !(creation.terms_accepted_at && creation.terms_version === 'account-v1')) throw new HttpError(400, 'وافق على الشروط وسياسة الخصوصية أولًا.');
     // Note 07: a Saudi mobile, stored as 05XXXXXXXX.
     const phone = normalizeSaudiMobile(String(body.phone ?? ''));
@@ -86,20 +86,10 @@ export default async function handler(req: any, res: any) {
       ));
 
       userId = userResult.rows[0].id;
-      if (body.nonprofit === true) await timing.measure('nonprofit_kind', () => client.query("update users set account_kind='nonprofit' where id=$1", [userId]));
-
-      // Association signup only stores a suggestion; no availability check
-      // or reservation here. The ordinary customer flow stays unchanged.
-      if (body.nonprofit !== true) {
-        await timing.measure('username_reserve', () => reserveUsername(client, userId, validation.normalized));
-      }
+      await timing.measure('username_reserve', () => reserveUsername(client, userId, validation.normalized));
 
       await timing.measure('page_ensure', () => ensurePageForUser(userId, client));
-      // Note 22: the Arabic name the association typed becomes its page name.
-      if (body.nonprofit === true) {
-        await timing.measure('organization_name', () => client.query('update pages set display_name = $2, suggested_username = $3 where user_id = $1', [userId, String(body.organizationName ?? '').trim().slice(0, 160), validation.normalized]));
-      }
-      if (body.nonprofit !== true && String(body.organizationName ?? '').trim()) {
+      if (String(body.organizationName ?? '').trim()) {
         await client.query('update pages set display_name = $2 where user_id = $1', [userId, String(body.organizationName).trim().slice(0, 80)]);
       }
       if (lockedCreation) {

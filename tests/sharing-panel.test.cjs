@@ -41,9 +41,3 @@ test('native share and the copy alternative are both available on supported devi
   const html = renderToStaticMarkup(React.createElement(SharingPanel, { username: 'association' }));
   assert.ok(html.includes('مشاركة الرابط')); assert.ok(html.includes('aria-label="نسخ الرابط"'));
 });
-test('nonprofit settings no longer contain sharing or wallet diagnostics', async () => {
-  const { NonprofitSettings } = await component('src/app/components/NonprofitSettings.tsx');
-  const html = renderToStaticMarkup(React.createElement(NonprofitSettings, { onLogout() {} }));
-  for (const label of ['Apple Wallet', 'فحص الاتصال', 'تشخيص', 'رمز QR', 'المشاركة']) assert.ok(!html.includes(label));
-  assert.ok(html.includes('البريد الإلكتروني')); assert.ok(html.includes('التواصل مع الإدارة'));
-});

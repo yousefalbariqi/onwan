@@ -1,5 +1,5 @@
 import { LegalLayout } from '../components/LegalLayout';
-import { COMPANY_EMAIL, COMPANY_PHONE } from '../components/NonprofitFooter';
+import { COMPANY_EMAIL, COMPANY_PHONE } from '../components/BrandFooter';
 import { PUBLIC_PLAN_PRICES } from '../../../shared/planPrices';
 
 // The general site's policy pages. DRAFT wording: the refund terms below are

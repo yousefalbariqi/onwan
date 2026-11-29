@@ -1,8 +1,5 @@
 import PaymentResult from './pages/PaymentResult';
 import { StandardBuilder, StandardOnboarding, StandardGate } from './pages/StandardJourney';
-import { FloatingWhatsApp } from './components/FloatingWhatsApp';
-import { NonprofitAuth, NonprofitBuilder, NonprofitQuote, NonprofitGate } from './pages/NonprofitPortal';
-import { NonprofitOnboarding } from './pages/NonprofitOnboarding';
 import PartnerOrderEditor from './partner/PartnerOrderEditor';
 import PartnerSale from './partner/PartnerSale';
 import PartnerStorefront from './partner/PartnerStorefront';
@@ -10,8 +7,6 @@ import { useEffect } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useRouteError, useNavigate } from 'react-router';
 import { PageProvider } from './context/PageContext';
 import Landing from './pages/Landing';
-import NonprofitLanding from './pages/NonprofitLanding';
-import NonprofitLegal from './pages/NonprofitLegal';
 import Signup from './pages/Signup';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
@@ -25,13 +20,12 @@ import ThemeBuilder from './pages/ThemeBuilder';
 import SiteLegal from './pages/SiteLegal';
 import PartnerPortal from './partner/PartnerPortal';
 import { PartnerApply, PayOrder, Welcome } from './partner/PartnerPublic';
-import { getCustomHost, getSubdomainUsername, isAdminHost, isLocalHost, isNonprofitHost, ROOT_DOMAIN } from './lib/site';
+import { getCustomHost, getSubdomainUsername, isAdminHost, isLocalHost, ROOT_DOMAIN } from './lib/site';
 import { Home } from 'lucide-react';
 
 // On name.onwan.link — or on the entity's own domain (DOMAIN-03) — the root
 // path is that entity's public page; on the main domain it is the landing page.
 function RootPage() {
-  if (isNonprofitHost()) return <NonprofitLanding />;
   return getSubdomainUsername() || getCustomHost() ? <PublicPage /> : <Landing />;
 }
 
@@ -107,32 +101,12 @@ export const router = createBrowserRouter(isAdminHost() ? [
     { path: 'theme-builder', element: <ThemeBuilder /> },
     { path: '*', element: <Navigate to="/" replace /> },
   ] },
-] : isNonprofitHost() ? [
-  { path: '/', element: <PageProvider><Outlet /><FloatingWhatsApp /></PageProvider>, errorElement: <ErrorBoundary />, children: [
-    { index: true, element: <NonprofitLanding /> },
-    { path: 'signup', element: <NonprofitAuth mode="signup" /> },
-    { path: 'login', element: <NonprofitAuth mode="login" /> },
-    { path: 'reset-password', element: <ResetPassword nonprofit /> },
-    // Note 23: no account page in the nonprofit journey; old links go home.
-    { path: 'account', element: <Navigate to="/" replace /> },
-    { path: 'builder', element: <NonprofitBuilder /> },
-    // Note 26: the association's full preview of its draft.
-    { path: 'preview', element: <NonprofitGate><PublicPage /></NonprofitGate> },
-    { path: 'onboarding', element: <NonprofitGate><NonprofitOnboarding /></NonprofitGate> },
-    { path: 'quote', element: <NonprofitQuote /> },
-    { path: 'privacy', element: <NonprofitLegal page="privacy" /> },
-    { path: 'terms', element: <NonprofitLegal page="terms" /> },
-    { path: 'reports', element: <NonprofitLegal page="reports" /> },
-    { path: 'contact', element: <NonprofitLegal page="contact" /> },
-  ] },
-  { path: '*', element: <Navigate to="/" replace /> },
 ] : [
   {
     path: '/',
     element: (
       <PageProvider>
         <Outlet />
-        <FloatingWhatsApp />
       </PageProvider>
     ),
     children: [
@@ -140,23 +114,8 @@ export const router = createBrowserRouter(isAdminHost() ? [
         index: true,
         element: <RootPage />,
       },
-      {
-        path: 'nonprofit',
-        element: <NonprofitLanding />,
-      },
-      {
-        path: 'nonprofit/signup', element: <NonprofitAuth mode="signup" />,
-      }, { path: 'nonprofit/login', element: <NonprofitAuth mode="login" />,
-      }, { path: 'nonprofit/account', element: <Navigate to="/nonprofit" replace />,
-      }, { path: 'nonprofit/builder', element: <NonprofitBuilder />,
-      }, { path: 'nonprofit/preview', element: <NonprofitGate><PublicPage /></NonprofitGate>,
-      }, { path: 'nonprofit/onboarding', element: <NonprofitGate><NonprofitOnboarding /></NonprofitGate>,
-      }, { path: 'nonprofit/quote', element: <NonprofitQuote />,
-      }, { path: 'nonprofit/privacy', element: <NonprofitLegal page="privacy" />,
-      }, { path: 'nonprofit/terms', element: <NonprofitLegal page="terms" />,
-      }, { path: 'nonprofit/reports', element: <NonprofitLegal page="reports" />,
-      }, { path: 'nonprofit/contact', element: <NonprofitLegal page="contact" />,
-      }, { path: 'nonprofit/reset-password', element: <ResetPassword nonprofit />,
+      { path: 'nonprofit', element: <Navigate to="/" replace />,
+      }, { path: 'nonprofit/*', element: <Navigate to="/" replace />,
       }, { path: 'terms', element: <SiteLegal page="terms" />,
       }, { path: 'privacy', element: <SiteLegal page="privacy" />,
       }, { path: 'refund', element: <SiteLegal page="refund" />,

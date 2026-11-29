@@ -338,7 +338,7 @@ export default function PublicPage() {
             middle={
               // The draft lives in the editor's state, so going back keeps every edit.
               <button
-                onClick={() => navigate(journeyPath(account?.kind === 'nonprofit' ? 'nonprofit' : 'standard', 'builder'))}
+                onClick={() => navigate(journeyPath('standard', 'builder'))}
                 className="flex h-11 min-w-0 shrink items-center gap-1.5 rounded-full bg-black/75 px-3.5 text-[13px] font-semibold text-white shadow-lg backdrop-blur-md sm:px-4 sm:text-sm"
                 style={{ fontFamily: 'Cairo, sans-serif' }}
               >

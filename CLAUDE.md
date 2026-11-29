@@ -10,7 +10,7 @@ Validation: `npm run check:worker`, `npm run build:worker`, `npm run test:conten
 
 ## Product and source of truth
 
-**Latest owner decision, 1 Nov 2026 — nonprofit only:** `docs/nonprofit-activation-request.md` supersedes the earlier direct-publication decision. Implemented locally: save internally, «النشر والتالي» saves then requires email confirmation, verified users see the design/price/free services/QR/Apple Wallet summary, and «طلب عرض سعر لتفعيل الحساب» sends a durable request to the existing admin workflow. No automatic publication, payment, activation or three-day trial. Standard customers and partners keep their existing flow. The old `nonprofit-direct-publication.md` is historical and must not be implemented. The association admin workspace is now implemented locally; see docs/nonprofit-admin-release.md. Apply database/phase29-nonprofit-admin.sql before deploying this version. Association hosting uses its own agreed-duration nonprofit_hosting table, not a fabricated retail monthly/annual subscription.
+**29 Nov 2026 — nonprofit product removed:** the separate «عنوان للجمعيات» path (nonprofit subdomain, /nonprofit routes, quote/activation flow, admin «الجمعيات» tab, /api/nonprofit) was deleted by owner decision. The nonprofit_* DB tables are left in place, unused. Template gallery actions now live at /api/templates. The «جمعية» template category stays for regular customers.
 
 This is **«عنوان» (onwan)** — an Arabic platform where an entity (association, then company) gets one public page on `name.onwan.link` with its identity, links, images and PDF files. The repo folder is still called `bio.sa` (the earlier name).
 

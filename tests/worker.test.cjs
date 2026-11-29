@@ -396,33 +396,6 @@ test('daily save limit refuses the 601st save; a draft is stored without publish
   assert.equal((await over.json()).code, 'save_limit');
 });
 
-test('nonprofit landing serves the app shell without customer lookup; ordinary hosts keep their routing', async () => {
-  let queries = 0;
-  query = async () => { queries++; return { rows: [], rowCount: 0 }; };
-  const response = await call('/', { host: 'nonprofit.onwan.link' });
-  assert.equal(response.status, 200);
-  assert.match(await response.text(), /<title>عنوان/);
-  assert.equal(queries, 0, 'dedicated landing never queries customer pages');
-  assert.match(await (await call('/')).text(), /<title>عنوان/);
-  const { validateUsername, getUsernameAvailability } = load('api/_lib/username.ts');
-  assert.equal(validateUsername(' NONPROFIT ').valid, false);
-  const available = await withRuntime({ env }, () => getUsernameAvailability('nonprofit'));
-  assert.equal(available.available, false);
-  assert.equal(queries, 0, 'reservation works even before SQL migration');
-  assert.equal(validateUsername('charity-example').valid, true);
-});
-
-test('nonprofit endpoints require the owner session and a nonprofit account; admin tab requires staff', async () => {
-  assert.equal((await call('/api/nonprofit')).status,401);
-  assert.equal((await call('/api/nonprofit',{bearer:token('staff')})).status,401);
-  query=async sql=>({rows:sql.includes('select id, email, phone, status')?[{id:'normal-user',email:'normal@example.invalid',phone:'0500000000',status:'active'}]:[],rowCount:0});
-  assert.equal((await call('/api/nonprofit',{bearer:token()})).status,403);
-  assert.equal((await call('/api/admin',{method:'POST',body:{action:'nonprofits.list'},bearer:token()})).status,401);
-  for (const action of ['get', 'assign', 'quote', 'sent', 'sendQuote', 'payment', 'activate', 'suspend', 'reactivate', 'wallet']) {
-    assert.equal((await call('/api/admin', { method: 'POST', body: { action: `nonprofits.${action}`, id: 'another-account' }, bearer: token() })).status, 401, `${action} must reject beneficiary credentials`);
-  }
-});
-
 test('signup still rejects a name taken after the form preview and rolls back', async () => {
   const statements = [];
   query = async sql => {
@@ -436,25 +409,6 @@ test('signup still rejects a name taken after the form preview and rolls back', 
   assert.ok(statements.includes('rollback'));
   assert.ok(!statements.includes('commit'));
 });
-
-test('association signup stores a nonexclusive suggestion without any availability query or reservation', async () => {
-  const statements = [];
-  query = async (sql, values) => {
-    statements.push({ sql: sql.trim(), values });
-    if (sql.startsWith('insert into users')) return { rows: [{ id: 'test-id' }], rowCount: 1 };
-    if (sql.includes('from pages p')) return { rows: [{ id: 'page-id', username: 'suggested-name', status: 'draft' }], rowCount: 1 };
-    if (sql.includes('from users u')) return { rows: [{ email: 'test@example.org', phone: '0512345678', page_status: 'draft', account_kind: 'nonprofit' }], rowCount: 1 };
-    return { rows: [], rowCount: 0 };
-  };
-  const response = await call('/api/auth/signup', { method: 'POST', body: { nonprofit: true, organizationName: 'جمعية اختبار', username: 'suggested-name', phone: '0512345678', email: 'test@example.org', password: 'Strong-Pass2026' } });
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).pageData.username, 'suggested-name');
-  assert.ok(statements.some(({ sql, values }) => sql.includes('suggested_username = $3') && values[2] === 'suggested-name'));
-  assert.ok(!statements.some(({ sql }) => /reserved_usernames|username_reservations|username_redirects|from usernames|partner_orders/.test(sql)));
-  assert.ok(statements.some(({ sql }) => sql === 'commit'));
-  assert.ok(!response.headers.get('Server-Timing').includes('username_reserve'));
-});
-
 
 test('creation sessions upload R2 video under the draft owner without a user account', async () => {
   query = async sql => ({ rows:

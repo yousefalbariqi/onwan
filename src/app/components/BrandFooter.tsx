@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { journeyPath, type JourneyKind } from '../lib/journey';
 
-// Company footer of the nonprofit site: one quiet line under a hairline.
+// Company footer: one quiet line under a hairline.
 // The commercial registration number and the company website are added
 // here once the owner provides them — never a placeholder value.
 export const COMPANY_PHONE = '0557752723';
@@ -26,7 +26,7 @@ const LINKS = [
 
 const linkClass = 'inline-flex min-h-8 items-center hover:text-[#111111] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FF6B2C]';
 
-export function BrandFooter({ kind = 'nonprofit' }: { kind?: JourneyKind }) {
+export function BrandFooter({ kind = 'standard' }: { kind?: JourneyKind }) {
   return (
     <footer dir="rtl" className="mx-auto w-full max-w-6xl border-t border-[#E7E7E7] px-4 py-3 text-xs text-[#737373] sm:px-6">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">

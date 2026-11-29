@@ -16,17 +16,17 @@ export function useAuthSuccess(options: { keepDraft?: boolean } = {}) {
   const navigate = useNavigate();
   const { pageData, replacePageData, restoreDraft, setAccount, setAuthenticated } = usePageContext();
 
-  return (response: AuthResponse, call: { keepDraft?: boolean; newNonprofit?: boolean; newStandard?: boolean } = {}) => {
+  return (response: AuthResponse, call: { keepDraft?: boolean; newStandard?: boolean } = {}) => {
     const draft = pageData;
-    const keepDraft = !call.newNonprofit && response.account?.kind !== 'nonprofit' && (call.keepDraft ?? options.keepDraft) && sessionOwner() === 'guest';
+    const keepDraft = (call.keepDraft ?? options.keepDraft) && sessionOwner() === 'guest';
     setSessionToken(response.token);
     replacePageData(response.pageData);
     if (keepDraft) restoreDraft({ ...draft, username: response.pageData.username ?? draft.username });
     setAccount(response.account);
     setAuthenticated(true);
-    const kind = response.account?.kind === 'nonprofit' ? 'nonprofit' : 'standard';
-    if (call.newNonprofit || call.newStandard) startOnboarding(true, kind);
-    if (call.newNonprofit || call.newStandard || onboardingPending(kind)) { navigate(journeyPath(kind, 'onboarding'), { replace: true }); return; }
+    const kind = 'standard';
+    if (call.newStandard) startOnboarding(true, kind);
+    if (call.newStandard || onboardingPending(kind)) { navigate(journeyPath(kind, 'onboarding'), { replace: true }); return; }
     navigate(journeyPath(kind, 'builder'), { replace: true });
   };
 }

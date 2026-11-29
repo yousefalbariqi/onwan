@@ -58,7 +58,7 @@ export async function issueGoogleWallet(pageId: string, page: { username: string
 export function googleSaveLink(id: string) {
   const { credentials } = config();
   const now = Math.floor(Date.now() / 1000);
-  return `https://pay.google.com/gp/v/save/${jwt({ iss: credentials.client_email, aud: 'google', typ: 'savetowallet', iat: now, origins: ['onwan.link', 'nonprofit.onwan.link'], payload: { genericObjects: [{ id }] } })}`;
+  return `https://pay.google.com/gp/v/save/${jwt({ iss: credentials.client_email, aud: 'google', typ: 'savetowallet', iat: now, origins: ['onwan.link'], payload: { genericObjects: [{ id }] } })}`;
 }
 
 export async function existingGoogleSaveLink(id: string) {

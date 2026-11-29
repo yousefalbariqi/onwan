@@ -121,7 +121,7 @@ export function checkUsername(username: string, signal?: AbortSignal) {
   }>(`/api/username/check?username=${encodeURIComponent(username)}`, { signal });
 }
 
-export function signup(input: { username: string; phone: string; email: string; password: string; nonprofit?: boolean; organizationName?: string; creationToken?: string; termsAccepted?: boolean }) {
+export function signup(input: { username: string; phone: string; email: string; password: string; organizationName?: string; creationToken?: string; termsAccepted?: boolean }) {
   const partnerRef = sessionStorage.getItem('onwan_partner_ref');
   return request<AuthResponse>('/api/auth/signup', { method: 'POST', body: { ...input, partnerRef, turnstileToken: takeTurnstileToken() } }).then(response => {
     sessionStorage.removeItem('onwan_partner_ref');
@@ -219,8 +219,8 @@ export function sendSupportRequest(type: RequestType, message: string) {
   return accountCall<{ message: string }>('request.send', { type, message });
 }
 
-export function nonprofitCall<T = any>(body?: Record<string, unknown>) {
-  return request<T>('/api/nonprofit', { method: body ? 'POST' : 'GET', authenticated: true, body });
+export function templatesCall<T = any>(body: Record<string, unknown>) {
+  return request<T>('/api/templates', { method: 'POST', authenticated: true, body });
 }
 
 export async function requestGoogleWalletLink(color: string): Promise<string> {

@@ -1,4 +1,3 @@
-import { nonprofitAdminHandlers } from './nonprofitAdmin.js';
 import { templateAdminHandlers } from './pageTemplates.js';
 import { getReferralOffer } from './partnerReferral.js';
 import { getEnv } from './runtime.js';
@@ -102,7 +101,6 @@ async function customerTarget(userId: unknown) {
 }
 
 const handlers: Record<string, Handler> = {
-  ...nonprofitAdminHandlers,
   ...partnerAdminHandlers,
   ...serviceAdminHandlers,
 
@@ -1002,7 +1000,7 @@ async function loadStaff(req: any): Promise<Staff> {
 export async function runAdminAction(req: any, action: string, params: any) {
   // Template handlers are looked up here, not spread into `handlers`:
   // pageTemplates.ts imports this module, so when it loads first (through
-  // api/nonprofit.ts) its handlers are not defined yet when `handlers` is built.
+  // another route) its handlers are not defined yet when `handlers` is built.
   const all = { ...templateAdminHandlers, ...handlers };
   const handler = Object.prototype.hasOwnProperty.call(all, action) ? all[action] : null;
   const context: AdminContext = { origin: getOrigin(req) };

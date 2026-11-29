@@ -1,6 +1,5 @@
 import { journeyCopy, journeyPath, type JourneyKind } from '../lib/journey';
-import { nonprofitCall } from '../lib/api';
-import { onboardingItems, type OnboardingChoice as Choice } from '../lib/nonprofitSelection';
+import { onboardingItems, type OnboardingChoice as Choice } from '../lib/onboardingSelection';
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router';
@@ -10,7 +9,6 @@ import { ImageProblem, compressImage } from '../lib/compressImage';
 import { extractColorsFromImage } from '../utils/colorExtractor';
 import { usePageContext } from '../context/PageContext';
 import { SOCIAL_PLATFORMS, SocialIcon, brandColor } from '../components/SocialIcons';
-import { NONPROFIT_ANNUAL_PRICE_LABEL } from '../lib/nonprofit';
 import { preloadMedia } from '../lib/mediaUpload';
 import { OFFICIAL_DOCUMENTS } from '../lib/officialDocuments';
 import { finishOnboarding, onboardingPending, onboardingProgress, saveOnboarding } from '../lib/journeyOnboarding';
@@ -95,11 +93,10 @@ function Tile({ platform }: { platform: string }) {
   );
 }
 
-export function JourneyOnboarding({ kind = 'nonprofit' }: { kind?: JourneyKind }) {
-  const nonprofit = kind === 'nonprofit';
+export function JourneyOnboarding({ kind = 'standard' }: { kind?: JourneyKind }) {
   const copy = journeyCopy[kind];
   const path = (page = '') => journeyPath(kind, page);
-  const visibleChoices = nonprofit ? VISIBLE_CHOICES : CHOICES.filter(choice => choice.kind !== 'document');
+  const visibleChoices = CHOICES.filter(choice => choice.kind !== 'document');
   const navigate = useNavigate();
   const { pageData, updatePageData, updateProfileStyle, addLink, save, saving } = usePageContext();
   // Note 14: the step and the chosen tiles survive leaving and coming back.
@@ -131,7 +128,6 @@ export function JourneyOnboarding({ kind = 'nonprofit' }: { kind?: JourneyKind }
       flushSync(() => additions.forEach(addLinkItem => addLink(addLinkItem)));
       // Save the identity/logo before recording the server-side start event.
       await save();
-      if (nonprofit) await nonprofitCall({ action: 'start-creation', organizationName: pageData.name });
       finishOnboarding(kind);
       toEditor();
     } catch (problem) {
@@ -185,12 +181,12 @@ export function JourneyOnboarding({ kind = 'nonprofit' }: { kind?: JourneyKind }
         <aside aria-label="مثال على صفحة عنوان المنشورة" className="pointer-events-none fixed left-[max(2rem,calc((100vw-1320px)/2))] top-40 hidden w-56 text-center xl:block">
           <img src="/nonprofit/phone-page.webp" alt="مثال لصفحة عنوان على الجوال، تضم التعريف بالجمعية وروابط التواصل والوثائق" className="mx-auto w-48 opacity-80" />
           <p className="mt-5 text-sm font-bold">هنا تظهر اختياراتك</p>
-          <p className="mt-1 text-xs leading-6 text-[#737373]">{nonprofit ? 'في صفحة واحدة يفتحها زوّار جمعيتك.' : 'في صفحة واحدة يفتحها زوّارك.'}</p>
+          <p className="mt-1 text-xs leading-6 text-[#737373]">{'في صفحة واحدة يفتحها زوّارك.'}</p>
         </aside>
         <aside aria-label="أمثلة للمحتوى الذي يمكنك إضافته" className="fixed right-[max(2rem,calc((100vw-1320px)/2))] top-60 hidden w-52 xl:block">
           <p className="mb-4 text-sm font-bold">مساحة لكل ما يعرّف بكم</p>
           <div className="space-y-3">
-            {[{ Icon: Play, title: 'مقطع تعريفي', detail: nonprofit ? 'عرّف برسالتكم وأثركم' : 'عرّف بنفسك وخدماتك' }, { Icon: ImageIcon, title: 'صورة', detail: nonprofit ? 'شارك لحظة من أنشطتكم' : 'شارك صورك وأعمالك' }, { Icon: FileText, title: 'ملف أو وثيقة', detail: nonprofit ? 'قرّب تقاريركم من الداعمين' : 'أضف ملفاتك وعروضك' }].map(({ Icon, title, detail }) => <div key={title} className="flex items-center gap-3 rounded-2xl border border-[#E7E7E7] bg-white px-4 py-4"><Icon size={21} className="shrink-0 text-[#C2410C]" /><div><p className="text-sm font-bold">{title}</p><p className="mt-1 text-[11px] leading-5 text-[#737373]">{detail}</p></div></div>)}
+            {[{ Icon: Play, title: 'مقطع تعريفي', detail: 'عرّف بنفسك وخدماتك' }, { Icon: ImageIcon, title: 'صورة', detail: 'شارك صورك وأعمالك' }, { Icon: FileText, title: 'ملف أو وثيقة', detail: 'أضف ملفاتك وعروضك' }].map(({ Icon, title, detail }) => <div key={title} className="flex items-center gap-3 rounded-2xl border border-[#E7E7E7] bg-white px-4 py-4"><Icon size={21} className="shrink-0 text-[#C2410C]" /><div><p className="text-sm font-bold">{title}</p><p className="mt-1 text-[11px] leading-5 text-[#737373]">{detail}</p></div></div>)}
           </div>
           <p className="mt-4 text-xs leading-6 text-[#737373]">تختار الآن، وتضيف التفاصيل في المحرر.</p>
         </aside>
@@ -263,32 +259,26 @@ export function JourneyOnboarding({ kind = 'nonprofit' }: { kind?: JourneyKind }
           <section aria-labelledby="plan-title" className="mx-auto max-w-xl">
             <div className="mb-6 text-center">
               <span className="text-xs font-bold tracking-wide text-[#b54a1b]">خطوتك الأولى لحضور أكبر</span>
-              <h1 id="plan-title" className="mt-3 text-[28px] font-black leading-relaxed sm:text-[34px]">{nonprofit ? 'باقة عنوان للجمعيات' : 'صفحتك في عنوان'}</h1>
-              <p className="mt-2 text-sm leading-7 text-[#737373]">{nonprofit ? 'كل ما يعرّف بجمعيتك، في رابط واحد.' : 'كل ما يعرّف بك، في رابط واحد.'}</p>
+              <h1 id="plan-title" className="mt-3 text-[28px] font-black leading-relaxed sm:text-[34px]">{'صفحتك في عنوان'}</h1>
+              <p className="mt-2 text-sm leading-7 text-[#737373]">{'كل ما يعرّف بك، في رابط واحد.'}</p>
             </div>
             <div className="overflow-hidden rounded-[28px] border border-[#e6e2dc] bg-white shadow-[0_12px_40px_-24px_rgba(59,38,19,0.2)]">
               <div className="flex items-center gap-3 border-b border-[#eee9e2] bg-[#fcfaf6] px-6 py-5 sm:px-8">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#ebe6df] bg-white">
                   {pageData.profileImage ? <img src={pageData.profileImage} alt="شعار الصفحة" className="h-full w-full object-contain p-1" /> : <User size={24} className="text-[#b6aa98]" aria-hidden="true" />}
                 </div>
-                <div className="min-w-0"><p className="truncate text-sm font-bold">{pageData.name || (nonprofit ? 'جمعيتك' : 'صفحتك')}</p><p className="mt-1 text-xs text-[#737373]">مساحة خاصة تحمل هويتكم</p></div>
-                <span className="mr-auto shrink-0 rounded-full border border-[#e7dfd3] bg-white px-3 py-1.5 text-xs font-bold text-[#78634b]">{nonprofit ? 'اشتراك سنوي' : 'إعداد الصفحة'}</span>
+                <div className="min-w-0"><p className="truncate text-sm font-bold">{pageData.name || ('صفحتك')}</p><p className="mt-1 text-xs text-[#737373]">مساحة خاصة تحمل هويتكم</p></div>
+                <span className="mr-auto shrink-0 rounded-full border border-[#e7dfd3] bg-white px-3 py-1.5 text-xs font-bold text-[#78634b]">{'إعداد الصفحة'}</span>
               </div>
               <div className="px-6 py-7 sm:px-8">
-                {nonprofit ? <>
-                  <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-                    <strong className="text-[72px] font-bold leading-none tracking-tight text-[#161614]">{NONPROFIT_ANNUAL_PRICE_LABEL}</strong>
-                    <div className="pb-1"><p className="text-lg font-bold">ريال فقط</p><p className="mt-1 text-sm text-[#737373]">في السنة</p></div>
-                  </div>
-                  <p className="mt-4 text-xs leading-6 text-[#737373]">تُدفع دفعة واحدة سنويًا.</p>
-                </> : <>
+                <>
                   <h2 className="text-2xl font-bold">جاهز لتصميم صفحتك؟</h2>
                   <p className="mt-3 text-sm leading-7 text-[#737373]">رتّب محتواك واختر التصميم المناسب، ثم عاين صفحتك واختر باقتك قبل الدفع.</p>
-                </>}
+                </>
                 <div className="my-6 h-px bg-[#efede8]" />
-                <h2 className="text-base font-bold">{nonprofit ? 'حضور متكامل، يشبه جمعيتك.' : 'حضور متكامل، يحمل هويتك.'}</h2>
+                <h2 className="text-base font-bold">{'حضور متكامل، يحمل هويتك.'}</h2>
                 <ul className="mt-5 space-y-4">
-                  {(nonprofit ? ['روابطكم ووثائقكم ومبادراتكم في صفحة واحدة', 'تصميم يعكس هوية الجمعية وشعارها', 'تعديل المحتوى وتحديثه من محرر سهل'] : ['روابطك وصورك وملفاتك في صفحة واحدة', 'تصميم يعكس هويتك وشعارك', 'تعديل المحتوى وتحديثه من محرر سهل']).map(feature => <li key={feature} className="flex items-start gap-3 text-sm leading-6 text-[#52524e]"><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFF0E8] text-[#c64f18]"><Check size={12} strokeWidth={2.5} aria-hidden="true" /></span>{feature}</li>)}
+                  {(['روابطك وصورك وملفاتك في صفحة واحدة', 'تصميم يعكس هويتك وشعارك', 'تعديل المحتوى وتحديثه من محرر سهل']).map(feature => <li key={feature} className="flex items-start gap-3 text-sm leading-6 text-[#52524e]"><span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFF0E8] text-[#c64f18]"><Check size={12} strokeWidth={2.5} aria-hidden="true" /></span>{feature}</li>)}
                 </ul>
                 <button type="button" disabled={!canContinue} onClick={next} className="mt-8 flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-[#FF6B2C] px-4 py-3 text-base font-bold text-white transition-colors hover:bg-[#ef5a1b] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c64f18] disabled:cursor-wait disabled:opacity-60">
                   {preparingLogo ? 'جارٍ تجهيز الشعار…' : starting ? 'جارٍ بدء إنشاء الصفحة…' : saving ? 'جارٍ الحفظ…' : copy.startLabel}
@@ -307,7 +297,7 @@ export function JourneyOnboarding({ kind = 'nonprofit' }: { kind?: JourneyKind }
         <div className="mx-auto w-full max-w-2xl px-5 pb-6">
           {step === 2 && (
             <p className="mb-3 text-center text-[13px] leading-6 text-[#737373]">
-              بالمتابعة توافق على <a href={path('terms')} className="font-bold text-[#C2410C] underline underline-offset-2">الشروط والأحكام</a>. {nonprofit ? '«عنوان» مخصّص للجمعيات والمنظمات.' : 'صمّم صفحتك وعاينها قبل الدفع.'}
+              بالمتابعة توافق على <a href={path('terms')} className="font-bold text-[#C2410C] underline underline-offset-2">الشروط والأحكام</a>. {'صمّم صفحتك وعاينها قبل الدفع.'}
             </p>
           )}
           <button

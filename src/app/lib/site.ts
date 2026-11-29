@@ -12,10 +12,6 @@ export const USERNAME_PATTERN = /^(?=.{1,30}$)(?!.*--)[a-z0-9]([a-z0-9-]*[a-z0-9
 
 export const MAX_LINKS = 30;
 
-export function isNonprofitHost() {
-  return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === `nonprofit.${ROOT_DOMAIN}`;
-}
-
 // The control panel and staff/manager sign-in live on admin.onwan.link, off the
 // public site. On a local dev host there are no subdomains, so the panel is
 // reached at /admin instead; adminLink() gives the right path for each.

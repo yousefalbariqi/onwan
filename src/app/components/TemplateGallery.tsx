@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import { usePageContext } from '../context/PageContext';
-import { nonprofitCall } from '../lib/api';
+import { templatesCall } from '../lib/api';
 import type { PageTemplate } from '../lib/pageDesign';
 import { TemplatePreview } from './TemplatePreview';
 
@@ -28,7 +28,7 @@ export function TemplateGallery({ initialCategory = '' }: { initialCategory?: st
   const load = (offset: number) => {
     const id = ++request.current;
     setLoading(true);
-    nonprofitCall<ListResult>({ action: 'templates.list', query, category, offset })
+    templatesCall<ListResult>({ action: 'templates.list', query, category, offset })
       .then((next) => {
         if (id !== request.current) return;
         setResult((prev) => (offset && prev ? { ...next, templates: [...prev.templates, ...next.templates] } : next));
@@ -44,7 +44,7 @@ export function TemplateGallery({ initialCategory = '' }: { initialCategory?: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, category]);
 
-  const track = (id: string, event: 'tried' | 'used') => { void nonprofitCall({ action: 'templates.track', id, event }).catch(() => undefined); };
+  const track = (id: string, event: 'tried' | 'used') => { void templatesCall({ action: 'templates.track', id, event }).catch(() => undefined); };
   const tryTemplate = (template: PageTemplate) => {
     applyDesign(template.design);
     setApplied({ id: template.id, used: false });
@@ -116,7 +116,7 @@ export function TemplateShelves({ desktop, onShowAll }: { desktop: boolean; onSh
   const [tried, setTried] = useState('');
   const load = () => {
     setFailed(false);
-    nonprofitCall<{ shelves: Shelf[] }>({ action: 'templates.shelves' })
+    templatesCall<{ shelves: Shelf[] }>({ action: 'templates.shelves' })
       .then((next) => setShelves(next.shelves))
       .catch(() => setFailed(true));
   };
@@ -143,7 +143,7 @@ export function TemplateShelves({ desktop, onShowAll }: { desktop: boolean; onSh
                 onClick={() => {
                   applyDesign(template.design);
                   setTried(template.id);
-                  void nonprofitCall({ action: 'templates.track', id: template.id, event: 'tried' }).catch(() => undefined);
+                  void templatesCall({ action: 'templates.track', id: template.id, event: 'tried' }).catch(() => undefined);
                 }}
                 className={`${card} shrink-0 snap-start text-right transition-transform active:scale-[0.97]`}
               >

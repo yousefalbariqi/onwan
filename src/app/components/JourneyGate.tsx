@@ -2,7 +2,6 @@ import { Navigate } from 'react-router';
 import { usePageContext } from '../context/PageContext';
 import { getSessionToken } from '../lib/session';
 import { journeyPath, type JourneyKind } from '../lib/journey';
-import { ROOT_DOMAIN, isNonprofitHost } from '../lib/site';
 
 function AccountSkeleton() {
   const block = 'rounded-2xl bg-[#ECEAE5]';
@@ -25,10 +24,5 @@ export function JourneyGate({ kind, children }: { kind: JourneyKind; children: R
   if (loadingPage) return <AccountSkeleton />;
   if (!isAuthenticated || !getSessionToken()) return <Navigate to={journeyPath(kind, 'login')} replace />;
   if (!account) return <div dir="rtl" role="alert" className="min-h-screen bg-[#F8F8F6] p-6">تعذر تحميل الحساب. حدّث الصفحة أو سجّل الدخول مجددًا.</div>;
-  if (account.kind !== kind) {
-    const target = journeyPath(account.kind === 'nonprofit' ? 'nonprofit' : 'standard', 'builder');
-    if (isNonprofitHost()) return <div dir="rtl" className="min-h-screen space-y-4 bg-[#F8F8F6] p-6"><p>هذا الحساب مسجل في مسار عنوان الرسمي.</p><a className="inline-block underline" href={`https://${ROOT_DOMAIN}/builder`}>متابعة حسابك في عنوان</a><p>لجمعية جديدة، سجّل الخروج ثم أنشئ حساب جمعية مستقلًا.</p></div>;
-    return <Navigate to={target} replace />;
-  }
   return <>{children}</>;
 }

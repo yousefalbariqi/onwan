@@ -1,8 +1,6 @@
 import { journeyPath, type JourneyKind } from '../lib/journey';
 import { LAUNCH_HIDDEN } from '../lib/launchFlags';
 import { AutoSaveStatus } from '../components/AutoSaveStatus';
-import '../../styles/nonprofit-builder.css';
-import { nonprofitPath } from '../lib/nonprofit';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { PageData, SavedVersion, themes, usePageContext } from '../context/PageContext';
@@ -16,7 +14,6 @@ import { StyleEditor } from '../components/StyleEditor';
 import { LinkEditor } from '../components/LinkEditor';
 import { SharingPanel } from '../components/QRCodeDisplay';
 import { AccountPanel } from '../components/AccountPanel';
-import { NonprofitSettings } from '../components/NonprofitSettings';
 import { accountCall } from '../lib/api';
 import { BRAND_NAME, pageHost, pageUrl } from '../lib/site';
 import { User, Image as ImageIcon, Sparkles, Link2, Eye, ArrowLeft, Save, Settings, X, Check, Undo2, Redo2, History, Loader2, RotateCw, LogOut, ChevronDown, Palette, Share2 } from 'lucide-react';
@@ -102,7 +99,6 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
   const [designOffer, setDesignOffer] = useState<{ priceSar: number | null } | null>(null);
   const [designSheet, setDesignSheet] = useState(false);
   const isDraft = !guestPreview && account?.pageStatus === 'draft';
-  useEffect(() => { if (!controls && account?.kind === 'nonprofit') navigate(nonprofitPath('builder'), { replace: true }); }, [account?.kind, controls, navigate]);
   const hasAccount = Boolean(account) && !guestPreview && !controls;
 
   useEffect(() => {
@@ -498,8 +494,7 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
     }
 
     if (activeTab === 'account' && controls?.exitAsLogout) {
-      // Note 48: the association's own settings.
-      return workspace?.kind === 'standard' ? <AccountPanel onLogout={() => setLogoutPrompt(true)} /> : <NonprofitSettings onLogout={() => setLogoutPrompt(true)} />;
+      return <AccountPanel onLogout={() => setLogoutPrompt(true)} />;
     }
 
     if (activeTab === 'account') {
@@ -522,7 +517,6 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
     );
   }
 
-  if (!controls && account?.kind === 'nonprofit') return null;
 
   if (!isAuthenticated && controls) {
     return null;
@@ -642,7 +636,7 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
               )}
             </div>
             <div className="grid grid-cols-[minmax(0,4fr)_minmax(44px,3fr)_minmax(0,3fr)] items-start gap-2.5" style={{ fontFamily: 'Cairo, sans-serif' }}>
-              <button onClick={() => ((controls && !compactBar) || guestPreview ? openPanel('header') : navigate(journeyPath(account?.kind === 'nonprofit' ? 'nonprofit' : 'standard', 'preview')))} className="min-w-0 w-full text-right transition-transform active:scale-[0.98]">
+              <button onClick={() => ((controls && !compactBar) || guestPreview ? openPanel('header') : navigate(journeyPath('standard', 'preview')))} className="min-w-0 w-full text-right transition-transform active:scale-[0.98]">
                 <PhonePreview interactive={false} />
                 <span className="mt-2 block text-center text-xs font-bold text-[#262626]">{isDirty ? `الحالي · ${draftLabel}` : 'الحالي'}</span>
               </button>
@@ -810,7 +804,7 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
                   <div className="flex items-center gap-3">
                     {renderEditActions(true)}
                     {/* Note 26: the full preview, always in reach. */}
-                    <button type="button" onClick={() => navigate(journeyPath(account?.kind === 'nonprofit' ? 'nonprofit' : 'standard', 'preview'))} className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-[#262626] transition-colors hover:bg-[#F5F5F3]" style={{ fontFamily: 'Cairo, sans-serif' }}>
+                    <button type="button" onClick={() => navigate(journeyPath('standard', 'preview'))} className="flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-[#262626] transition-colors hover:bg-[#F5F5F3]" style={{ fontFamily: 'Cairo, sans-serif' }}>
                       <Eye className="h-4 w-4" />معاينة
                     </button>
                     {!guestPreview && isAuthenticated && <AutoSaveStatus />}
@@ -843,7 +837,7 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
               </button>
             )}
             {!controls && !guestPreview && isAuthenticated && (
-              <button onClick={() => navigate(journeyPath(account?.kind === 'nonprofit' ? 'nonprofit' : 'standard', 'preview'))} className="flex items-center gap-2 text-sm font-bold text-[#C2410C]" style={{ fontFamily: 'Cairo, sans-serif' }}>
+              <button onClick={() => navigate(journeyPath('standard', 'preview'))} className="flex items-center gap-2 text-sm font-bold text-[#C2410C]" style={{ fontFamily: 'Cairo, sans-serif' }}>
                 <Eye className="h-4 w-4" />
                 فتح المعاينة بملء الشاشة
               </button>
