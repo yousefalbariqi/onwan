@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
 import { CreditCard } from 'lucide-react';
 import { PaySheet } from '../components/PaySheet';
@@ -34,7 +35,7 @@ async function startGeideaPopup(src: string, sessionId: string, orderId: string,
 
 export default function SubscriptionCheckout() {
   const navigate = useNavigate();
-  const { pageData, isAuthenticated, loadingPage, setAccount, saveDraft, hasPendingChanges } = usePageContext();
+  const { pageData, isAuthenticated, loadingPage, setAccount, saveDraft } = usePageContext();
   const [quote, setQuote] = useState<Quote | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -62,11 +63,13 @@ export default function SubscriptionCheckout() {
     setMethod(chosen);
     running.current = true; setBusy(true); setError('');
     try {
-      if (hasPendingChanges()) await saveDraft();
       const result = await accountCall<{ checkoutUrl?: string; state?: string; cartNumber?: number; sessionId?: string; orderId?: string; scriptUrl?: string }>(viaGateway ? 'checkout.start' : 'checkout.publish', { plan: 'annual', method: chosen, expectedTotal: policy.total });
       if (result.sessionId && result.orderId && result.scriptUrl) {
-        setEmbedded(true);
-        await new Promise(resolve => requestAnimationFrame(() => resolve(null)));
+        // Draw the box now (not "some time soon"), and make sure it exists before Geidea looks for it:
+        // a missing box is what produced «null is not an object (evaluating 'a.classList')».
+        flushSync(() => setEmbedded(true));
+        for (let i = 0; i < 50 && !document.getElementById('geidea-checkout'); i++) await new Promise(resolve => setTimeout(resolve, 20));
+        if (!document.getElementById('geidea-checkout')) throw new Error('تعذر عرض نموذج الدفع. حدّث الصفحة وحاول مرة أخرى.');
         await startGeideaPopup(result.scriptUrl, result.sessionId, result.orderId, path => navigate(path), message => { setEmbedded(false); setError(message); }, 'geidea-checkout');
       } else if (result.checkoutUrl) {
         const target = new URL(result.checkoutUrl); if (target.protocol !== 'https:') throw new Error('تعذر فتح رابط دفع آمن.');
@@ -81,9 +84,9 @@ export default function SubscriptionCheckout() {
   // Geidea's form (Apple Pay + mada/Visa/Mastercard) opens by itself: no extra tap before it.
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (autoStarted.current || !ready || !card || embedded || error) return;
+    if (autoStarted.current || loadingPage || !ready || !card || embedded || error) return;
     autoStarted.current = true; void pay(card.id);
-  }, [ready, card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, card?.id, loadingPage]); // eslint-disable-line react-hooks/exhaustive-deps
   if (paddleSandboxRequested(import.meta.env) && quote && !quote.checkout.paymentConfigured) {
     return <PaddleSandboxCheckout ready={Boolean(quote && isAuthenticated && !loadingPage)} email={quote?.account.email}
       features={policy?.features ?? []} loadError={error} retry={() => setAttempt(value => value + 1)} saveDraft={saveDraft}
