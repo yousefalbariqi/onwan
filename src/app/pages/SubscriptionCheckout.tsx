@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { CreditCard } from 'lucide-react';
 import { PaySheet } from '../components/PaySheet';
@@ -14,7 +14,7 @@ export const checkoutMoney = (value: number) => `${value.toLocaleString('en', { 
 // Geidea popup: the browser only gets a session id; the server re-checks the order before publishing.
 function loadScript(src: string) {
   return new Promise<void>((resolve, reject) => {
-    if ((window as any).GeideaCheckout) return resolve();
+    if ((window as any).GeideaCheckout || (window as any).GeideaExpressCheckout) return resolve();
     const tag = document.createElement('script'); tag.src = src; tag.async = true;
     tag.onload = () => resolve(); tag.onerror = () => reject(new Error('تعذر تحميل صفحة الدفع.'));
     document.head.appendChild(tag);
@@ -27,6 +27,37 @@ async function startGeideaPopup(src: string, sessionId: string, orderId: string,
   const checkout = new (window as any).GeideaCheckout(done, (data: any) => { if (data?.orderId) done(data); else fail(data?.detailedResponseMessage || data?.detailResponseMessage || 'لم تكتمل عملية الدفع. لم يُخصم أي مبلغ.'); }, () => fail('أُلغيت عملية الدفع.'));
   // Drop-in: Geidea's form (Apple Pay + card) renders inside our own sheet, no separate page.
   if (container) checkout.startPayment(sessionId, null, container); else checkout.startPayment(sessionId);
+}
+
+// One-tap Apple Pay: Geidea's own express button opens the Apple Pay sheet directly,
+// without the card form. A session is prepared when the sheet opens; on any problem
+// we fall back to the normal button, which opens the full form.
+function ExpressApplePay({ total, prepare, go, fail, fallback }: { total: number; prepare: () => Promise<{ sessionId?: string; orderId?: string; scriptUrl?: string }>; go: (path: string) => void; fail: (m: string) => void; fallback: ReactNode }) {
+  const [state, setState] = useState<'loading' | 'ready' | 'off'>('loading');
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      const result = await prepare();
+      if (!result.sessionId || !result.orderId || !result.scriptUrl) throw new Error('no session');
+      const url = new URL(result.scriptUrl); if (url.protocol !== 'https:' || !url.hostname.endsWith('geidea.net')) throw new Error('bad url');
+      await loadScript(url.href);
+      const Express = (window as any).GeideaExpressCheckout;
+      if (!live || !Express || !box.current) throw new Error('no sdk');
+      const orderId = result.orderId;
+      const done = (data: any) => go(`/payment/success?geidea=${encodeURIComponent(orderId)}${data?.orderId ? `&orderId=${encodeURIComponent(data.orderId)}` : ''}`);
+      box.current.id = 'express-checkout';
+      new Express().create({ sessionId: result.sessionId, onSuccess: done,
+        onError: (data: any) => { if (data?.orderId) done(data); else fail(data?.detailedResponseMessage || 'لم تكتمل عملية الدفع. لم يُخصم أي مبلغ.'); },
+        onCancel: () => undefined }).mount('#express-checkout');
+      if (live) setState('ready');
+    })().catch(() => { if (live) setState('off'); });
+    return () => { live = false; };
+  }, [total]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <>
+    {state !== 'ready' && (state === 'off' ? fallback : <div className="pay-sheet__btn pay-sheet__btn--apple" aria-busy="true"><span dir="ltr" className="pay-sheet__apple-mark">{'\uF8FF'} Pay</span></div>)}
+    <div ref={box} className="pay-sheet__express" hidden={state !== 'ready'} />
+  </>;
 }
 
 // Acceptance marks for the card button (simple drawn marks, no external images).
@@ -100,7 +131,10 @@ export default function SubscriptionCheckout() {
       : active ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/builder">الانتقال إلى لوحة التحكم</Link>
       : extras ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/plan-selection?extras=1">مراجعة السلة</Link>
       : gateway.length ? <>
-        {applePay && card && <button type="button" className="pay-sheet__btn pay-sheet__btn--apple" disabled={!ready || busy} onClick={() => void pay(card.id)} aria-label="ادفع بـ Apple Pay">{busy && method === card.id ? 'جارٍ فتح الدفع…' : <span dir="ltr" className="pay-sheet__apple-mark">{'\uF8FF'} Pay</span>}</button>}
+        {applePay && card && (ready && policy?.total ? <ExpressApplePay total={policy.total} go={path => navigate(path)} fail={message => setError(message)}
+          prepare={async () => { await saveDraft(); return accountCall('checkout.start', { plan: 'annual', method: card.id, expectedTotal: policy.total, express: 'apple-pay' }); }}
+          fallback={<button type="button" className="pay-sheet__btn pay-sheet__btn--apple" disabled={busy} onClick={() => void pay(card.id)} aria-label="ادفع بـ Apple Pay"><span dir="ltr" className="pay-sheet__apple-mark">{'\uF8FF'} Pay</span></button>} />
+          : <button type="button" className="pay-sheet__btn pay-sheet__btn--apple" disabled aria-label="ادفع بـ Apple Pay"><span dir="ltr" className="pay-sheet__apple-mark">{'\uF8FF'} Pay</span></button>)}
         {card && <button type="button" className={`pay-sheet__btn ${applePay ? 'pay-sheet__btn--secondary' : 'pay-sheet__btn--primary'}`} disabled={!ready || busy} onClick={() => void pay(card.id)} aria-label="ادفع بالبطاقة: مدى، فيزا، ماستركارد">{busy && method === card.id ? 'جارٍ فتح الدفع…' : <><span>ادفع بالبطاقة</span><CardMarks /></>}</button>}
       </> : <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!canPublish || busy} onClick={() => void pay()}>{busy ? 'جارٍ نشر صفحتك…' : policy?.total === null ? 'النشر غير متاح حاليًا' : 'انشر صفحتي'}</button>}
     {error && policy && <p role="alert" className="pay-sheet__error">{error}</p>}

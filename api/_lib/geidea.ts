@@ -43,7 +43,9 @@ async function annualTotal(userId: string) {
   return total;
 }
 
-export async function startGeideaCheckout(_params: unknown, user: SessionUser) {
+export async function startGeideaCheckout(params: any, user: SessionUser) {
+  // Express: Geidea's own Apple Pay button, which opens the Apple Pay sheet straight away.
+  const express = params?.express === 'apple-pay';
   const c = requireConfig();
   const amount = await annualTotal(user.id);
   const client = await pool.connect(); let order: any;
@@ -76,9 +78,11 @@ export async function startGeideaCheckout(_params: unknown, user: SessionUser) {
       callbackUrl: `${c.callbackOrigin}/api/geidea/callback`,
       ...(c.returnOrigin.startsWith('https://') ? { returnUrl: `${c.returnOrigin}/payment/success?geidea=${order.id}` } : {}),
       language: 'ar', paymentOperation: 'Pay',
-      // Embedded in our pay sheet: no Geidea logo, dark header to match, no extra fields or receipt page.
-      appearance: { showEmail: false, showAddress: false, showPhone: false, receiptPage: false, styles: { hideGeideaLogo: true, headerColor: '#111111' } },
+      // Embedded in our pay sheet: compact drop-in shape, no Geidea logo, white header like our sheet, no extra fields or receipt page.
+      // Geidea allows only these options (no button/font colors). merchant.name must be Latin.
+      appearance: { uiMode: 'dropin', merchant: { name: 'Onwan' }, showEmail: false, showAddress: false, showPhone: false, receiptPage: false, styles: { hideGeideaLogo: true, headerColor: '#FFFFFF', hppProfile: 'compressed' } },
       customer: { email: user.email ?? undefined },
+      ...(express ? { expressCheckouts: [{ wallet: 'apple-pay', label: 'Apple Pay' }] } : {}),
     }),
   });
   const body: any = await response.json().catch(() => null);

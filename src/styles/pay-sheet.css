@@ -63,3 +63,6 @@
 .pay-sheet__hint { font-size: 12px !important; color: #8a8c81 !important; }
 .pay-sheet__page--result { width: 100%; box-sizing: border-box; text-align: right; }
 .pay-sheet__result .pay-sheet__btn { width: 100%; }
+
+.pay-sheet__express { width: 100%; min-height: 50px; }
+.pay-sheet__express[hidden] { display: none; }
