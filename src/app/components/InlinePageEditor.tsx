@@ -20,6 +20,9 @@ import { CreationInlineTemplates } from './CreationInlineTemplates';
 import { TemplateGallery } from './TemplateGallery';
 import './inlinePageEditor.css';
 
+// Note 28: sample buttons only appear while choosing a look; settings, sharing
+// and content show the owner's own page.
+const STYLE_PANELS = new Set<string>(['customize', 'wallpaper', 'buttons', 'fonts', 'colors', 'templates', 'style']);
 type Panel = 'name' | 'bio' | 'image' | 'content' | 'customize' | 'wallpaper' | 'buttons' | 'fonts' | 'colors' | 'templates' | 'style' | 'sharing' | 'settings';
 const TITLES: Record<Panel, string> = { name: 'الاسم', bio: 'النبذة', image: 'الصورة', content: 'المحتوى', customize: 'تخصيص صفحتك', wallpaper: 'الخلفية', buttons: 'الأزرار', fonts: 'النص', colors: 'الألوان', templates: 'الثيم', style: 'الأسلوب', sharing: 'المشاركة', settings: 'الإعدادات' };
 
@@ -270,7 +273,7 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     {!preview && <p className="sr-only">اضغط على أي عنصر لتعديله، أو أضف محتوى جديدًا.</p>}
     <div className="inline-editor__stage">
     <main ref={pageElement} inert={panel ? true : undefined} className={`inline-editor__page${preview ? ' is-preview' : ''}`}>
-      <PageView data={preview ? pageData : panel ? withSampleLinks(editorPreview(pageData)) : editorPreview(pageData)} variant="public" showIncomplete={!preview && !panel}
+      <PageView data={preview ? pageData : panel && STYLE_PANELS.has(panel) ? withSampleLinks(editorPreview(pageData)) : editorPreview(pageData)} variant="public" showIncomplete={!preview && !panel}
         selectedItemId={preview || panel ? null : selected}
         onIdentityClick={preview ? undefined : field => { setSelected(field); open(field); }}
         onItemClick={preview ? undefined : id => { setSelected(id); setFocusId(id); open('content'); }}>

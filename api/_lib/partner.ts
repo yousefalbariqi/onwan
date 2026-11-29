@@ -1,4 +1,11 @@
 import { loadStorefront } from './partnerReferral.js';
+import { getPlans } from './account.js';
+
+// The annual public price (192.24 SAR) is every partner's fixed sale price.
+export async function fixedPartnerSalePrice() {
+  const annual = (await getPlans()).find(plan => plan.plan === 'annual');
+  return annual?.priceSar ?? null;
+}
 import crypto from 'node:crypto';
 import { getAccountSummary, isPlan, isValidEmail, isValidPhone, normalizeEmail, normalizePhone } from './account.js';
 import { createSessionToken, getBearerToken, verifySessionToken } from './auth.js';
@@ -202,15 +209,9 @@ const handlers: Record<string, Handler> = {
     access: 'partner',
     run: async (params, partner) => {
       requireActive(partner);
-      const price = (value: unknown, floor: number | null) => {
-        if (value === null || value === '') return null;
-        const n = Number(value);
-        if (floor === null || !Number.isFinite(n) || n < floor || n > 1000000) throw new HttpError(400, 'سعر البيع يجب ألا يقل عن الحد الذي حددته الإدارة.');
-        return Math.round(n * 100) / 100;
-      };
-      const monthly = price(params.monthly, partnerFloor(partner, 'monthly'));
-      const annual = price(params.annual, partnerFloor(partner, 'annual'));
-      const updated = await pool.query<Partner>('update partners set sale_monthly = $2, sale_annual = $3, updated_at = now() where id = $1 returning *', [partner.id, monthly, annual]);
+      // Owner decision 29 Nov 2026: the sale price is fixed (annual only); the partner cannot change it.
+      const annual = partnerFloor(partner, 'annual') === null ? null : await fixedPartnerSalePrice();
+      const updated = await pool.query<Partner>('update partners set sale_monthly = null, sale_annual = $2, updated_at = now() where id = $1 returning *', [partner.id, annual]);
       return { partner: publicPartner(updated.rows[0]) };
     },
   },

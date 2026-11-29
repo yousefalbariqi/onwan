@@ -78,7 +78,5 @@ export default function CreationEmailSave() {
       {stage !== 'email' && !verified.current && <div className="creation-email__resend"><button type="button" disabled={busy || wait > 0 || !humanOk} onClick={() => void send()}>{wait > 0 ? `إعادة الإرسال بعد ${wait} ثانية` : 'إعادة إرسال الرمز'}</button><button type="button" disabled={busy} onClick={() => { setStage('email'); setCode(''); setError(''); setCodeOk(false); clearCreationSession(); }}>تغيير البريد</button><TurnstileBox /></div>}
     </form>}
     <p className="creation-email__login">لديك حساب؟ <Link to={login}>سجّل الدخول</Link></p>
-    <p className="creation-email__terms">بالمتابعة، توافق على <Link to="/terms">الشروط والأحكام</Link> و<Link to="/privacy">سياسة الخصوصية</Link>.</p>
-    <p className="creation-email__note">لحفظ تصميمك فقط، بدون دفع أو نشر.</p>
   </div></main>;
 }

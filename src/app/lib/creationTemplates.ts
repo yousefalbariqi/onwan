@@ -47,6 +47,11 @@ export function creationSample(group: TemplateGroup): Pick<PageData, 'name' | 'b
     links: ['تعرّف علينا', 'أحدث أعمالنا', 'تواصل معنا'].map((title, index) => ({ id: `creation-${index}`, title: group === 'personal' ? ['تعرّف عليّ', 'أعمالي', 'تواصل معي'][index] : title, url: '', platform: index === 2 ? 'whatsapp' : 'website' })),
   };
 }
+// Note 26: the sample buttons only dress the design previews. A real page
+// starts with none, so they never reach the editor as unfinished buttons.
+export function withoutSampleLinks<T extends { id?: string; url?: string }>(links: T[] | undefined): T[] {
+  return (links || []).filter(link => !(String(link.id || '').startsWith('creation-') && !link.url));
+}
 const DRAFT_KEY = 'onwan_guest_creation_v1';
 export function readCreationDraft(): Partial<PageData> | null {
   try {

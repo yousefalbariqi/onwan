@@ -5,7 +5,7 @@ import { pool } from './db.js';
 import { sendNoticeEmail } from './email.js';
 import { HttpError } from './http.js';
 import { ensurePageForUser, savePageData } from './page.js';
-import { createSetupLink, getPartnerTotals } from './partner.js';
+import { createSetupLink, fixedPartnerSalePrice, getPartnerTotals } from './partner.js';
 import { hashPassword, validatePassword } from './password.js';
 import { recordPayment } from './services.js';
 import { getUsernameAvailability } from './username.js';
@@ -56,13 +56,14 @@ function parsePrice(value: unknown) {
 
 // Called when the administration renews a customer's subscription. Records the
 // renewal for the partner who brought the customer, inside the three-year
-// window, unless the partner was stopped for a violation (B2B-15). The amount
-// stays empty: the base of the percentage is a pending decision (P-04).
+// window, unless the partner was stopped for a violation (B2B-15). Owner decision
+// 29 Nov 2026 (closes P-04): the commission is the partner's rate (30%) of the
+// sale price the customer bought at, renewed yearly for three years.
 export async function recordPartnerRenewal(userId: string) {
   const result = await pool.query(
     `
-      insert into partner_commissions (partner_id, order_id, kind, rate)
-      select p.id, o.id, 'renewal', p.renewal_rate
+      insert into partner_commissions (partner_id, order_id, kind, rate, amount)
+      select p.id, o.id, 'renewal', p.renewal_rate, round(o.sale_price * p.renewal_rate / 100, 2)
       from partner_orders o
       join partners p on p.id = o.partner_id
       where o.user_id = $1 and o.status = 'completed'
@@ -399,13 +400,16 @@ export const partnerAdminHandlers: Record<string, Handler> = {
     access: 'manager',
     run: async (params, staff) => {
       const partner = await loadPartner(params.id);
-      const priceMonthly = parsePrice(params.priceMonthly);
+      // Owner decision 29 Nov 2026: partners sell the annual plan only, at the fixed public price.
+      const priceMonthly = null;
       const priceAnnual = parsePrice(params.priceAnnual);
+      const sale = await fixedPartnerSalePrice();
+      if (priceAnnual !== null && sale !== null && priceAnnual > sale) throw new HttpError(400, `تكلفة الشريك يجب ألا تزيد عن سعر البيع الثابت ${sale} ريال.`);
 
-      await pool.query('update partners set price_monthly = $2, price_annual = $3, updated_at = now() where id = $1', [
+      await pool.query('update partners set price_monthly = null, price_annual = $2, sale_monthly = null, sale_annual = $3, updated_at = now() where id = $1', [
         partner.id,
-        priceMonthly,
         priceAnnual,
+        priceAnnual === null ? null : sale,
       ]);
 
       await audit(staff, 'partner.setPrices', partnerTarget(partner), { priceMonthly, priceAnnual });

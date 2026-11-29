@@ -1,0 +1,42 @@
+/* Note 32: one short payment sheet for activation, renewal and the result. */
+.pay-sheet { min-height: 100dvh; display: flex; justify-content: center; padding: 18px 20px calc(24px + env(safe-area-inset-bottom)); background: #fff; color: #111; font-family: 'Cairo', sans-serif; }
+.pay-sheet__inner { width: 100%; max-width: 400px; display: flex; flex-direction: column; }
+.pay-sheet__head { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; margin-bottom: 20px; }
+.pay-sheet__head h1 { margin: 0; text-align: center; font-size: 16px; font-weight: 700; }
+.pay-sheet__back { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: #111; cursor: pointer; }
+.pay-sheet__page { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: #f5f5f3; margin-bottom: 26px; }
+.pay-sheet__avatar { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #8a8c81; overflow: hidden; }
+.pay-sheet__avatar img { width: 100%; height: 100%; object-fit: cover; }
+.pay-sheet__page strong { display: block; font-size: 14px; }
+.pay-sheet__page span { display: block; font-size: 12px; color: #737373; direction: ltr; text-align: right; }
+.pay-sheet__status { margin: -12px 0 22px; padding: 10px 12px; border-radius: 14px; font-size: 13px; text-align: center; background: #f5f5f3; color: #525252; }
+.pay-sheet__status[data-tone="bad"] { background: #fdecea; color: #a12b20; }
+.pay-sheet__price { text-align: center; }
+.pay-sheet__price strong { font-size: 38px; font-weight: 800; letter-spacing: -0.5px; }
+.pay-sheet__price span { font-size: 15px; color: #737373; margin-inline-start: 6px; }
+.pay-sheet__sub { margin: 4px 0 22px; text-align: center; font-size: 13px; color: #737373; }
+.pay-sheet__features { border-top: 1px solid #eeede8; padding-top: 10px; }
+.pay-sheet__features ul { list-style: none; margin: 0; padding: 0; }
+.pay-sheet__features li { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
+.pay-sheet__features li svg { flex: none; color: #2f9e5b; }
+.pay-sheet__more { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 6px 0; border: 0; background: transparent; color: #737373; font: inherit; font-size: 13px; cursor: pointer; }
+.pay-sheet__actions { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
+.pay-sheet__btn { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; font: 700 16px 'Cairo', sans-serif; cursor: pointer; text-decoration: none; }
+.pay-sheet__btn--primary { border: 0; background: #111; color: #fff; }
+.pay-sheet__btn--brand { border: 0; background: #ff6b2c; color: #fff; }
+.pay-sheet__btn--secondary { border: 1px solid #d9d8d1; background: #fff; color: #111; font-weight: 600; }
+.pay-sheet__btn:disabled { opacity: .45; cursor: default; }
+.pay-sheet__foot { margin: 14px 0 0; text-align: center; font-size: 12px; color: #8a8c81; }
+.pay-sheet__foot a { color: #737373; }
+.pay-sheet__error { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: #fdecea; color: #a12b20; font-size: 13px; text-align: center; }
+.pay-sheet__notice { margin: 14px 0 0; text-align: center; font-size: 13px; color: #525252; }
+.pay-sheet__notice a { color: #a44822; }
+.pay-sheet__loading { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 60px 0; color: #737373; font-size: 14px; }
+.pay-sheet__result { align-items: center; text-align: center; gap: 12px; padding-top: 12vh; }
+.pay-sheet__result h1 { margin: 0; font-size: 22px; font-weight: 800; }
+.pay-sheet__result > p { margin: 0; color: #525252; font-size: 14px; line-height: 1.7; }
+.pay-sheet__result > a:not(.pay-sheet__btn) { color: #737373; font-size: 14px; }
+.pay-sheet__result-icon { width: 64px; height: 64px; padding: 14px; border-radius: 50%; background: #e8f6ee; color: #2f9e5b; }
+.pay-sheet__result-link { padding: 10px 16px; border-radius: 14px; background: #f5f5f3; font-weight: 700; color: #111 !important; }
+.pay-sheet__result-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pay-sheet__result-actions button { min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid #d9d8d1; border-radius: 14px; background: #fff; font: 600 14px 'Cairo', sans-serif; cursor: pointer; }

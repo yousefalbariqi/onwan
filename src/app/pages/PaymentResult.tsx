@@ -5,6 +5,7 @@ import { accountCall } from '../lib/api';
 import { usePageContext } from '../context/PageContext';
 import { pageHost, pageUrl } from '../lib/site';
 import '../../styles/subscription-checkout.css';
+import '../../styles/pay-sheet.css';
 import PaddlePaymentResult from '../components/PaddlePaymentResult';
 
 type Result = { state: 'published' | 'published_pending_payment' | 'publication_pending' | 'failed' | 'pending'; demo: boolean; username: string | null; manualPaymentUrl?: string | null; manualInvoiceUrl?: string | null };
@@ -47,20 +48,20 @@ function LegacyPaymentResult() {
     try { await navigator.share({ title: 'صفحتي على عنوان', url }); }
     catch (problem) { if ((problem as Error).name !== 'AbortError') setNotice('تعذرت المشاركة؛ يمكنك نسخ الرابط.'); }
   }
-  return <main className="subscription-checkout" dir="rtl"><section className="subscription-checkout__container subscription-checkout__result">
+  return <main className="pay-sheet" dir="rtl"><section className="pay-sheet__inner pay-sheet__result">
     {loadingPage || !result ? <>{error ? <p role="alert">{error}</p> : <><Loader2 className="animate-spin" /><h1>جارٍ تأكيد عملية الدفع</h1></>}</> : published ? <>
-      <Check size={42} className="subscription-checkout__success-icon" />
+      <Check size={42} className="pay-sheet__result-icon" />
       <h1>{result.demo ? 'تم التفعيل التجريبي' : 'مبروك! صفحتك صارت جاهزة 🎉'}</h1>
       <p>{pendingPayment ? 'صفحتك منشورة وتقدر تشاركها الآن. بنتواصل معك لإرسال فاتورة الاشتراك ورابط الدفع.' : result.demo ? 'تم تفعيل الاشتراك ونشر الصفحة تجريبيًا دون تحصيل أي مبلغ.' : 'تم تفعيل اشتراكك ونشر صفحتك بنجاح.'}</p>
-      <p className="subscription-checkout__public-link" dir="ltr">{pageHost(result.username!)}</p>
-      {pendingPayment && <p className="subscription-checkout__notice">الاشتراك بانتظار السداد. {result.manualInvoiceUrl && <a href={result.manualInvoiceUrl} target="_blank" rel="noopener noreferrer">عرض الفاتورة</a>} {result.manualPaymentUrl && <a href={result.manualPaymentUrl} target="_blank" rel="noopener noreferrer">رابط الدفع</a>}</p>}
-      <div className="subscription-checkout__result-actions"><button type="button" onClick={() => void copy()}><Copy size={17} />{copied ? 'تم النسخ' : 'نسخ الرابط'}</button><button type="button" onClick={() => void share()}><Share2 size={17} />مشاركة الصفحة</button></div>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="subscription-checkout__pay"><ExternalLink size={17} />زيارة الصفحة المنشورة</a>
+      <p className="pay-sheet__result-link" dir="ltr">{pageHost(result.username!)}</p>
+      {pendingPayment && <p className="pay-sheet__notice">الاشتراك بانتظار السداد. {result.manualInvoiceUrl && <a href={result.manualInvoiceUrl} target="_blank" rel="noopener noreferrer">عرض الفاتورة</a>} {result.manualPaymentUrl && <a href={result.manualPaymentUrl} target="_blank" rel="noopener noreferrer">رابط الدفع</a>}</p>}
+      <div className="pay-sheet__result-actions"><button type="button" onClick={() => void copy()}><Copy size={17} />{copied ? 'تم النسخ' : 'نسخ الرابط'}</button><button type="button" onClick={() => void share()}><Share2 size={17} />مشاركة الصفحة</button></div>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="pay-sheet__btn pay-sheet__btn--primary"><ExternalLink size={17} />زيارة الصفحة المنشورة</a>
       <Link to="/builder">الانتقال إلى لوحة التحكم</Link>
     </> : result.state === 'publication_pending' ? <><h1>تم تأكيد الدفع</h1><p>لم يكتمل نشر الصفحة بعد. اشتراكك محفوظ؛ لا تحتاج إلى الدفع مرة ثانية. تواصل مع الدعم من لوحة التحكم لمعالجة النشر.</p><Link to="/builder">لوحة التحكم والدعم</Link></> : result.state === 'failed' ? <><h1>لم تكتمل عملية الدفع</h1><p>حسابك وتصميمك محفوظان. يمكنك العودة واختيار وسيلة دفع متاحة.</p><Link to="/plan-selection">العودة للاشتراك</Link></> : <><Loader2 className="animate-spin" /><h1>جارٍ تأكيد عملية الدفع</h1><p>لم يصل تأكيد موثوق من الخادم بعد. لا تعد الدفع ما دامت العملية قيد التحقق.</p><Link to="/builder">الانتقال إلى لوحة التحكم</Link></>}
     {!loadingPage && !isAuthenticated && <Link to="/login">سجّل الدخول للتحقق من عمليتك</Link>}
-    {error && result && <p role="alert" className="subscription-checkout__error">{error}</p>}
-    {!published && isAuthenticated && <button type="button" className="subscription-checkout__pay" onClick={() => setRetry(value => value + 1)}>التحقق مجددًا</button>}
+    {error && result && <p role="alert" className="pay-sheet__error">{error}</p>}
+    {!published && isAuthenticated && <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" onClick={() => setRetry(value => value + 1)}>التحقق مجددًا</button>}
     {notice && <p role="status">{notice}</p>}
   </section></main>;
 }

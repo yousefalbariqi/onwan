@@ -66,3 +66,13 @@
 .creation-account__link-options span { width: 100%; color: #737373; font-size: 12px; }
 .creation-account__link-options button { min-height: 40px; max-width: 100%; padding: 6px 13px; overflow: hidden; border: 1.5px solid #E7E7E7; border-radius: 100px; background: #fff; color: #111; font: 600 13px 'Cairo', sans-serif; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
 .creation-account__link-options button:active { border-color: #FF6B2C; background: #FFF0E8; color: #C2410C; }
+
+/* Note 29: the page link is the first, largest field. */
+.creation-account__link { display: block; margin-top: 26px; }
+.creation-account__link-box { display: flex; align-items: center; min-height: 60px; padding: 0 16px; border: 1.5px solid #d9d8d1; border-radius: 16px; background: #fff; font-size: 18px; font-weight: 700; }
+.creation-account__link-box:focus-within { border-color: #ff6b2c; }
+.creation-account__link[data-state="available"] .creation-account__link-box { border-color: #2f9e5b; }
+.creation-account__link[data-state="unavailable"] .creation-account__link-box { border-color: #d33a2c; }
+.creation-account__link-box input { flex: 1; min-width: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit; color: #111; outline: none; text-align: left; }
+.creation-account__link-box > span { flex: none; color: #8a8c81; font-weight: 600; }
+.creation-account .creation-account__availability { margin-top: 8px; }

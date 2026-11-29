@@ -8,7 +8,7 @@ import { OnwanLogo } from '../components/OnwanLogo';
 import { PhonePreview } from '../components/PhonePreview';
 import { mergeWithDefaults } from '../context/PageContext';
 import { readCreationCategory } from '../lib/creationStart';
-import { creationSample, creationTemplates, readCreationDraft, readTemplateChoice, saveTemplateChoice, templateGroup, templatePreviewData, type TemplateGroup } from '../lib/creationTemplates';
+import { creationSample, creationTemplates, readCreationDraft, readTemplateChoice, saveTemplateChoice, templateGroup, templatePreviewData, withoutSampleLinks, type TemplateGroup } from '../lib/creationTemplates';
 import '../../styles/creation-templates.css';
 
 export default function CreationTemplates() {
@@ -51,7 +51,9 @@ export default function CreationTemplates() {
   const resultLabel = results.length === 0 ? 'لا توجد تصاميم مطابقة' : results.length === 1 ? 'تصميم واحد مطابق' : results.length === 2 ? 'تصميمان مطابقان' : `${results.length.toLocaleString('ar-SA')} تصاميم مطابقة`;
   const canContinue = results.some(item => item.id === active.id);
   const content = draft || creationSample(group);
-  const sample = { ...content, links: content.links?.map(link => ({ ...link, url: link.url || 'https://example.com' })) };
+  const ownLinks = withoutSampleLinks(content.links);
+  const shownLinks = ownLinks.length ? ownLinks : creationSample(group).links;
+  const sample = { ...content, links: shownLinks.map(link => ({ ...link, url: link.url || 'https://example.com' })) };
   const preview = mergeWithDefaults(templatePreviewData(sample, active));
   useEffect(() => { const previous = document.title; document.title = 'اختر تصميم صفحتك — عنوان'; return () => { document.title = previous; }; }, []);
   const choose = (id: string) => {
@@ -135,6 +137,7 @@ export default function CreationTemplates() {
               const latest = await source.load().catch(() => ({ pageData: draft || creationSample(group) }));
               const next = mergeWithDefaults(templatePreviewData(latest.pageData, active));
               if (next.profileImage === '/template-samples/mark.svg') next.profileImage = '';
+              next.links = withoutSampleLinks(next.links);
               await source.saveDraft!(next);
               saveTemplateChoice(group, active.id); navigate('/signup?step=save');
             } catch (problem) { setError(problem instanceof Error ? problem.message : 'تعذر الاحتفاظ بالتصميم. حاول مجددًا.'); }

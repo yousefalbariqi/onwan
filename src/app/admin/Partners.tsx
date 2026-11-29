@@ -185,10 +185,7 @@ function PartnerDetail({ id, staff, onBack, onOpenCustomer }: { id: string; staf
 
       <Card title="السعر والعمولة">
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="سعر الشريك — شهري (حد البيع الأدنى)">
-            <input type="number" value={priceForm.monthly} onChange={(e) => setPrices({ ...priceForm, monthly: e.target.value })} className={inputClass} dir="ltr" disabled={!isManager} />
-          </Field>
-          <Field label="سعر الشريك — سنوي (حد البيع الأدنى)">
+          <Field label="حصة عنوان من كل اشتراك سنوي (الشريك يبيع بالسعر الثابت ويأخذ الباقي)">
             <input type="number" value={priceForm.annual} onChange={(e) => setPrices({ ...priceForm, annual: e.target.value })} className={inputClass} dir="ltr" disabled={!isManager} />
           </Field>
           <div className="flex items-end">

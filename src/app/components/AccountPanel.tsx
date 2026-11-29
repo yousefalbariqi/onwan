@@ -190,7 +190,7 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
                 {nameNotice && <Notice tone={nameNotice.tone}>{nameNotice.text}</Notice>}
               </>
             )}
-            {account.pageStatus === 'draft' && account.nameFixed && <PrimaryButton tone="green" onClick={() => navigate('/plan-selection')}>انشر صفحتك</PrimaryButton>}
+            {account.pageStatus === 'draft' && account.nameFixed && <ActivatePageButton onClick={() => navigate('/plan-selection')} />}
           </>
         );
 
@@ -212,7 +212,7 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
         ) : (
           <>
             <Notice>لا يوجد اشتراك بعد.</Notice>
-            {account.pageStatus === 'draft' && <PrimaryButton tone="green" onClick={() => navigate('/plan-selection')}>انشر صفحتك</PrimaryButton>}
+            {account.pageStatus === 'draft' && <ActivatePageButton onClick={() => navigate('/plan-selection')} />}
           </>
         );
 
@@ -315,7 +315,7 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
             </div>
             {account.pageStatus === 'draft' && (
               <div className="mt-4">
-                <PrimaryButton tone="green" onClick={() => navigate('/plan-selection')}>انشر صفحتك</PrimaryButton>
+                <ActivatePageButton onClick={() => navigate('/plan-selection')} />
               </div>
             )}
           </section>
@@ -400,4 +400,13 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
       )}
     </div>
   );
+}
+
+// Note 27: publishing needs the subscription first, so the button says
+// «فعّل صفحتك» (the next screen's title) and shows the price up front.
+function ActivatePageButton({ onClick }: { onClick: () => void }) {
+  return <div className="space-y-2">
+    <PrimaryButton tone="brand" onClick={onClick}>فعّل صفحتك</PrimaryButton>
+    <p className="text-center text-[13px] text-[#737373]" style={{ fontFamily: 'Cairo, sans-serif' }}>اشتراك سنوي · 192.24 ريال</p>
+  </div>;
 }

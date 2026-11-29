@@ -166,8 +166,8 @@ export function ConfirmSheet({ title, message, confirmLabel, cancelLabel, onConf
 }
 
 // The one main action of a screen: filled, wide, 52 pt.
-export function PrimaryButton({ children, onClick, disabled, busy, tone = 'blue', type = 'button' }: { children: ReactNode; onClick?: () => void; disabled?: boolean; busy?: boolean; tone?: 'blue' | 'green' | 'red'; type?: 'button' | 'submit' }) {
-  const color = tone === 'green' ? 'bg-emerald-600 shadow-[0_6px_16px_rgba(5,150,105,0.28)]' : tone === 'red' ? 'bg-[#DC2626] shadow-[0_6px_16px_rgba(255,59,48,0.25)]' : 'bg-[#111111] shadow-[0_6px_16px_rgba(17,17,17,0.28)]';
+export function PrimaryButton({ children, onClick, disabled, busy, tone = 'blue', type = 'button' }: { children: ReactNode; onClick?: () => void; disabled?: boolean; busy?: boolean; tone?: 'blue' | 'green' | 'red' | 'brand'; type?: 'button' | 'submit' }) {
+  const color = tone === 'brand' ? 'bg-[#FF6B2C] shadow-[0_6px_16px_rgba(255,107,44,0.28)]' : tone === 'green' ? 'bg-emerald-600 shadow-[0_6px_16px_rgba(5,150,105,0.28)]' : tone === 'red' ? 'bg-[#DC2626] shadow-[0_6px_16px_rgba(255,59,48,0.25)]' : 'bg-[#111111] shadow-[0_6px_16px_rgba(17,17,17,0.28)]';
   return (
     <button type={type} onClick={onClick} disabled={disabled || busy} className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-bold text-white transition-transform active:scale-[0.98] disabled:bg-[#E7E7E7] disabled:text-[#737373] disabled:shadow-none ${color}`} style={{ fontFamily: 'Cairo, sans-serif' }}>
       {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : children}

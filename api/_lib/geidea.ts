@@ -36,22 +36,27 @@ function timestamp() { // "Y/m/d H:i:s" in UTC, as in Geidea's sample
 }
 const auth = (c: NonNullable<ReturnType<typeof geideaConfig>>) => 'Basic ' + btoa(`${c.publicKey}:${c.apiPassword}`);
 
-async function annualTotal() {
-  const total = subscriptionCheckoutPolicy(await getPlans()).total;
+// A partner's customer pays that partner's fixed sale price (getPlans reads the referral).
+async function annualTotal(userId: string) {
+  const total = subscriptionCheckoutPolicy(await getPlans(userId)).total;
   if (total === null || total <= 0) throw new HttpError(409, 'لم يُحدد سعر الاشتراك بعد.');
   return total;
 }
 
 export async function startGeideaCheckout(_params: unknown, user: SessionUser) {
   const c = requireConfig();
-  const amount = await annualTotal();
+  const amount = await annualTotal(user.id);
   const client = await pool.connect(); let order: any;
   try {
     await client.query('begin');
     const owner = (await client.query('select account_kind,email_verified_at,status,email from users where id=$1 for update', [user.id])).rows[0];
     if (!owner || owner.status !== 'active' || !owner.email_verified_at || owner.account_kind === 'nonprofit') throw new HttpError(403, 'أكمل حسابك وتأكيد بريدك قبل الدفع.');
     if ((await client.query("select 1 from subscriptions where user_id=$1 and status='active' and expires_at>now()", [user.id])).rowCount) throw new HttpError(409, 'اشتراكك فعّال بالفعل.');
-    if ((await client.query('select 1 from partner_referrals where user_id=$1', [user.id])).rowCount) throw new HttpError(409, 'طلبك مرتبط بشريك؛ أكمل الدفع عبر مساره.');
+    // Partner customers use this same path. Check the partner before charging: activation
+    // records the partner's commission and refuses a stopped partner, which must not happen after payment.
+    const referral = (await client.query(`select r.sale_annual, r.floor_annual, p.status from partner_referrals r join partners p on p.id = r.partner_id
+      where r.user_id = $1 and r.converted_order_id is null`, [user.id])).rows[0];
+    if (referral && (referral.status !== 'active' || referral.sale_annual == null || referral.floor_annual == null)) throw new HttpError(409, 'عرض الشريك غير متاح حاليًا. تواصل مع الإدارة.');
     if ((await client.query("select 1 from geidea_orders where user_id=$1 and status in ('paid','publication_failed')", [user.id])).rowCount) throw new HttpError(409, 'تم استلام دفعتك ونعمل على نشر صفحتك. لا تدفع مرة ثانية.');
     const page = (await client.query('select status,draft_json,draft_saved_at from pages where user_id=$1 for update', [user.id])).rows[0];
     const data = page?.draft_json ?? await getPageDataByUserId(user.id, client);
@@ -135,8 +140,9 @@ export async function fulfillGeideaOrder(id: string) {
     await client.query("update pages set status='published' where user_id=$1", [ownerId]);
     // Test-environment payments are not revenue.
     if (order.environment === 'live' && !order.is_test) {
-      await client.query(`insert into payments(user_id,kind,amount,reference,label,recorded_by) values($1,'subscription',$2,$3,'اشتراك سنوي — Geidea','geidea')`,
-        [ownerId, order.amount, `GEIDEA:${order.geidea_order_id}`]);
+      const viaPartner = (await client.query('select 1 from partner_orders where user_id=$1 and payment_reference=$2', [ownerId, `GEIDEA:${order.environment}:${order.geidea_order_id}`])).rowCount;
+      await client.query(`insert into payments(user_id,kind,amount,reference,label,recorded_by) values($1,$2,$3,$4,$5,'geidea')`,
+        [ownerId, viaPartner ? 'partner_subscription' : 'subscription', order.amount, `GEIDEA:${order.geidea_order_id}`, viaPartner ? 'اشتراك سنوي عبر شريك — Geidea' : 'اشتراك سنوي — Geidea']);
     }
     await client.query("update geidea_orders set status='published',fulfilled_at=now(),updated_at=now() where id=$1", [id]);
     username = (await getPageDataByUserId(ownerId, client))?.username;

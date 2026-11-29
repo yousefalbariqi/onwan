@@ -84,22 +84,21 @@ function PartnerLogin({ onLogin }: { onLogin: (partner: PartnerAccount) => void 
 }
 
 function SalesLink({ partner }: { partner: PartnerAccount }) {
-  const [monthly, setMonthly] = useState(String(partner.saleMonthly ?? ''));
-  const [annual, setAnnual] = useState(String(partner.saleAnnual ?? ''));
-  const [saved, setSaved] = useState(false);
   const [notice, setNotice] = useState('');
   const action = useAction();
   // Note 57/65: the partner's own address when the administration set one.
   const link = partner.slug ? `https://${partner.slug}.${ROOT_DOMAIN}` : `${window.location.origin}/via/${partner.id}`;
   return <>
-  <Card title="إعدادات التسعير">
-    <p className="mb-4 text-sm leading-6 text-gray-500">أسعارك لعملائك. تُطبّق تلقائيًا على كل بيع جديد، من رابطك ومن «بيع جديد». الطلبات المرسلة أو المدفوعة تبقى بسعرها.</p>
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={`سعر البيع الشهري${partner.priceMonthly === null ? ' — غير متاح' : ` — الحد الأدنى ${partner.priceMonthly} ريال`}`}><input type="number" step="0.01" min={partner.priceMonthly ?? 0} disabled={partner.priceMonthly === null} value={monthly} onChange={e => { setMonthly(e.target.value); setSaved(false); }} className={inputClass} /></Field>
-      <Field label={`سعر البيع السنوي${partner.priceAnnual === null ? ' — غير متاح' : ` — الحد الأدنى ${partner.priceAnnual} ريال`}`}><input type="number" step="0.01" min={partner.priceAnnual ?? 0} disabled={partner.priceAnnual === null} value={annual} onChange={e => { setAnnual(e.target.value); setSaved(false); }} className={inputClass} /></Field>
-    </div>
-    <div className="mt-4 flex flex-wrap items-center gap-3"><Button tone="primary" disabled={action.busy} onClick={() => action.run(async () => { await partnerCall('storefront.save', { monthly: monthly || null, annual: annual || null }); setSaved(true); })}>{action.busy ? 'جارٍ الحفظ…' : 'حفظ الأسعار'}</Button>{saved && <span className="text-sm text-emerald-700">حُفظت الأسعار</span>}</div>
-    <ErrorNote message={action.error} />
+  <Card title="سعر البيع">
+    {partner.priceAnnual === null ? <p className="text-sm leading-6 text-gray-500">لم تحدد الإدارة سعرك بعد. تواصل معنا لتفعيل البيع.</p> : <>
+      <p className="mb-4 text-sm leading-6 text-gray-500">السعر ثابت لكل العملاء: اشتراك سنوي فقط. يُطبّق تلقائيًا على البيع من رابطك ومن «بيع جديد».</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Stat label="سعر البيع للعميل (سنوي)" value={partner.saleAnnual === null ? '—' : `${partner.saleAnnual} ريال`} />
+        <Stat label="ربحك من كل اشتراك جديد" value={partner.saleAnnual === null ? '—' : `${Math.round((partner.saleAnnual - partner.priceAnnual) * 100) / 100} ريال`} />
+      </div>
+      {partner.saleAnnual === null && <div className="mt-4"><Button tone="primary" disabled={action.busy} onClick={() => action.run(async () => { await partnerCall('storefront.save', {}); window.location.reload(); })}>{action.busy ? 'جارٍ التفعيل…' : 'تفعيل السعر'}</Button></div>}
+      <ErrorNote message={action.error} />
+    </>}
   </Card>
   <Card title="رابطك الخاص">
     <p className="mb-3 text-sm leading-6 text-gray-500">شارك رابطك ليصمّم العميل صفحته بنفسه ويشتري بأسعارك. تُنسب العملية إليك بعد تأكيد الدفع.</p>

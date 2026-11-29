@@ -273,11 +273,19 @@ test('public partner link exposes sale prices only and hides invalid below-floor
   assert.deepEqual(await response.json(), { partner: { id: '11111111-1111-4111-8111-111111111111', shopName: 'Print Shop', monthly: 35, annual: null } });
 });
 
-test('partner cannot lower public sale prices below their floor or edit a completed order', async () => {
+test('partner sale price is fixed to the annual plan price and a completed order cannot be edited', async () => {
   const { runPartnerAction } = load('api/_lib/partner.ts');
-  query = async sql => ({ rows: sql.includes('select * from partners') ? [{ id: 'test-id', status: 'active', price_monthly: '20', price_annual: '200' }] : [], rowCount: 0 });
+  const writes = [];
+  query = async (sql, params) => {
+    if (sql.includes('select * from partners')) return { rows: [{ id: 'test-id', status: 'active', price_monthly: null, price_annual: '100' }], rowCount: 1 };
+    if (sql.includes('from plans')) return { rows: [{ plan: 'annual', price_sar: '192.24', discount_percent: null }, { plan: 'monthly', price_sar: '19.28', discount_percent: null }], rowCount: 2 };
+    if (sql.includes('update partners set sale_monthly')) { writes.push(params); return { rows: [{ id: 'test-id', status: 'active', price_annual: '100', sale_annual: String(params[1]) }], rowCount: 1 }; }
+    return { rows: [], rowCount: 0 };
+  };
   const req = { headers: { authorization: `Bearer ${token('partner')}` } };
-  await assert.rejects(withRuntime({ env }, () => runPartnerAction(req, 'storefront.save', { monthly: 1, annual: 250 }, 'https://onwan.link')), e => e.status === 400);
+  // Whatever the partner sends, the sale price is the fixed public annual price.
+  await withRuntime({ env }, () => runPartnerAction(req, 'storefront.save', { monthly: 1, annual: 1 }, 'https://onwan.link'));
+  assert.deepEqual(writes[0], ['test-id', 192.24]);
   await assert.rejects(withRuntime({ env }, () => runPartnerAction(req, 'orders.getDraft', { id: 'another-order' }, 'https://onwan.link')), e => e.status === 404);
 });
 

@@ -285,7 +285,7 @@ const handlers: Record<string, Handler> = {
 
     return {
       plans,
-      checkout: geideaEnabled() && account?.kind !== 'nonprofit' && !referral
+      checkout: geideaEnabled() && account?.kind !== 'nonprofit'
         ? { ...subscriptionCheckoutPolicy(plans), manualPublication: false, paymentConfigured: true, methods: [{ id: 'card', label: 'مدى · فيزا · ماستركارد' }] }
         : { ...subscriptionCheckoutPolicy(plans), manualPublication: account?.kind !== 'nonprofit' && !referral },
       designPriceSar: getDesignPrice(),
