@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import QRCode from 'qrcode';
 import { usePageContext } from '../context/PageContext';
 import { pageHost, pageUrl } from '../lib/site';
+import { saveImage } from '../lib/saveImage';
 import { Account, accountCall } from '../lib/api';
 
 const money = (value: number) => `${value.toLocaleString('en', { maximumFractionDigits: 2 })} ريال`;
@@ -183,7 +184,7 @@ export function DemoPaymentSuccess() {
                 {copied ? 'تم النسخ' : 'نسخ الرابط'}
               </button>
               {qr && (
-                <a href={qr} download={`onwan-${username}-qr.png`} className="flex items-center justify-center gap-1.5 rounded-xl border border-white/25 px-3 py-2.5 text-xs font-black text-white transition hover:bg-white/10">
+                <a href={qr} download={`onwan-${username}-qr.png`} onClick={event => { event.preventDefault(); void saveImage(qr, `onwan-${username}-qr.png`); }} className="flex items-center justify-center gap-1.5 rounded-xl border border-white/25 px-3 py-2.5 text-xs font-black text-white transition hover:bg-white/10">
                   <Download className="h-4 w-4" />
                   تنزيل QR
                 </a>

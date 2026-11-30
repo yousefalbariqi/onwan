@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { usePageContext } from '../context/PageContext';
 import { pageUrl, pageHost } from '../lib/site';
 import { downloadVCard } from '../lib/vcard';
+import { saveImage } from '../lib/saveImage';
 import { requestWalletPassLink, requestGoogleWalletLink } from '../lib/api';
 import { prepareWalletArtwork } from '../lib/walletArtwork';
 import { Group, SettingsRow } from './ios';
@@ -107,7 +108,7 @@ export function SharingPanel({ username }: { username: string }) {
     <Group title="رمز QR">
       <div className="flex items-center gap-4 px-4 py-3">
         <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#ececec] bg-white">{qr ? <img src={qr} alt={`رمز QR لصفحة ${pageHost(username)}`} className="h-20 w-20" /> : <QrCode aria-hidden="true" size={32} className="text-[#D4D4D4]" />}</div>
-        <div className="min-w-0 flex-1"><p className="text-sm text-[#111111]">امسحه لفتح صفحتك</p><a aria-disabled={!qr} href={qr || undefined} download={`onwan-${username}-qr${transparent ? '-transparent' : ''}.png`} className={`mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[#C2410C] ${!qr ? 'pointer-events-none opacity-40' : ''}`}><Download size={16} />تحميل PNG</a></div>
+        <div className="min-w-0 flex-1"><p className="text-sm text-[#111111]">امسحه لفتح صفحتك</p><a aria-disabled={!qr} href={qr || undefined} download={`onwan-${username}-qr${transparent ? '-transparent' : ''}.png`} onClick={event => { event.preventDefault(); if (qr) void saveImage(qr, `onwan-${username}-qr${transparent ? '-transparent' : ''}.png`); }} className={`mt-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-[#C2410C] ${!qr ? 'pointer-events-none opacity-40' : ''}`}><Download size={16} />تحميل PNG</a></div>
       </div>
       <details className="px-4 py-3"><summary className="cursor-pointer text-sm text-[#737373]">تخصيص رمز QR</summary><div className="mt-4 space-y-4">
         <label className="flex items-center justify-between gap-3 text-sm">اللون<input type="color" aria-label="لون الباركود" value={color} onChange={event => setColor(event.target.value)} className="h-10 w-12 cursor-pointer" /></label>
