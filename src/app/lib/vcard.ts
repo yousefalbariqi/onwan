@@ -17,7 +17,7 @@ function fold(line: string) {
   return parts.join('\r\n');
 }
 
-// SHARE-02: name, logo, mobile, email and page link. vCard 3.0 is the version
+// SHARE-02: name, logo, mobile, email, page link and every visible button. vCard 3.0 is the version
 // both iOS and Android contacts import reliably.
 export function buildVCard(page: PageData) {
   const name = page.name.trim() || page.username;
@@ -35,7 +35,34 @@ export function buildVCard(page: PageData) {
     lines.push(`EMAIL;TYPE=INTERNET:${page.contactEmail}`);
   }
 
-  lines.push(`URL:${pageUrl(page.username)}`);
+  // The page link first, then every visible button, each with its own title
+  // as the label (itemN.X-ABLabel is how iOS and Android show labelled fields).
+  lines.push(`item0.URL:${pageUrl(page.username)}`, `item0.X-ABLabel:${escapeValue(name)}`);
+  const seen = new Set([page.contactPhone, page.contactEmail].filter(Boolean).map(v => String(v).toLowerCase()));
+  let item = 1;
+  for (const link of page.links ?? []) {
+    const kind = link.display?.kind;
+    if (link.hidden || kind === 'heading' || kind === 'text' || link.linkType === 'file') continue;
+    const url = (link.url || '').trim();
+    if (!/^(https?:|mailto:|tel:)/i.test(url)) continue;
+    const label = escapeValue((link.title || '').trim() || link.platform || 'رابط');
+    if (/^mailto:/i.test(url)) {
+      const email = decodeURIComponent(url.slice(7).split('?')[0]);
+      if (email && !seen.has(email.toLowerCase())) { seen.add(email.toLowerCase()); lines.push(`item${item}.EMAIL;TYPE=INTERNET:${escapeValue(email)}`, `item${item}.X-ABLabel:${label}`); item++; }
+      continue;
+    }
+    if (/^tel:/i.test(url)) {
+      const phone = url.slice(4).replace(/[^\d+]/g, '');
+      if (phone && !seen.has(phone)) { seen.add(phone); lines.push(`item${item}.TEL:${phone}`, `item${item}.X-ABLabel:${label}`); item++; }
+      continue;
+    }
+    if (seen.has(url.toLowerCase())) continue;
+    seen.add(url.toLowerCase());
+    lines.push(`item${item}.URL:${escapeValue(url)}`, `item${item}.X-ABLabel:${label}`);
+    item++;
+  }
+  // When the card was made, so a re-saved card is recognised as the newer one.
+  lines.push(`REV:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`);
 
   const photo = /^data:image\/(png|jpeg);base64,(.+)$/i.exec(page.profileImage);
 
@@ -53,7 +80,8 @@ export async function inlinePhoto(page: PageData): Promise<PageData> {
   if (!page.profileImage) return page;
   let dataUrl = page.profileImage;
   if (!dataUrl.startsWith('data:')) {
-    const response = await fetch(dataUrl);
+    // Never a cached copy: the card must carry the logo showing now.
+    const response = await fetch(dataUrl, { cache: 'no-store' });
     if (!response.ok) throw new Error('تعذر تحميل شعار جهة الاتصال.');
     const blob = await response.blob();
     if (!blob.type.startsWith('image/')) throw new Error('ملف الشعار ليس صورة.');
