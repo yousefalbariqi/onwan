@@ -23,6 +23,11 @@ export function buildVCard(page: PageData) {
   const name = page.name.trim() || page.username;
   const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${escapeValue(name)}`, `N:${escapeValue(name)};;;;`, `ORG:${escapeValue(name)}`];
 
+  // The photo sits next to the name: some iOS versions skip a PHOTO that
+  // comes after grouped (itemN.) fields.
+  const photo = /^data:image\/(png|jpeg);base64,(.+)$/i.exec(page.profileImage);
+  if (photo) lines.push(fold(`PHOTO;ENCODING=b;TYPE=${photo[1].toUpperCase()}:${photo[2]}`));
+
   if (page.bio.trim()) {
     lines.push(`NOTE:${escapeValue(page.bio.trim())}`);
   }
@@ -64,12 +69,6 @@ export function buildVCard(page: PageData) {
   // When the card was made, so a re-saved card is recognised as the newer one.
   lines.push(`REV:${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}`);
 
-  const photo = /^data:image\/(png|jpeg);base64,(.+)$/i.exec(page.profileImage);
-
-  if (photo) {
-    lines.push(fold(`PHOTO;ENCODING=b;TYPE=${photo[1].toUpperCase()}:${photo[2]}`));
-  }
-
   lines.push('END:VCARD');
 
   return lines.join('\r\n');
@@ -92,20 +91,21 @@ export async function inlinePhoto(page: PageData): Promise<PageData> {
       reader.readAsDataURL(blob);
     });
   }
-  // Upload compression may produce WebP. Contacts need embedded PNG/JPEG,
-  // so convert other image formats locally, preserving the logo's transparency.
-  if (!/^data:image\/(png|jpeg);base64,/i.test(dataUrl)) {
+  // Contacts need an embedded PNG/JPEG, and iOS quietly drops a large one, so
+  // every logo is redrawn at most 300 px: JPEG for photos, PNG only when the
+  // original may be transparent.
+  {
     const image = new Image();
     image.src = dataUrl;
     await image.decode();
     const canvas = document.createElement('canvas');
-    const scale = Math.min(1, 512 / Math.max(image.naturalWidth, image.naturalHeight));
+    const scale = Math.min(1, 300 / Math.max(image.naturalWidth, image.naturalHeight));
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext('2d');
     if (!context) throw new Error('تعذر تجهيز شعار جهة الاتصال.');
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    dataUrl = canvas.toDataURL('image/png');
+    dataUrl = /^data:image\/jpeg/i.test(dataUrl) ? canvas.toDataURL('image/jpeg', 0.8) : canvas.toDataURL('image/png');
   }
   if (!/^data:image\/(png|jpeg);base64,.+/i.test(dataUrl)) throw new Error('تعذر تجهيز شعار جهة الاتصال.');
   return { ...page, profileImage: dataUrl };
