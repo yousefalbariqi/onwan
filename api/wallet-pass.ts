@@ -99,7 +99,7 @@ export default async function handler(req: any, res: any) {
     }
 
     if (color) design = { ...design, wallpaper: { type: 'color', value: color } };
-    const pkpass = buildPkpass({ username, name, design, artwork: await readWalletArtwork(artworkRefs), style: req.query?.style === 'generic' ? 'generic' : undefined });
+    const pkpass = buildPkpass({ username, name, design, artwork: await readWalletArtwork(artworkRefs), style: req.query?.style === 'generic' ? 'generic' : undefined, bold: req.query?.look !== 'soft' });
     res.status(200);
     res.setHeader('Content-Type', 'application/vnd.apple.pkpass');
     // `inline`, not `attachment`: iOS Safari refuses to «download» a pkpass, but

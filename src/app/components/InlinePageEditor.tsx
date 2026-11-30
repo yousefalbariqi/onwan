@@ -98,17 +98,22 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
   useEffect(() => {
     const viewport = window.visualViewport;
     let settle: number | undefined;
-    const resize = () => {
+    let frame = 0;
+    // Last real keyboard viewport, so the next focus can jump straight to it.
+    let knownKeyboard = 0;
+    const isTyping = (active: Element | null) => active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable)
+      || (active instanceof HTMLInputElement && !['range', 'color', 'file', 'checkbox', 'radio', 'button'].includes(active.type));
+    const resize = (predicted?: number) => {
       const element = workspace.current;
       if (!element) return;
       // iOS can keep reporting the small viewport after the keyboard closes,
       // so the keyboard only counts while a text field actually has focus.
-      const active = document.activeElement;
-      const typing = active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable)
-        || (active instanceof HTMLInputElement && !['range', 'color', 'file', 'checkbox', 'radio', 'button'].includes(active.type));
+      const typing = isTyping(document.activeElement);
       const visible = viewport?.height ?? window.innerHeight;
-      const keyboard = typing && visible < window.innerHeight * .8;
-      const height = keyboard ? visible : window.innerHeight;
+      const real = typing && visible < window.innerHeight * .8;
+      if (real) knownKeyboard = visible;
+      const keyboard = real || (typing && !!predicted);
+      const height = real ? visible : keyboard ? predicted! : window.innerHeight;
       // Follow the keyboard directly; a CSS transition here makes the sheet lag and jump.
       element.dataset.viewportMoving = '1';
       window.clearTimeout(settle);
@@ -122,10 +127,20 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     };
     // iOS can finish closing the keyboard without a last viewport event.
     const timers: number[] = [];
-    const afterBlur = () => { timers.push(window.setTimeout(resize, 90), window.setTimeout(resize, 420)); };
+    const afterBlur = () => { timers.push(window.setTimeout(() => resize(), 90), window.setTimeout(() => resize(), 420)); };
+    // iOS fires several resize/scroll events per frame while the keyboard
+    // slides; apply only the last one each frame so the sheet moves once.
+    const queue = () => { if (!frame) frame = window.requestAnimationFrame(() => { frame = 0; resize(); }); };
+    // Take the keyboard layout on the tap itself instead of waiting for iOS,
+    // so the sheet moves once rather than up, blank, then back.
+    const beforeKeyboard = (event: FocusEvent) => {
+      if (!isTyping(event.target as Element) || !workspace.current?.contains(event.target as Node)) return;
+      if (knownKeyboard && !workspace.current.dataset.keyboard) resize(knownKeyboard);
+    };
     document.addEventListener('focusout', afterBlur);
-    resize(); viewport?.addEventListener('resize', resize); viewport?.addEventListener('scroll', resize); window.addEventListener('resize', resize);
-    return () => { window.clearTimeout(settle); timers.forEach(window.clearTimeout); document.removeEventListener('focusout', afterBlur); viewport?.removeEventListener('resize', resize); viewport?.removeEventListener('scroll', resize); window.removeEventListener('resize', resize); };
+    document.addEventListener('focusin', beforeKeyboard);
+    resize(); viewport?.addEventListener('resize', queue); viewport?.addEventListener('scroll', queue); window.addEventListener('resize', queue);
+    return () => { window.clearTimeout(settle); window.cancelAnimationFrame(frame); timers.forEach(window.clearTimeout); document.removeEventListener('focusout', afterBlur); document.removeEventListener('focusin', beforeKeyboard); viewport?.removeEventListener('resize', queue); viewport?.removeEventListener('scroll', queue); window.removeEventListener('resize', queue); };
   }, [loadingPage]);
   // Note 14: while editing the name or bio, the preview shows that very text.
   useEffect(() => {

@@ -66,10 +66,9 @@ export async function renderWalletPoster(color: string) {
 }
 
 export async function prepareWalletArtwork(name: string, profileImage: string, color: string) {
-  const bannerImage = await renderWalletBanner(name, color);
-  const posterImage = await renderWalletPoster(color);
-  let logo: string | undefined;
-  let primaryLogo: string | undefined;
+  // Draw everything first, then upload all images at once instead of one by one.
+  const [bannerImage, posterImage] = await Promise.all([renderWalletBanner(name, color), renderWalletPoster(color)]);
+  let logoImages: [string, string] | undefined;
   if (profileImage) {
     const image = new Image(); image.crossOrigin = 'anonymous'; image.src = profileImage;
     await image.decode();
@@ -80,10 +79,13 @@ export async function prepareWalletArtwork(name: string, profileImage: string, c
       asset.context.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
       return asset.element.toDataURL('image/png');
     };
-    logo = await storeInlineMedia(fit(480, 150));
-    primaryLogo = await storeInlineMedia(fit(378, 90));
+    logoImages = [fit(480, 150), fit(378, 90)];
   }
-  const strip = await storeInlineMedia(bannerImage);
-  const poster = await storeInlineMedia(posterImage);
+  const [strip, poster, logo, primaryLogo] = await Promise.all([
+    storeInlineMedia(bannerImage),
+    storeInlineMedia(posterImage),
+    logoImages ? storeInlineMedia(logoImages[0]) : undefined,
+    logoImages ? storeInlineMedia(logoImages[1]) : undefined,
+  ]);
   return { logo, primaryLogo, strip, poster, displayName: name };
 }

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+const WALLET_CUSTOMIZATION = false;
 import { Copy, Download, Share2, WalletCards, ContactRound, QrCode } from 'lucide-react';
 import QRCode from 'qrcode';
 import { usePageContext } from '../context/PageContext';
@@ -59,12 +60,27 @@ export function SharingPanel({ username }: { username: string }) {
       .then(value => { if (alive) setQr(value); }).catch(() => { if (alive) setNotice('تعذر إنشاء الباركود. حاول مجددًا.'); });
     return () => { alive = false; };
   }, [url, color, transparent]);
-  useEffect(() => { setWalletUrl(''); setWalletError(''); }, [cardColor, cardName, cardLogo, username]);
+  // Start preparing in the background as soon as the sheet opens, so the tap is instant.
+  const pending = useRef<Promise<string> | null>(null);
+  const startPrepare = () => {
+    // Customization (rendered artwork + colour) is deferred for now: plain card only.
+    const run = WALLET_CUSTOMIZATION
+      ? prepareWalletArtwork(cardName, cardLogo || '', cardColor).then(artwork => requestWalletPassLink(cardColor, artwork))
+      : requestWalletPassLink();
+    run.catch(() => { if (pending.current === run) pending.current = null; });
+    pending.current = run;
+    return run;
+  };
+  useEffect(() => {
+    setWalletUrl(''); setWalletError('');
+    if (!username) return;
+    const timer = window.setTimeout(() => { const run = startPrepare(); run.then(u => { if (pending.current === run) setWalletUrl(u); }, () => {}); }, 600);
+    return () => { window.clearTimeout(timer); pending.current = null; };
+  }, [cardColor, cardName, cardLogo, username]);
   const prepareCard = async () => {
     setPreparing(true); setWalletError('');
     try {
-      const artwork = await prepareWalletArtwork(cardName, cardLogo || '', cardColor);
-      const passUrl = await requestWalletPassLink(cardColor, artwork);
+      const passUrl = await (pending.current ?? startPrepare());
       setWalletUrl(passUrl);
       window.location.assign(passUrl);
     } catch (error) { setWalletError(error instanceof Error ? error.message : 'تعذر تجهيز بطاقة Apple Wallet. حاول مجددًا.'); }
@@ -108,9 +124,9 @@ export function SharingPanel({ username }: { username: string }) {
       </div>
       {preparing && <p role="status" className="px-4 pb-3 text-sm text-[#737373]">جارٍ تجهيز البطاقة…</p>}
       {walletError && <p role="alert" className="px-4 pb-3 text-sm text-red-700">{walletError}</p>}
-      <details className="px-4 py-3"><summary className="cursor-pointer text-sm text-[#737373]">تخصيص البطاقة</summary>
+      {WALLET_CUSTOMIZATION && <details className="px-4 py-3"><summary className="cursor-pointer text-sm text-[#737373]">تخصيص البطاقة</summary>
         <label className="mt-4 flex items-center justify-between text-sm">لون البطاقة<input type="color" aria-label="لون البطاقة" disabled={preparing} value={cardColor} onChange={event => setCardColor(event.target.value)} className="h-10 w-12 cursor-pointer" /></label>
-      </details>
+      </details>}
     </Group>
 
     <Group title="Google Wallet">

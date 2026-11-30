@@ -48,7 +48,7 @@ test('signed card contains the native QR, page identity, logo and retina strip a
   assert.equal(pass.barcodes[0].message, 'https://yaamur.example.test');
   assert.equal(pass.storeCard.backFields.find(field => field.key === 'page').value, 'https://yaamur.example.test');
   assert.equal(pass.storeCard.backFields.some(field => field.key === 'large-qr'), false);
-  assert.equal(pass.backgroundColor, 'rgb(255, 240, 234)');
+  assert.equal(pass.backgroundColor, 'rgb(255, 107, 44)');
   for (const [file, width, height] of [['strip.png', 375, 123], ['strip@2x.png', 750, 246], ['strip@3x.png', 1125, 369], ['logo@3x.png', 108, 90]]) {
     const bytes = Buffer.from(files[file]);
     assert.equal(bytes.readUInt32BE(16), width);
@@ -59,15 +59,13 @@ test('signed card contains the native QR, page identity, logo and retina strip a
   assert.ok(files.signature.length > 0);
 });
 
-test('even the darkest selected accent leaves readable text on the strip', () => {
-  for (const color of ['#000000', '#ffffff', '#ff6b2c', '#2b5118']) {
-    const appearance = walletCardAppearance({ wallpaper: { type: 'color', value: color } });
-    const linear = appearance.strip.map(c => { const v = c / 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
-    const luminance = linear[0] * .2126 + linear[1] * .7152 + linear[2] * .0722;
-    const text = [69, 77, 71].map(c => ((c / 255 + .055) / 1.055) ** 2.4);
-    const textLuminance = text[0] * .2126 + text[1] * .7152 + text[2] * .0722;
-    assert.ok((luminance + .05) / (textLuminance + .05) >= 4.5, color);
-    assert.equal(appearance.foregroundColor, 'rgb(28, 30, 29)');
+test('card text keeps readable contrast on any theme colour', () => {
+  const lum = rgb => { const [r, g, b] = rgb.map(c => c / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  for (const color of ['#000000', '#ffffff', '#ff6b2c', '#2b5118', '#3f2a1f', '#ffd400']) {
+    const appearance = walletCardAppearance({ theme: { buttonColor: color } });
+    const fg = appearance.foregroundColor.match(/\d+/g).map(Number);
+    const [a, b] = [lum(appearance.body), lum(fg)].sort((x, y) => y - x);
+    assert.ok((a + .05) / (b + .05) >= 4.5, color);
   }
 });
 
@@ -175,7 +173,7 @@ test('agreed poster layout has right-aligned link, one association name and a sh
   assert.equal(pass.posterGeneric.headerFields[0].textAlignment, 'PKTextAlignmentRight');
   assert.equal(pass.posterGeneric.headerFields[0].value, 'qmm.example.test');
   assert.equal(pass.posterGeneric.primaryFields.length, 1);
-  assert.equal(pass.posterGeneric.primaryFields[0].label, 'الجمعية');
+  assert.equal(pass.posterGeneric.primaryFields[0].label, undefined);
   assert.equal(pass.posterGeneric.primaryFields[0].value, 'جمعية قمم لصيانة المساجد');
   assert.equal(pass.posterGeneric.footerFields[0].value, 'تعرّف علينا وابقَ على تواصل');
 });

@@ -91,8 +91,11 @@ function parseColour(value: unknown): Rgb | null {
 // button colour, then the brand orange.
 export function passColours(design: PassInput['design']) {
   const wallpaper = design?.wallpaper ?? {};
-  const background = (wallpaper.type === 'color' || wallpaper.type === 'gradient' ? parseColour(wallpaper.value) : parseColour(wallpaper.tint))
-    ?? parseColour(design?.theme?.buttonColor) ?? ORANGE;
+  // Owner decision (30 Nov 2026): the card wears the page theme's bold colour
+  // first; the page background is only a fallback.
+  const background = parseColour(design?.theme?.buttonColor)
+    ?? (wallpaper.type === 'color' || wallpaper.type === 'gradient' ? parseColour(wallpaper.value) : parseColour(wallpaper.tint))
+    ?? ORANGE;
   const [r, g, b] = background.map(c => c / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4;
   const css = (c: Rgb) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
@@ -106,20 +109,20 @@ export function passColours(design: PassInput['design']) {
 
 // Keep the accent pale enough for Wallet's single foreground colour to read
 // well both over the strip and on the light card body.
-export function walletCardAppearance(design: PassInput['design']) {
-  return walletPalette(passColours(design).rgb);
+export function walletCardAppearance(design: PassInput['design'], bold = true) {
+  return walletPalette(passColours(design).rgb, bold);
 }
 
-export function buildPkpass({ username, name, design, style, artwork }: PassInput): Uint8Array {
+export function buildPkpass({ username, name, design, style, artwork, bold }: PassInput & { bold?: boolean }): Uint8Array {
   const publicUrl = `https://${username}.${ROOT_DOMAIN()}`;
   const host = `${username}.${ROOT_DOMAIN()}`;
-  const colours = walletCardAppearance(design);
+  const colours = walletCardAppearance(design, bold !== false);
   const fields = {
     headerFields: [{ key: 'link', label: 'الرابط', value: host, textAlignment: 'PKTextAlignmentRight' }],
     // A rendered banner gives us a predictable medium font and one-line fitting.
-    ...(artwork?.strip && style !== 'generic' ? {} : { primaryFields: [{ key: 'name', label: 'بطاقة تعريفية', value: name || username, textAlignment: 'PKTextAlignmentCenter' }] }),
+    ...(artwork?.strip && style !== 'generic' ? {} : { primaryFields: [{ key: 'name', value: name || username, textAlignment: 'PKTextAlignmentCenter' }] }),
     backFields: [
-      { key: 'name', label: 'بطاقة تعريفية', value: name || username },
+      { key: 'name', label: 'الاسم', value: name || username },
       { key: 'page', label: 'فتح الصفحة', value: publicUrl },
       { key: 'about', label: 'عنوان', value: 'امسح رمز QR لزيارة الصفحة والاطلاع على معلومات التواصل.' },
     ],
@@ -141,7 +144,7 @@ export function buildPkpass({ username, name, design, style, artwork }: PassInpu
     // dictionary below. No user-agent sniffing or minimum OS version needed.
     posterGeneric: {
       headerFields: [{ key: 'poster-link', label: 'الرابط', value: host, textAlignment: 'PKTextAlignmentRight' }],
-      primaryFields: [{ key: 'poster-name', label: 'الجمعية', value: artwork?.displayName || name || username, textAlignment: 'PKTextAlignmentRight' }],
+      primaryFields: [{ key: 'poster-name', value: artwork?.displayName || name || username, textAlignment: 'PKTextAlignmentRight' }],
       footerFields: [{ key: 'poster-instruction', value: 'تعرّف علينا وابقَ على تواصل' }],
       backFields: fields.backFields,
     },
