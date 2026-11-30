@@ -91,21 +91,35 @@ export async function inlinePhoto(page: PageData): Promise<PageData> {
       reader.readAsDataURL(blob);
     });
   }
-  // Contacts need an embedded PNG/JPEG, and iOS quietly drops a large one, so
-  // every logo is redrawn at most 300 px: JPEG for photos, PNG only when the
-  // original may be transparent.
+  // Contacts need an embedded PNG/JPEG, and iOS shows a contact photo only as
+  // a square: a tall or large picture is stored but the card keeps showing
+  // the initial. So every logo is cropped to a 300 px square around the focus
+  // chosen in the editor (positionX/Y), JPEG for photos, PNG when it may be
+  // transparent.
   {
     const image = new Image();
     image.src = dataUrl;
     await image.decode();
+    const side = Math.min(image.naturalWidth, image.naturalHeight);
+    const focusX = (page.profileStyle?.positionX ?? 50) / 100;
+    const focusY = (page.profileStyle?.positionY ?? 50) / 100;
+    const sx = (image.naturalWidth - side) * focusX;
+    const sy = (image.naturalHeight - side) * focusY;
     const canvas = document.createElement('canvas');
-    const scale = Math.min(1, 300 / Math.max(image.naturalWidth, image.naturalHeight));
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    canvas.width = canvas.height = Math.max(1, Math.min(300, side));
     const context = canvas.getContext('2d');
     if (!context) throw new Error('تعذر تجهيز شعار جهة الاتصال.');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    dataUrl = /^data:image\/jpeg/i.test(dataUrl) ? canvas.toDataURL('image/jpeg', 0.8) : canvas.toDataURL('image/png');
+    const jpeg = /^data:image\/jpeg/i.test(dataUrl);
+    if (jpeg) { context.fillStyle = '#ffffff'; context.fillRect(0, 0, canvas.width, canvas.height); }
+    if (jpeg) context.drawImage(image, sx, sy, side, side, 0, 0, canvas.width, canvas.height);
+    else {
+      // A logo is fitted whole inside the square, never cut.
+      const size = canvas.width = canvas.height = 300;
+      const fit = size / Math.max(image.naturalWidth, image.naturalHeight);
+      const w = image.naturalWidth * fit, h = image.naturalHeight * fit;
+      context.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
+    }
+    dataUrl = jpeg ? canvas.toDataURL('image/jpeg', 0.8) : canvas.toDataURL('image/png');
   }
   if (!/^data:image\/(png|jpeg);base64,.+/i.test(dataUrl)) throw new Error('تعذر تجهيز شعار جهة الاتصال.');
   return { ...page, profileImage: dataUrl };
