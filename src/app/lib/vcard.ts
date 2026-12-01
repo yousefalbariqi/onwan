@@ -21,7 +21,7 @@ function fold(line: string) {
 // both iOS and Android contacts import reliably.
 export function buildVCard(page: PageData) {
   const name = page.name.trim() || page.username;
-  const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${escapeValue(name)}`, `N:${escapeValue(name)};;;;`, `ORG:${escapeValue(name)}`];
+  const lines = ['BEGIN:VCARD', 'VERSION:3.0', `FN:${escapeValue(name)}`, `N:;${escapeValue(name)};;;`, `ORG:${escapeValue(name)}`];
 
   // The photo sits next to the name: some iOS versions skip a PHOTO that
   // comes after grouped (itemN.) fields.
@@ -91,35 +91,35 @@ export async function inlinePhoto(page: PageData): Promise<PageData> {
       reader.readAsDataURL(blob);
     });
   }
-  // Contacts need an embedded PNG/JPEG, and iOS shows a contact photo only as
-  // a square: a tall or large picture is stored but the card keeps showing
-  // the initial. So every logo is cropped to a 300 px square around the focus
-  // chosen in the editor (positionX/Y), JPEG for photos, PNG when it may be
-  // transparent.
+  // Contacts need an embedded PNG/JPEG shown as a square. The card's picture
+  // is the logo exactly as its frame on the page shows it: the same fill
+  // (cover / contain), focus (positionX/Y) and zoom as `object-fit`,
+  // `object-position` and `scale()` in PageView, on white so a transparent
+  // logo never turns black.
   {
     const image = new Image();
     image.src = dataUrl;
     await image.decode();
-    const side = Math.min(image.naturalWidth, image.naturalHeight);
-    const focusX = (page.profileStyle?.positionX ?? 50) / 100;
-    const focusY = (page.profileStyle?.positionY ?? 50) / 100;
-    const sx = (image.naturalWidth - side) * focusX;
-    const sy = (image.naturalHeight - side) * focusY;
+    const size = 300;
+    const style = page.profileStyle ?? {};
+    const fx = (style.positionX ?? 50) / 100;
+    const fy = (style.positionY ?? 50) / 100;
+    const zoom = Math.max(1, style.zoom ?? 1);
+    const scale = (style.fit === 'contain' ? Math.min : Math.max)(size / image.naturalWidth, size / image.naturalHeight);
+    const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+    // object-position, then scale() around that same point.
+    const ox = fx * size, oy = fy * size;
+    const x = ox + ((size - w) * fx - ox) * zoom;
+    const y = oy + ((size - h) * fy - oy) * zoom;
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = Math.max(1, Math.min(300, side));
+    canvas.width = canvas.height = size;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('تعذر تجهيز شعار جهة الاتصال.');
-    const jpeg = /^data:image\/jpeg/i.test(dataUrl);
-    if (jpeg) { context.fillStyle = '#ffffff'; context.fillRect(0, 0, canvas.width, canvas.height); }
-    if (jpeg) context.drawImage(image, sx, sy, side, side, 0, 0, canvas.width, canvas.height);
-    else {
-      // A logo is fitted whole inside the square, never cut.
-      const size = canvas.width = canvas.height = 300;
-      const fit = size / Math.max(image.naturalWidth, image.naturalHeight);
-      const w = image.naturalWidth * fit, h = image.naturalHeight * fit;
-      context.drawImage(image, (size - w) / 2, (size - h) / 2, w, h);
-    }
-    dataUrl = jpeg ? canvas.toDataURL('image/jpeg', 0.8) : canvas.toDataURL('image/png');
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, size, size);
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, x, y, w * zoom, h * zoom);
+    dataUrl = canvas.toDataURL('image/jpeg', 0.85);
   }
   if (!/^data:image\/(png|jpeg);base64,.+/i.test(dataUrl)) throw new Error('تعذر تجهيز شعار جهة الاتصال.');
   return { ...page, profileImage: dataUrl };

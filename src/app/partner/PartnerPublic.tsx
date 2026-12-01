@@ -3,7 +3,8 @@ import { digitsOnly } from '../lib/digits';
 import { mergeWithDefaults } from '../context/PageContext';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { BRAND_NAME, ROOT_DOMAIN } from '../lib/site';
+import { BRAND_NAME, ROOT_DOMAIN, SUPPORT_WHATSAPP } from '../lib/site';
+import { OnwanLogo } from '../components/OnwanLogo';
 import { useAuthSuccess } from '../lib/useAuthSuccess';
 import { Button, ErrorNote, Field, PLAN_NAMES, inputClass, useAction } from '../admin/ui';
 import { partnerCall } from './partnerApi';
@@ -21,62 +22,56 @@ function Shell({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-// B2B-01 / note 54: partnership application — what it is, three benefits,
-// then a short form with no password. The account opens after approval, and
+// B2B-01 / note 54: partnership application — the brand, a heading, three
+// short benefits, then a short form with no password. The account opens after approval, and
 // sign-in is by a code sent to the email.
 export function PartnerApply() {
   const humanOk = useHumanOk();
-  const [form, setForm] = useState({ shopName: '', contactName: '', email: '', phone: '', city: '' });
+  const [form, setForm] = useState({ shopName: '', email: '', phone: '', city: '' });
   const [done, setDone] = useState('');
   const action = useAction();
   const set = (key: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: event.target.value });
   const field = 'min-w-0 flex-1 bg-transparent py-3.5 text-[17px] text-[#111111] placeholder:text-[#D4D4D4] focus:outline-none';
-  const ready = form.shopName.trim().length > 1 && form.contactName.trim().length > 1 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) && form.phone.length >= 9;
+  const ready = form.shopName.trim().length > 1 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) && form.phone.length >= 9;
 
   if (done) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F5F3] p-5" dir="rtl" style={{ fontFamily: 'Tajawal, sans-serif' }}>
+      <div className="flex min-h-screen items-center justify-center bg-[#F8F8F6] p-5" dir="rtl" style={{ fontFamily: 'Tajawal, sans-serif' }}>
         <div className="w-full max-w-[380px] text-center">
           <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#16A34A] text-3xl text-white">✓</span>
           <h1 className="mt-4 text-[26px] font-black text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>وصلنا طلبك</h1>
           <p className="mt-2 text-[15px] leading-7 text-[#737373]">تراجع إدارة {BRAND_NAME} طلبك، ونبلغك على بريدك عند الموافقة. بعدها تدخل البوابة برمز يصلك على البريد.</p>
-          <Link to="/" className="mt-6 inline-block text-[15px] font-bold text-[#C2410C]">العودة إلى {BRAND_NAME}</Link>
+          {SUPPORT_WHATSAPP && (
+            <a href={`https://wa.me/${SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="mt-6 flex min-h-[52px] items-center justify-center rounded-2xl bg-white text-[15px] font-bold text-[#15803D]">
+              للاستفسار: تواصل معنا على واتساب <span dir="ltr" className="ms-1">+{SUPPORT_WHATSAPP}</span>
+            </a>
+          )}
+          <Link to="/" className="mt-4 inline-block text-[15px] font-bold text-[#C2410C]">العودة إلى {BRAND_NAME}</Link>
         </div>
       </div>
     );
   }
 
-  const benefits = [
-    { title: 'ربح من أول اشتراك', text: 'الفرق بين سعرك وسعر البيع لك.' },
-    { title: 'عمولة على التجديد', text: 'نصيبك يستمر مع تجديد عملائك.' },
-    { title: 'بوابة سهلة', text: 'تسجّل عملاءك وتتابع طلباتهم من جوالك.' },
-  ];
+  const benefits = ['ربح من أول اشتراك', 'عمولة على التجديد', 'بوابة سهلة'];
 
   return (
-    <div className="min-h-screen bg-[#F5F5F3]" dir="rtl" style={{ fontFamily: 'Tajawal, sans-serif' }}>
-      <div className="mx-auto max-w-[440px] space-y-6 px-5 pb-10 pt-12">
+    <div className="relative min-h-screen overflow-hidden bg-[#F8F8F6]" dir="rtl" style={{ fontFamily: 'Tajawal, sans-serif' }}>
+      {/* Onwan's identity: its page colour and the soft orange glow of the landing page. */}
+      <div aria-hidden="true" className="pointer-events-none absolute -top-24 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full bg-[#FF6B2C]/[0.12] blur-3xl" />
+      <div className="relative mx-auto max-w-[440px] space-y-6 px-5 pb-10 pt-12">
+        {/* Focus on the form: the brand, one heading, three short benefits. */}
         <header className="text-center">
-          <p className="text-[13px] font-bold text-[#C2410C]">برنامج الشركاء</p>
-          <h1 className="mt-1 text-[30px] font-black leading-tight text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>كن شريكًا في {BRAND_NAME}</h1>
-          {/* Note 56: open to individuals, establishments and companies alike, for any kind of client. */}
-          <p className="mt-2 text-[15px] leading-7 text-[#737373]">انضم إلى برنامج شركاء {BRAND_NAME}، وساعد الأفراد والمنشآت على إنشاء صفحاتهم الرقمية، واستفد من مكافآت الاشتراكات وعمولات التجديد.</p>
+          <Link to="/" aria-label={`${BRAND_NAME} — الرئيسية`} className="inline-block"><OnwanLogo /></Link>
+          <h1 className="mt-5 text-[30px] font-black leading-tight text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>كن شريكًا في {BRAND_NAME}</h1>
         </header>
 
-        <ul className="divide-y divide-[#E7E7E7] overflow-hidden rounded-2xl bg-white">
-          {benefits.map((item) => (
-            <li key={item.title} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#16A34A]/12 text-sm font-black text-[#15803D]">✓</span>
-              <span><b className="block text-[15px] text-[#111111]">{item.title}</b><span className="text-[13px] text-[#737373]">{item.text}</span></span>
-            </li>
-          ))}
-        </ul>
+        <p className="-mt-3 text-center text-[13px] font-bold text-[#737373]">{benefits.join(' · ')}</p>
 
-        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); action.run(async () => setDone((await partnerCall('apply', form)).message)); }}>
+        <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); action.run(async () => setDone((await partnerCall('apply', { ...form, contactName: form.shopName })).message)); }}>
           <p className="px-1 text-[13px] font-bold text-[#737373]">بيانات الطلب</p>
           <div className="divide-y divide-[#E7E7E7] overflow-hidden rounded-2xl bg-white">
             {([
               ['shopName', 'الاسم', 'اسمك أو اسم منشأتك', {}],
-              ['contactName', 'للتواصل', 'اسم الشخص المسؤول', {}],
               ['phone', 'الجوال', '05XXXXXXXX', { dir: 'ltr', inputMode: 'numeric' as const }],
               ['email', 'البريد', 'name@example.com', { dir: 'ltr', type: 'email' }],
               ['city', 'المدينة', 'اختياري', {}],
@@ -89,13 +84,11 @@ export function PartnerApply() {
           </div>
           <TurnstileBox />
           <ErrorNote message={action.error} />
-          <button type="submit" disabled={action.busy || !ready || !humanOk} className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#111111] text-[17px] font-bold text-white shadow-[0_6px_16px_rgba(10,132,255,0.28)] disabled:bg-[#E7E7E7] disabled:text-[#737373] disabled:shadow-none" style={{ fontFamily: 'Cairo, sans-serif' }}>
+          <button type="submit" disabled={action.busy || !ready || !humanOk} className="flex min-h-14 w-full items-center justify-center rounded-full bg-[#FF6B2C] text-[17px] font-bold text-white shadow-md shadow-[#FF6B2C]/25 transition hover:bg-[#F25A18] active:scale-[0.98] disabled:bg-[#E7E7E7] disabled:text-[#737373] disabled:shadow-none" style={{ fontFamily: 'Cairo, sans-serif' }}>
             {action.busy ? 'لحظات…' : 'إرسال طلب الشراكة'}
           </button>
-          <p className="text-center text-[13px] text-[#737373]">لا تحتاج كلمة مرور. يُفعَّل حسابك بعد موافقة الإدارة.</p>
         </form>
 
-        <Link to="/partner" className="block text-center text-[15px] text-[#C2410C]">لديك حساب شريك؟ سجّل الدخول</Link>
       </div>
     </div>
   );

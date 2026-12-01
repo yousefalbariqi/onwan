@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { PreviewContinue } from '../components/PreviewContinue';
 import { journeyPath } from '../lib/journey';
 import { useEffect, useState } from 'react';
@@ -18,7 +19,7 @@ type Lang = 'ar' | 'en';
 // entity's own Arabic text and its optional English version.
 const TEXT = {
   ar: {
-    saveContact: 'حفظ جهة الاتصال',
+    saveContact: 'إضافة إلى جهات اتصالك',
     share: 'مشاركة',
     whatsapp: 'واتساب',
     copy: 'نسخ الرابط',
@@ -31,7 +32,7 @@ const TEXT = {
     switchTo: 'English',
   },
   en: {
-    saveContact: 'Save contact',
+    saveContact: 'Add to your contacts',
     share: 'Share',
     whatsapp: 'WhatsApp',
     copy: 'Copy link',
@@ -182,15 +183,31 @@ function VisitorActions({ page, lang, onSwitchLang, shareNotice, middle }: { pag
     await handleCopy();
   };
 
+  // The page cannot add a contact itself: the phone shows its own card and
+  // only «إنشاء جهة اتصال جديدة» there saves it. The hint shows the moment the
+  // button is pressed, stays a beat before the card covers it, and is still
+  // there when the visitor comes back from the card.
+  // One short line, in the words the visitor's own phone shows.
+  const isIPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const contactHint = lang === 'ar'
-    ? 'بعد فتح بطاقة الاتصال، اضغط «إنشاء جهة اتصال جديدة» ثم «تم» لإكمال الحفظ.'
-    : 'After opening the contact card, tap “Create New Contact”, then “Done” to finish saving.';
+    ? { title: isIPhone ? 'انزل لأسفل واضغط «إنشاء جهة اتصال»' : 'اضغط «حفظ»' }
+    : { title: isIPhone ? 'Scroll down, tap “Create New Contact”' : 'Tap “Save”' };
+  const [hintShown, setHintShown] = useState(false);
   const handleSave = async () => {
     setSaving(true);
+    setHintShown(true);
     setNotice('');
-    try { await downloadVCard(page); }
+    try {
+      // A moment to read the hint before the phone's card covers the page.
+      await new Promise(resolve => window.setTimeout(resolve, 1200));
+      await downloadVCard(page);
+    }
     catch { setNotice(lang === 'ar' ? 'تعذر فتح بطاقة الاتصال. حاول مرة أخرى.' : 'Unable to open the contact card. Please try again.'); }
-    finally { setSaving(false); }
+    finally {
+      setSaving(false);
+      // The note stays a little after the card opens, for the way back.
+      window.setTimeout(() => setHintShown(false), 5000);
+    }
   };
   const actionClass = 'flex min-h-12 items-center gap-3 rounded-lg px-3 text-start hover:bg-gray-100 disabled:opacity-50';
   return (
@@ -204,10 +221,11 @@ function VisitorActions({ page, lang, onSwitchLang, shareNotice, middle }: { pag
           </DialogTrigger>
           <DialogContent className="bg-white text-gray-900 sm:max-w-sm" dir={lang === 'en' ? 'ltr' : 'rtl'} style={{ fontFamily: 'Tajawal, sans-serif' }}>
             <DialogTitle className="px-5 text-center">{lang === 'ar' ? 'المشاركة وحفظ جهة الاتصال' : 'Share and save contact'}</DialogTitle>
-            <DialogDescription className="text-start leading-relaxed">{contactHint}</DialogDescription>
+            <DialogDescription className="sr-only">{lang === 'ar' ? 'شارك الصفحة أو أضفها إلى جهات اتصالك.' : 'Share the page or add it to your contacts.'}</DialogDescription>
             <div className="grid gap-1">
               <button type="button" onClick={handleShare} className={actionClass}><Share className="h-5 w-5" />{t.share}</button>
-              <button type="button" onClick={handleSave} disabled={saving} className={actionClass}><UserPlus className="h-5 w-5" />{t.saveContact}</button>
+              <button type="button" onClick={handleSave} disabled={saving} className={actionClass}><UserPlus className="h-5 w-5" />{saving ? (lang === 'ar' ? 'جارٍ تجهيز البطاقة…' : 'Preparing the card…') : t.saveContact}</button>
+
               <button type="button" onClick={handleCopy} className={actionClass}>{copied ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}{copied ? t.copied : t.copy}</button>
             </div>
             {notice && <p role="status" className="text-sm">{notice}</p>}
@@ -215,6 +233,7 @@ function VisitorActions({ page, lang, onSwitchLang, shareNotice, middle }: { pag
         </Dialog>
         {middle}
       </div>
+      {hintShown && createPortal(<ContactToast text={contactHint} rtl={lang === 'ar'} />, document.body)}
       {notice && !actionsOpen && <p role="status" className="fixed inset-x-0 top-0 z-20 mx-auto mt-20 w-fit max-w-[90vw] rounded-full bg-black/75 px-4 py-1.5 text-center text-xs font-semibold text-white">{notice}</p>}
       {copied && <p role="status" className="fixed inset-x-0 top-0 z-20 mx-auto mt-20 w-fit rounded-full bg-black/75 px-4 py-1.5 text-xs font-semibold text-white">{t.copied}</p>}
 
@@ -239,6 +258,25 @@ function VisitorActions({ page, lang, onSwitchLang, shareNotice, middle }: { pag
       </div>
 
       {reporting && <ReportDialog username={page.username} lang={lang} onClose={() => setReporting(false)} />}
+    </div>
+  );
+}
+
+// A small note at the top of the screen with a bar that fills in the time
+// the card takes to open, so the wait feels short and the visitor knows the
+// one button to press.
+function ContactToast({ text, rtl }: { text: { title: string }; rtl: boolean }) {
+  return (
+    <div role="status" dir={rtl ? 'rtl' : 'ltr'} className="onwan-toast fixed inset-x-0 top-0 z-[100] mx-auto w-[min(92vw,360px)] overflow-hidden rounded-2xl bg-white text-gray-900 shadow-xl ring-1 ring-black/5" style={{ marginTop: 'calc(env(safe-area-inset-top, 0px) + 12px)', fontFamily: 'Tajawal, sans-serif' }}>
+      <div className="flex items-center gap-3 p-3">
+        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#007aff] text-white">
+          <UserPlus className="h-5 w-5" />
+          <span className="onwan-toast-down absolute -bottom-1 -end-1 flex h-5 w-5 items-center justify-center rounded-full bg-white text-xs font-bold text-[#007aff] shadow">↓</span>
+        </span>
+        <p className="min-w-0 truncate text-sm font-bold">{text.title}</p>
+      </div>
+      <div className="h-1 bg-[#007aff]/15"><div className="onwan-toast-bar h-full bg-[#007aff]" style={{ transformOrigin: rtl ? 'right' : 'left' }} /></div>
+      <style>{`@keyframes onwanToastIn{from{opacity:0;transform:translateY(-16px) scale(.96)}to{opacity:1;transform:none}}@keyframes onwanToastBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes onwanToastDown{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}.onwan-toast{animation:onwanToastIn .3s cubic-bezier(.2,.9,.3,1.2)}.onwan-toast-bar{animation:onwanToastBar 1.2s ease-out forwards}.onwan-toast-down{animation:onwanToastDown .8s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.onwan-toast,.onwan-toast-down{animation:none}}`}</style>
     </div>
   );
 }
