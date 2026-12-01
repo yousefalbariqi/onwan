@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { createBrowserRouter, Navigate, Outlet, useRouteError, useNavigate } from 'react-router';
 import { PageProvider } from './context/PageContext';
 import Landing from './pages/Landing';
+import ThemePreview from './pages/ThemePreview';
 import Signup from './pages/Signup';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
@@ -116,6 +117,7 @@ export const router = createBrowserRouter(isAdminHost() ? [
       },
       { path: 'nonprofit', element: <Navigate to="/" replace />,
       }, { path: 'nonprofit/*', element: <Navigate to="/" replace />,
+      }, { path: 'theme-preview', element: <ThemePreview />,
       }, { path: 'terms', element: <SiteLegal page="terms" />,
       }, { path: 'privacy', element: <SiteLegal page="privacy" />,
       }, { path: 'refund', element: <SiteLegal page="refund" />,

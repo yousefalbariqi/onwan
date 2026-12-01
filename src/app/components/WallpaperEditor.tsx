@@ -235,6 +235,7 @@ export function WallpaperEditor({ initialSegment = 'themes', onThemeSelected, se
 
       {segment === 'video' && <VideoWallpaperEditor onBusyChange={setVideoBusy} />}
 
+
       {segment === 'themes' && (shownThemes.length ? (
         <Group title={query ? `${shownThemes.length} من ${themes.length}` : `${themes.length} ثيمًا`} footer="الثيم يغيّر الخلفية ولون الأزرار والنص معًا، ثم تقدر تعدّل كل جزء من «الأسلوب».">
           <div className="grid grid-cols-3 gap-x-3 gap-y-4 p-3">
