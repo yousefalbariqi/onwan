@@ -1,4 +1,5 @@
 import { publishWithManualPayment } from './manualPublication.js';
+import { checkFreeCode, redeemFreeCode } from './freeCode.js';
 import { startPaddleCheckout, paddleCheckoutStatus } from './paddleCheckout.js';
 import { startGeideaCheckout, geideaCheckoutStatus, geideaEnabled } from './geidea.js';
 import { subscriptionCheckoutPolicy } from '../../shared/subscriptionCheckout.js';
@@ -72,6 +73,14 @@ const handlers: Record<string, Handler> = {
     return startGeideaCheckout(params, user);
   },
   'geidea.checkout.status': geideaCheckoutStatus,
+  // A code that makes the subscription free (owner request, 1 Dec 2026).
+  'checkout.code': checkFreeCode,
+  'checkout.redeem': redeemFreeCode,
+  'checkout.free.status': async (_params, user) => {
+    const [account, page] = await Promise.all([getAccountSummary(user.id), getPageDataByUserId(user.id)]);
+    const done = account.subscription?.status === 'active' && account.pageStatus === 'published';
+    return { state: done ? 'published' : 'pending', demo: false, account, username: done ? page?.username ?? null : null };
+  },
   'checkout.status': async (params, user) => {
     const [account, page, result] = await Promise.all([
       getAccountSummary(user.id), getPageDataByUserId(user.id),

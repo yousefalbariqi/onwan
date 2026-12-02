@@ -18,6 +18,7 @@ function LegacyPaymentResult() {
   const { isAuthenticated, loadingPage, pageData } = usePageContext();
   const cart = params.get('cart');
   const geidea = params.get('geidea');
+  const free = params.get('free');
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -37,7 +38,9 @@ function LegacyPaymentResult() {
     }
     async function check() {
       try {
-        const response = geidea
+        const response = free
+          ? await accountCall<Result>('checkout.free.status')
+          : geidea
           ? await accountCall<Result>('geidea.checkout.status', { order: geidea, geideaOrderId })
           : await accountCall<Result>('checkout.status', { cart });
         if (!live) return;
@@ -46,7 +49,7 @@ function LegacyPaymentResult() {
       } catch (problem) { if (live) setError(problem instanceof Error ? problem.message : 'تعذر تأكيد العملية.'); }
     }
     void check(); return () => { live = false; clearTimeout(timer); };
-  }, [isAuthenticated, cart, geidea, retry]);
+  }, [isAuthenticated, cart, geidea, free, retry]);
   const published = (result?.state === 'published' || result?.state === 'published_pending_payment') && Boolean(result.username);
   const pendingPayment = result?.state === 'published_pending_payment';
   const url = published ? pageUrl(result!.username!) : '';

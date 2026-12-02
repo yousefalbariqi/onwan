@@ -10,6 +10,21 @@ import { creationTemplates } from '../lib/creationTemplates';
 // embeds it in a frame and switches themes with postMessage.
 const TEMPLATES = creationTemplates('personal');
 
+// The landing page's own sample page, kept here so the showcase never
+// depends on a real account (?u= still shows a real published page).
+const DEMO: Partial<PageData> = {
+  username: 'yousef',
+  name: 'يوسف حسن المالكي',
+  bio: 'أنا يوسف حسن المالكي مطور برمجيات أعمل بشكل خاص في كثير من الأمور الخاصة بالبرمجة وتطويرها في كثير من القطاعات.',
+  profileImage: '/home/hero-photo.jpg',
+  profileStyle: { type: 'hero', fit: 'cover', positionX: 50, positionY: 30, zoom: 1 },
+  links: [
+    { id: 'demo-whatsapp', title: 'واتساب', url: 'https://wa.me/966500000000', platform: 'whatsapp' },
+    { id: 'demo-cv', title: 'السيرة الذاتية', url: 'https://onwan.link', platform: 'website', customIcon: 'icon:file' },
+    { id: 'demo-site', title: 'موقعي', url: 'https://onwan.link', platform: 'website' },
+  ],
+};
+
 function themed(page: PageData, id: string | null): PageData {
   const template = TEMPLATES.find((item) => item.id === id);
   // The owner's own picture framing and shape always stay as they set them.
@@ -24,7 +39,7 @@ export default function ThemePreview() {
   const username = params.get('u') || '';
 
   useEffect(() => {
-    if (!username) return;
+    if (!username) { setPage(mergeWithDefaults(DEMO)); return; }
     fetchPublicPage({ username }).then((res) => {
       if (!res.pageData) return;
       // Local runs have no copy of the stored files; read them from the live site.
