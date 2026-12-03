@@ -49,7 +49,12 @@ export default async function handler(req: any, res: any) {
         await client.query('begin');
         await client.query("select pg_advisory_xact_lock(hashtextextended('creation-code:' || $1, 0))", [email]);
         wait = await resendWaitSeconds(email, 'creation_draft', client);
-        if (!wait) await issueCode(email, 'creation_draft', 'رمز حفظ بداية صفحتك في عنوان:', client);
+        // Note 42: an existing customer learns it from their own mailbox, never from this
+        // response, so the reply below stays identical and no one can probe for accounts.
+        const known = wait ? 0 : (await client.query('select 1 from users where email=$1 limit 1', [email])).rowCount;
+        if (!wait) await issueCode(email, 'creation_draft', known
+          ? 'لديك حساب في عنوان بهذا البريد. سجّل الدخول مباشرة من onwan.link/login، أو أدخل هذا الرمز لنرشدك إليه:'
+          : 'رمز حفظ بداية صفحتك في عنوان:', client);
         await client.query('commit');
       } catch (error) { await client.query('rollback'); throw error; }
       finally { client.release(); }

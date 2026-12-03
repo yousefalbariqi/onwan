@@ -37,6 +37,14 @@ export default function CreationAccount() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const running = useRef(false);
+  // Note 49: account creation can take a while, so the button says what is happening.
+  const [stageText, setStageText] = useState('جارٍ إنشاء حسابك…');
+  useEffect(() => {
+    if (!busy) { setStageText('جارٍ إنشاء حسابك…'); return; }
+    const steps = [[4000, 'نحفظ تصميم صفحتك…'], [10000, 'نجهّز صفحة التفعيل…'], [18000, 'لحظات ونكمل…']] as const;
+    const timers = steps.map(([ms, text]) => window.setTimeout(() => setStageText(text), ms));
+    return () => timers.forEach(window.clearTimeout);
+  }, [busy]);
   const humanOk = useHumanOk();
   const username = customLink ?? (cleanLinkName(arabicSlug(name)) || linkFromEmail(session?.email));
   const formKey = session ? `onwan_account_form:${session.id}` : '';
@@ -91,7 +99,8 @@ export default function CreationAccount() {
     finally { running.current = false; setBusy(false); }
   }
   const linkReady = linkState.name === username && linkState.status === 'available';
-  const ready = Boolean(draft && name.trim() && normalizeSaudiMobile(phone) && !passwordProblem(password) && linkReady && (accepted || recordedConsent) && humanOk && !editEmail);
+  const linkUsable = linkReady || (linkState.name === username && linkState.status === 'checking') || (Boolean(username) && linkState.name !== username);
+  const ready = Boolean(draft && name.trim() && normalizeSaudiMobile(phone) && !passwordProblem(password) && linkUsable && (accepted || recordedConsent) && humanOk && !editEmail);
   async function complete() {
     if (!ready || running.current || !session || !draft) return;
     running.current = true; setBusy(true); setError('');
@@ -123,7 +132,7 @@ export default function CreationAccount() {
       {password && passwordProblem(password) && <ul id="creation-password-rules" className="creation-account__rules" aria-live="polite">{passwordChecks(password).map(rule => <li key={rule.label} data-valid={rule.ok}>{rule.ok ? '✓' : '○'} {rule.label}</li>)}</ul>}
       {!recordedConsent ? <label className="creation-account__consent"><input type="checkbox" checked={accepted} disabled={busy} onChange={event => setAccepted(event.target.checked)} /><span>أوافق على <Link to="/terms" target="_blank">الشروط والأحكام</Link> و<Link to="/privacy" target="_blank">سياسة الخصوصية</Link>.</span></label> : <p className="creation-email__terms">موافقتك على الشروط وسياسة الخصوصية مسجلة.</p>}
       <TurnstileBox />{error && <p className="creation-email__error" role="alert">{error} <Link to="/login">تسجيل الدخول</Link></p>}
-      <button type="submit" className="creation-email__button" disabled={busy || !ready}>{busy ? <><Loader2 size={18} className="animate-spin" />جارٍ حفظ صفحتك…</> : 'حفظ صفحتي والمتابعة'}</button>
+      <button type="submit" className="creation-email__button" disabled={busy || !ready}>{busy ? <><Loader2 size={18} className="animate-spin" />{stageText}</> : 'حفظ صفحتي والمتابعة'}</button>
       <p className="creation-email__note">لن يتم دفع أي مبلغ في هذه الخطوة</p>
     </form>
   </div></main>;

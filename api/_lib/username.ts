@@ -43,12 +43,25 @@ export async function getUsernameAvailability(
     };
   }
 
-  const reservedResult = await queryable.query(
-    'select 1 from reserved_usernames where username = $1 limit 1',
-    [validation.normalized],
+  // Note 47: one round trip instead of five sequential lookups.
+  const { rows: [check] } = await queryable.query(
+    `select
+       exists(select 1 from reserved_usernames where username = $1) as reserved,
+       exists(select 1 from usernames where username = $1)
+       -- DOMAIN-02: a renamed page's old name stays held while it redirects.
+       or exists(select 1 from username_redirects where old_username = $1 and expires_at > now())
+       or exists(select 1 from partner_orders
+                 where username = $1 and status in ('awaiting_payment', 'draft')
+                   and coalesce(sent_at, created_at) > now() - make_interval(days => $2)
+                   and ($3::uuid is null or id <> $3))
+       -- NEW-01 / AC-01.02: a name another beneficiary holds cannot be taken during the hold.
+       or exists(select 1 from username_reservations
+                 where username = $1 and (expires_at is null or expires_at > now())
+                   and ($4::uuid is null or user_id <> $4)) as taken`,
+    [validation.normalized, PARTNER_ORDER_WINDOW_DAYS, options.ignoreOrderId ?? null, options.ignoreUserId ?? null],
   );
 
-  if (reservedResult.rowCount) {
+  if (check?.reserved) {
     return {
       available: false,
       normalized: validation.normalized,
@@ -57,37 +70,7 @@ export async function getUsernameAvailability(
     };
   }
 
-  const existingResult = await queryable.query(
-    'select 1 from usernames where username = $1 limit 1',
-    [validation.normalized],
-  );
-
-  // DOMAIN-02: a renamed page's old name stays held while it redirects.
-  const redirectResult = await queryable.query(
-    'select 1 from username_redirects where old_username = $1 and expires_at > now() limit 1',
-    [validation.normalized],
-  );
-
-  const heldResult = await queryable.query(
-    `select 1 from partner_orders
-     where username = $1 and status in ('awaiting_payment', 'draft')
-       and coalesce(sent_at, created_at) > now() - make_interval(days => $2)
-       and ($3::uuid is null or id <> $3)
-     limit 1`,
-    [validation.normalized, PARTNER_ORDER_WINDOW_DAYS, options.ignoreOrderId ?? null],
-  );
-
-  // NEW-01 / AC-01.02: a name another beneficiary holds cannot be taken
-  // during the hold. (A hold without an expiry lasts until payment or change.)
-  const nameHoldResult = await queryable.query(
-    `select 1 from username_reservations
-     where username = $1 and (expires_at is null or expires_at > now())
-       and ($2::uuid is null or user_id <> $2)
-     limit 1`,
-    [validation.normalized, options.ignoreUserId ?? null],
-  );
-
-  if (existingResult.rowCount || redirectResult.rowCount || heldResult.rowCount || nameHoldResult.rowCount) {
+  if (check?.taken) {
     return {
       available: false,
       normalized: validation.normalized,

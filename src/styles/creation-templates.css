@@ -43,6 +43,8 @@
 .creation-themes__option.is-selected .creation-themes__name { color: #33362c; font-weight: 700; }
 .creation-themes__footer { padding: 12px 20px; border-top: 1px solid #f0eee7; background: #fff; }
 .creation-themes__footer-progress { display: none; }
+.creation-themes__footer-step { display: contents; }
+.creation-themes__footer-label { display: none; }
 .creation-themes__continue { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 12px; border: 0; border-radius: 100px; background: var(--onwan-accent); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
 .creation-themes__continue:hover:not(:disabled) { background: #F25A18; }
 .creation-themes__continue:disabled { background: #e5e3db; color: #737373; cursor: default; }
@@ -92,7 +94,9 @@
   .creation-themes__sheet { position: relative; z-index: 2; margin-top: -22px; border: 0; box-shadow: 0 -10px 30px rgba(25,22,15,.1); transition: box-shadow .2s ease; }
   .creation-themes__footer { padding-block: 8px calc(8px + env(safe-area-inset-bottom)); }
   .creation-themes__footer-row { display: flex; align-items: center; gap: 16px; }
-  .creation-themes__footer-progress { display: block; flex: 1; height: 5px; overflow: hidden; border-radius: 20px; background: #e8e6df; }
+  .creation-themes__footer-step { display: flex; flex: 1; flex-direction: column; gap: 6px; } /* Note 38 */
+  .creation-themes__footer-label { display: block; font-size: 12px; color: #737373; }
+  .creation-themes__footer-progress { display: block; width: 100%; height: 5px; overflow: hidden; border-radius: 20px; background: #e8e6df; }
   .creation-themes__footer-progress span { display: block; width: 75%; height: 100%; border-radius: inherit; background: var(--onwan-accent); }
   .creation-themes__continue { flex: 0 0 auto; width: auto; min-width: 118px; min-height: 44px; padding-inline: 22px; gap: 8px; font-size: 16px; }
   .creation-themes__suggestions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -145,3 +149,9 @@
   .creation-themes__name { margin-top: 2px; overflow: hidden; font-size: 11px; line-height: 1.5; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
   .creation-themes__footer { padding: 7px 16px calc(7px + env(safe-area-inset-bottom)); }
 }
+
+/* Note 41: template cards show a miniature page. */
+.creation-themes__swatch.is-mini { aspect-ratio: 1 / 1.35; height: auto; justify-content: flex-start; align-items: center; gap: 5px; padding: 12% 12% 10%; }
+.creation-themes__swatch.is-mini .creation-themes__mini-avatar { flex: 0 0 auto; width: 30%; aspect-ratio: 1; border-radius: 50%; opacity: .28; }
+.creation-themes__swatch.is-mini .creation-themes__mini-name { flex: 0 0 auto; width: 52%; height: 4px; border-radius: 4px; opacity: .75; margin-bottom: 3px; }
+.creation-themes__swatch.is-mini .creation-themes__mini-button { flex: 0 0 auto; width: 100%; height: 13%; min-height: 8px; }

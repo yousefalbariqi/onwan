@@ -32,6 +32,7 @@
 .creation-start__intro h1 { margin: 0; font-size: clamp(21px, 5.5vw, 30px); font-weight: 800; line-height: 1.6; letter-spacing: -.025em; }
 .creation-start__intro p { margin: 8px auto 0; font-size: 13px; line-height: 1.9; color: #737373; }
 .creation-start__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: min(100%, 464px); margin-inline: auto; }
+.creation-start__choice:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); } /* Note 40 */
 .creation-start__choice {
   --category-tint: #FFF0E8;
   --category-ink: #d9511b;

@@ -400,7 +400,7 @@ test('signup still rejects a name taken after the form preview and rolls back', 
   const statements = [];
   query = async sql => {
     statements.push(sql.trim());
-    const rows = sql.startsWith('insert into users') ? [{ id: 'test-id' }] : sql.includes('from reserved_usernames') ? [{ exists: 1 }] : [];
+    const rows = sql.startsWith('insert into users') ? [{ id: 'test-id' }] : sql.includes('from reserved_usernames') ? [{ reserved: true, taken: false }] : [];
     return { rows, rowCount: rows.length };
   };
   const response = await call('/api/auth/signup', { method: 'POST', body: { username: 'taken-name', phone: '0512345678', email: 'test@example.org', password: 'Strong-Pass2026' } });

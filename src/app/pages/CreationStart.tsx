@@ -49,7 +49,11 @@ export default function CreationStart() {
           {DISPLAY_CATEGORIES.map((item, index) => {
             const active = selected === item.id;
             return <button key={item.id} ref={element => { choices.current[index] = element; }} type="button" role="radio" aria-checked={active}
-              tabIndex={active || (!selected && index === 0) ? 0 : -1} onKeyDown={event => move(event, index)} onClick={() => select(item.id)}
+              tabIndex={active || (!selected && index === 0) ? 0 : -1} onKeyDown={event => move(event, index)} onClick={() => {
+                // Note 39: a tap is the choice; move on once the check has shown.
+                select(item.id);
+                window.setTimeout(() => { setConfirmed(true); navigate('/signup?step=profile'); }, 220);
+              }}
               className={`creation-start__choice creation-start__choice--${item.id}${active ? ' is-selected' : ''}`} dir="rtl">
               <span className="creation-start__art" aria-hidden="true"><CreationCategoryArt category={item.id} /></span>
               <span className="creation-start__choice-label">{item.label}</span>

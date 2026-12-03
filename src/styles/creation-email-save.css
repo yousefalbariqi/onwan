@@ -76,3 +76,9 @@
 .creation-account__link-box input { flex: 1; min-width: 0; margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; font: inherit; color: #111; outline: none; text-align: left; }
 .creation-account__link-box > span { flex: none; color: #8a8c81; font-weight: 600; }
 .creation-account .creation-account__availability { margin-top: 8px; }
+.creation-email__progress { margin: -20px 0 28px; text-align: start; }
+.creation-email__progress .creation-start__segments span { background: #FF6B2C; }
+
+/* Note 48: the checkbox sits beside its sentence. */
+.creation-email form > label.creation-account__consent { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; text-align: start; }
+.creation-email .creation-account__consent input { display: inline-block; width: 20px; min-height: 20px; height: 20px; padding: 0; border-radius: 4px; }

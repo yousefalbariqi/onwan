@@ -8,6 +8,7 @@ import { TurnstileBox, useHumanOk } from '../lib/turnstile';
 import { clearCreationSession, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
 import { createGuestPageSource } from '../lib/creationDraftSource';
 import { mergeWithDefaults } from '../context/PageContext';
+import '../../styles/creation-start.css';
 import '../../styles/creation-email-save.css';
 
 export default function CreationEmailSave() {
@@ -31,8 +32,9 @@ export default function CreationEmailSave() {
     catch (problem) { setError(problem instanceof Error ? problem.message : 'تعذر إرسال الرمز. حاول مجددًا.'); }
     finally { running.current = false; setBusy(false); }
   };
-  const complete = async () => {
-    if (running.current || (!verified.current && code.length !== 4)) return;
+  const complete = async (typed?: string) => {
+    const value = typed ?? code;
+    if (running.current || (!verified.current && value.length !== 4)) return;
     running.current = true; setBusy(true); setError('');
     try {
       if (!verified.current) {
@@ -41,7 +43,7 @@ export default function CreationEmailSave() {
         const local = await createGuestPageSource({ cloud: false }).load().catch(() => null);
         let clientKey: string | undefined;
         try { if (local) clientKey = sessionStorage.getItem('onwan_guest_creation_tab') || undefined; } catch { /* Recover newest cloud draft if no local key is available. */ }
-        const result = await verifyCreationCode(email.trim().toLowerCase(), code, clientKey);
+        const result = await verifyCreationCode(email.trim().toLowerCase(), value, clientKey);
         if (result.existingAccount) { setStage('existing'); return; }
         verified.current = { ...result, pageData: local?.pageData || result.pageData };
         // Note 25: the code turns green for a moment before moving on.
@@ -67,16 +69,21 @@ export default function CreationEmailSave() {
       if (stage === 'email') navigate('/signup?step=templates');
       else { setStage('email'); setCode(''); setError(''); clearCreationSession(); }
     }}><ArrowRight size={20} aria-hidden="true" />رجوع</button>}
+    {/* Note 38: the last step keeps the same progress as steps 1–2. */}
+    <div className="creation-start__progress creation-email__progress" aria-label="الخطوة 4 من 4: حفظ صفحتك">
+      <div className="creation-start__step"><span>آخر خطوة</span><span>الخطوة 4 من 4</span></div>
+      <div className="creation-start__segments" aria-hidden="true"><span className="is-current" /><span className="is-current" /><span className="is-current" /><span className="is-current" /></div>
+    </div>
     <h1>{stage === 'email' ? 'خلّنا نحفظ صفحتك!' : stage === 'existing' ? 'أهلًا بعودتك!' : 'تحقق من بريدك'}</h1>
     <p className="creation-email__description">{stage === 'email' ? 'أدخل بريدك عشان تقدر ترجع وتكمل تصميمك بأي وقت.' : stage === 'existing' ? 'بريدك مرتبط بحساب موجود. سجّل الدخول أو استعد الوصول لحسابك، وتصميمك المختار محفوظ على هذا الجهاز.' : <>أدخل الرمز المكوّن من ٤ أرقام المرسل إلى <bdi>{email}</bdi></>}</p>
     {stage === 'existing' ? <div className="creation-email__existing"><Link className="creation-email__button" to={login}>تسجيل الدخول</Link><Link to={`/reset-password?email=${encodeURIComponent(email.trim())}`}>استعادة الوصول للحساب</Link></div> : <form noValidate onSubmit={event => { event.preventDefault(); void (stage === 'email' ? send() : complete()); }}>
-      {stage === 'email' ? <label><span className="sr-only">البريد الإلكتروني</span><input type="email" inputMode="email" autoComplete="email" placeholder="البريد الإلكتروني" aria-label="البريد الإلكتروني" dir="ltr" value={email} onChange={event => { setEmail(event.target.value.trim()); setError(''); }} disabled={busy} maxLength={255} /></label> : <VerificationCodeInput value={code} onChange={value => { setCode(value); setError(''); }} invalid={Boolean(error) && !codeOk} success={codeOk} describedBy={error ? 'creation-code-error' : undefined} disabled={busy || Boolean(verified.current)} />}
+      {stage === 'email' ? <label><span className="sr-only">البريد الإلكتروني</span><input type="email" inputMode="email" autoComplete="email" placeholder="البريد الإلكتروني" aria-label="البريد الإلكتروني" dir="ltr" value={email} onChange={event => { setEmail(event.target.value.trim()); setError(''); }} disabled={busy} maxLength={255} /></label> : <VerificationCodeInput value={code} onChange={value => { setCode(value); setError(''); if (value.length === 4 && value !== code) void complete(value); /* Note 44 */ }} invalid={Boolean(error) && !codeOk} success={codeOk} describedBy={error ? 'creation-code-error' : undefined} disabled={busy || Boolean(verified.current)} />}
 
       {error && <p id="creation-code-error" role="alert" className="creation-email__error">{error}</p>}
       {stage === 'email' && <TurnstileBox />}
       <button type="submit" className="creation-email__button" disabled={busy || (stage === 'email' ? !isValidEmailAddress(email.trim()) || !humanOk : code.length !== 4 && !verified.current)}>{busy ? <><Loader2 size={20} className="animate-spin" />{stage === 'saving' ? 'جارٍ حفظ صفحتك…' : 'لحظة…'}</> : verified.current ? 'إعادة محاولة الحفظ' : 'متابعة'}</button>
       {stage !== 'email' && !verified.current && <div className="creation-email__resend"><button type="button" disabled={busy || wait > 0 || !humanOk} onClick={() => void send()}>{wait > 0 ? `إعادة الإرسال بعد ${wait} ثانية` : 'إعادة إرسال الرمز'}</button><button type="button" disabled={busy} onClick={() => { setStage('email'); setCode(''); setError(''); setCodeOk(false); clearCreationSession(); }}>تغيير البريد</button><TurnstileBox /></div>}
     </form>}
-    <p className="creation-email__login">لديك حساب؟ <Link to={login}>سجّل الدخول</Link></p>
+    {stage !== 'existing' && <p className="creation-email__login">لديك حساب؟ <Link to={login}>سجّل الدخول</Link></p>}
   </div></main>;
 }

@@ -110,25 +110,26 @@ export default function CreationTemplates() {
             event.preventDefault();
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? results.length - 1 : (index + delta + results.length) % results.length;
             choose(results[next].id); buttons.current[next]?.focus();
-          }}><span className="creation-themes__thumbnail"><span className="creation-themes__swatch" aria-hidden="true" style={{
+          }}><span className="creation-themes__thumbnail"><span className="creation-themes__swatch is-mini" aria-hidden="true" style={{
               background: template.design.wallpaper.value,
               color: template.design.theme.textColor,
-              fontFamily: template.design.typography.font === 'amiri' ? 'Amiri, serif' : 'Cairo, sans-serif',
             }}>
-              <span className="creation-themes__font-sample">أب</span>
-              <span className="creation-themes__button-sample" style={{
+              {/* Note 41: a tiny page (photo, name, two buttons) instead of a colour square. */}
+              <span className="creation-themes__mini-avatar" style={{ background: template.design.theme.textColor }} />
+              <span className="creation-themes__mini-name" style={{ background: template.design.theme.textColor }} />
+              {[0, 1].map(i => <span key={i} className="creation-themes__button-sample creation-themes__mini-button" style={{
                 background: template.design.buttonStyle.border ? 'transparent' : template.design.theme.buttonColor,
-                borderRadius: template.design.buttonStyle.shape === 'pill' ? '999px' : template.design.buttonStyle.shape === 'square' ? '4px' : '14px',
-                border: template.design.buttonStyle.border ? `1.5px solid ${template.design.theme.textColor}` : 'none',
-                boxShadow: template.design.buttonStyle.shadow ? `0 3px 0 ${template.design.theme.textColor}30` : 'none',
-              }} />
+                borderRadius: template.design.buttonStyle.shape === 'pill' ? '999px' : template.design.buttonStyle.shape === 'square' ? '2px' : '5px',
+                border: template.design.buttonStyle.border ? `1px solid ${template.design.theme.textColor}` : 'none',
+                boxShadow: template.design.buttonStyle.shadow ? `0 2px 0 ${template.design.theme.textColor}30` : 'none',
+              }} />)}
             </span>{active.id === template.id && <span className="creation-themes__selected-mark"><Check size={13} strokeWidth={3} aria-hidden="true" /></span>}</span><span className="creation-themes__name">{template.name}</span></button>)}
           {!results.length && <div className="creation-themes__empty"><Search size={26} aria-hidden="true" /><h2>ما لقينا تصميمًا مطابقًا</h2><p>جرّب اسم تصميم أو مجالًا آخر.</p><button type="button" onClick={() => setQuery('')}>عرض كل التصاميم</button></div>}
         </div>
         <footer className="creation-themes__footer">
           {error && <p role="alert" className="creation-themes__error">{error}</p>}
           <div className="creation-themes__footer-row">
-          <div className="creation-themes__footer-progress" role="progressbar" aria-label="الخطوة 3 من 4: اختر التصميم" aria-valuemin={0} aria-valuemax={4} aria-valuenow={3}><span /></div>
+          <div className="creation-themes__footer-step"><span className="creation-themes__footer-label">الخطوة 3 من 4</span><div className="creation-themes__footer-progress" role="progressbar" aria-label="الخطوة 3 من 4: اختر التصميم" aria-valuemin={0} aria-valuemax={4} aria-valuenow={3}><span /></div></div>
           <button type="button" className="creation-themes__continue" disabled={!canContinue || continuing} onClick={async () => {
             if (!canContinue || continuePending.current) return;
             continuePending.current = true; setContinuing(true); setError('');
