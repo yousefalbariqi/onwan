@@ -666,6 +666,21 @@ const handlers: Record<string, Handler> = {
     },
   },
 
+  // ---- Notes 62/64: Geidea payments that need a person -----------------------
+  // A paid order whose page did not publish, or a second payment held for a refund.
+  'payments.attention': {
+    access: 'manager',
+    run: async () => {
+      const result = await pool.query(
+        `select o.id, o.user_id, o.username, o.status, o.amount::float, o.environment, o.geidea_order_id, o.paid_at, o.updated_at
+           from geidea_orders o
+          where o.status in ('publication_failed','needs_refund') or (o.status = 'paid' and o.paid_at < now() - interval '10 minutes')
+          order by o.paid_at desc limit 100`,
+      );
+      return { orders: result.rows };
+    },
+  },
+
   // ---- Public reports (PUB-03, PERM-16) -------------------------------------
 
   'reports.list': {

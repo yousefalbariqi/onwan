@@ -91,7 +91,7 @@ function PartnerLinkCard({ partner }: { partner: PartnerAccount }) {
   const copy = async () => { try { await navigator.clipboard.writeText(link); setNotice('تم نسخ الرابط'); } catch { setNotice('انسخ الرابط يدويًا'); } };
   const share = async () => { if (!navigator.share) return copy(); try { await navigator.share({ title: BRAND_NAME, url: link }); } catch { /* closed */ } };
   return <section className="rounded-2xl bg-gray-950 p-6 text-white">
-    <p className="mb-2 text-sm font-bold text-emerald-300">رابطك الخاص</p>
+    <p className="mb-2 text-sm font-bold text-[#FF9A66]">رابطك الخاص</p>
     <h2 className="text-xl font-black">شارك رابطك، وكل اشتراك منه يُحسب لك</h2>
     <p className="mt-2 text-sm leading-6 text-gray-300">العميل يفتح الرابط، يصمّم صفحته ويدفع بنفسه، والعمولة تُسجّل لك تلقائيًا بعد الدفع.</p>
     <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-white/10 p-3">
@@ -99,7 +99,7 @@ function PartnerLinkCard({ partner }: { partner: PartnerAccount }) {
       <button type="button" onClick={() => void copy()} className="flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-bold text-gray-950"><Copy className="h-4 w-4" />نسخ</button>
       <button type="button" onClick={() => void share()} className="flex items-center gap-2 rounded-xl border border-white/30 px-4 py-2 text-sm font-bold"><Share2 className="h-4 w-4" />مشاركة</button>
     </div>
-    {notice && <p role="status" className="mt-2 text-sm text-emerald-300">{notice}</p>}
+    {notice && <p role="status" className="mt-2 text-sm text-[#FF9A66]">{notice}</p>}
   </section>;
 }
 

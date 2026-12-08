@@ -4,6 +4,7 @@ import googleWallet from '../api/google-wallet.js';
 import walletPass from '../api/wallet-pass.js';
 import signup from '../api/auth/signup.js';
 import login from '../api/auth/login.js';
+import testEntry from '../api/auth/test-entry.js';
 import resetPassword from '../api/auth/reset-password.js';
 import emailCode from '../api/auth/email-code.js';
 import pageMe from '../api/page/me.js';
@@ -36,6 +37,7 @@ export const routes: Record<string, (req: any, res: any) => Promise<void>> = {
   '/api/auth/creation-email': creationEmail,
   '/api/creation-draft': creationDraft,
   '/api/auth/login': login,
+  '/api/auth/test-entry': testEntry,
   '/api/auth/reset-password': resetPassword,
   '/api/auth/email-code': emailCode,
   '/api/page/me': pageMe,

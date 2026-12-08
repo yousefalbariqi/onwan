@@ -6,13 +6,13 @@ import { StaffMember, adminCall, getStaffToken, setStaffToken } from './adminApi
 import { CustomerDetail } from './CustomerDetail';
 import { Customers } from './Customers';
 import { Partners } from './Partners';
-import { Reports, Requests, Reviews } from './Queues';
+import { PaymentAttention, Reports, Requests, Reviews } from './Queues';
 import { CustomDomains, DesignService, NfcOrders, Reports as ManagerReports, ServiceSettings } from './Services';
 import { AuditLog, DiscountCodes, Prices, StaffAdmin } from './Settings';
 import { Button, ErrorNote, Field, inputClass } from './ui';
 import { PasswordInput } from '../components/PasswordInput';
 
-type Section = 'customers' | 'partners' | 'reviews' | 'requests' | 'reports' | 'design' | 'nfc' | 'domains' | 'prices' | 'figures' | 'staff' | 'audit';
+type Section = 'payments' | 'customers' | 'partners' | 'reviews' | 'requests' | 'reports' | 'design' | 'nfc' | 'domains' | 'prices' | 'figures' | 'staff' | 'audit';
 
 const SECTIONS: { id: Section; label: string; managerOnly?: boolean }[] = [
   { id: 'customers', label: 'العملاء' },
@@ -20,6 +20,7 @@ const SECTIONS: { id: Section; label: string; managerOnly?: boolean }[] = [
   { id: 'reviews', label: 'مراجعة المحتوى' },
   { id: 'requests', label: 'الطلبات' },
   { id: 'reports', label: 'البلاغات' },
+  { id: 'payments', label: 'مدفوعات تحتاج متابعة', managerOnly: true },
   { id: 'design', label: 'صمّم لي' },
   { id: 'nfc', label: 'NFC' },
   { id: 'domains', label: 'الدومينات' },
@@ -163,6 +164,7 @@ export default function AdminApp() {
         {section === 'reviews' && <Reviews onOpen={openCustomer} />}
         {section === 'requests' && <Requests onOpen={openCustomer} />}
         {section === 'reports' && <Reports onOpen={openCustomer} />}
+        {section === 'payments' && <PaymentAttention onOpen={openCustomer} />}
         {section === 'design' && <DesignService onOpen={openCustomer} />}
         {section === 'nfc' && <NfcOrders onOpen={openCustomer} />}
         {section === 'domains' && <CustomDomains onOpen={openCustomer} />}

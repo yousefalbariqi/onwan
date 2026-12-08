@@ -9,6 +9,15 @@ import { assertNotLocked, clearFailures, recordFailure } from '../_lib/loginGuar
 import { codeFailure, consumeCode, issueCode, OTP_RESEND_SECONDS, resendWaitSeconds } from '../_lib/otp.js';
 import { assertHuman } from '../_lib/turnstile.js';
 
+// The verified-mailbox result. Shared with the owner's test entry so its flow is the real one.
+export async function openCreationDraft(email: string, key?: string) {
+  let draft;
+  if (!key) draft = (await pool.query('select id,email,revision,page_json from creation_email_drafts where email=$1 and revoked_at is null order by updated_at desc limit 1', [email])).rows[0];
+  if (!draft) draft = (await pool.query(`insert into creation_email_drafts(email,client_key) values($1,$2)
+    on conflict(email,client_key) do update set revoked_at=null returning id,email,revision,page_json`, [email, key || crypto.randomUUID()])).rows[0];
+  return { token: createSessionToken(draft.id, email, 'creation'), id: draft.id, email, revision: Number(draft.revision), pageData: draft.page_json };
+}
+
 export default async function handler(req: any, res: any) {
   if (!allowMethods(req, res, ['POST'])) return;
   try {
@@ -71,11 +80,7 @@ export default async function handler(req: any, res: any) {
     // Only reveal the existing-account route after mailbox ownership is proven.
     const existing = await pool.query('select id from users where email=$1 limit 1', [email]);
     if (existing.rowCount) { sendJson(res, 200, { existingAccount: true, email }); return; }
-    let draft;
-    if (!key) draft = (await pool.query('select id,email,revision,page_json from creation_email_drafts where email=$1 and revoked_at is null order by updated_at desc limit 1', [email])).rows[0];
-    if (!draft) draft = (await pool.query(`insert into creation_email_drafts(email,client_key) values($1,$2)
-      on conflict(email,client_key) do update set revoked_at=null returning id,email,revision,page_json`, [email, key || crypto.randomUUID()])).rows[0];
-    sendJson(res, 200, { token: createSessionToken(draft.id, email, 'creation'), id: draft.id, email, revision: Number(draft.revision), pageData: draft.page_json });
+    sendJson(res, 200, await openCreationDraft(email, key));
   } catch (error) {
     if ((error as any)?.code === '42P01') handleApiError(res, new HttpError(503, 'خدمة حفظ البداية تحتاج تهيئة قاعدة البيانات قبل استخدامها.', 'creation_schema_required'));
     else handleApiError(res, error);

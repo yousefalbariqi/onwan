@@ -1,5 +1,4 @@
-import { PARTNER_REF, accountCall } from '../lib/api';
-import { getSessionToken } from '../lib/session';
+import { PARTNER_REF } from '../lib/api';
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
 import { ROOT_DOMAIN, getSubdomainUsername } from '../lib/site';
@@ -16,11 +15,11 @@ export default function PartnerStorefront({ partnerId: givenId }: { partnerId?: 
   useEffect(() => {
     if (onPartnerHost) { window.location.replace(`https://${ROOT_DOMAIN}/via/${partnerId}`); return; }
     let active = true;
-    partnerCall('storefront.view', { partnerId }).then(async r => {
+    partnerCall('storefront.view', { partnerId }).then(r => {
       if (!active) return;
       // First partner wins: a later partner link does not take a visitor already brought by another.
       if (!localStorage.getItem(PARTNER_REF)) localStorage.setItem(PARTNER_REF, r.partner.id);
-      if (getSessionToken()) { await accountCall('referral.claim', { partnerId: localStorage.getItem(PARTNER_REF) ?? r.partner.id }).catch(() => undefined); localStorage.removeItem(PARTNER_REF); }
+      // Note 68: an account that is already signed in is not attached; only a new signup is.
       window.history.replaceState(null, '', '/');
     }).catch(() => undefined);
     return () => { active = false; };

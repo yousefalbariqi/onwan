@@ -135,10 +135,8 @@ export function signup(input: { username: string; phone: string; email: string; 
 
 export async function login(identifier: string, password: string) {
   const response = await request<AuthResponse>('/api/auth/login', { method: 'POST', body: { identifier, password, turnstileToken: takeTurnstileToken() } });
-  // Came through a partner's link, then signed in instead of signing up: the account still belongs
-  // to that partner. The server only attaches accounts with no subscription and no earlier partner.
-  const partnerId = localStorage.getItem(PARTNER_REF);
-  if (partnerId) { localStorage.removeItem(PARTNER_REF); await request('/api/account', { method: 'POST', token: response.token, body: { action: 'referral.claim', partnerId } }).catch(() => undefined); }
+  // Note 68 (owner decision, 6 Dec 2026): a partner's link attaches new accounts only. Signing in
+  // to an existing account never moves it to a partner; the stored link waits for a real signup.
   return response;
 }
 

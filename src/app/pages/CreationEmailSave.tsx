@@ -5,7 +5,7 @@ import { OnwanLogo } from '../components/OnwanLogo';
 import { isValidEmailAddress } from '../../../shared/accountRules';
 import { VerificationCodeInput } from '../components/VerificationCodeInput';
 import { TurnstileBox, useHumanOk } from '../lib/turnstile';
-import { clearCreationSession, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
+import { clearCreationSession, labCall, labKey, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
 import { createGuestPageSource } from '../lib/creationDraftSource';
 import { mergeWithDefaults } from '../context/PageContext';
 import '../../styles/creation-start.css';
@@ -32,9 +32,9 @@ export default function CreationEmailSave() {
     catch (problem) { setError(problem instanceof Error ? problem.message : 'تعذر إرسال الرمز. حاول مجددًا.'); }
     finally { running.current = false; setBusy(false); }
   };
-  const complete = async (typed?: string) => {
+  const complete = async (typed?: string, lab = false) => {
     const value = typed ?? code;
-    if (running.current || (!verified.current && value.length !== 4)) return;
+    if (running.current || (!lab && !verified.current && value.length !== 4)) return;
     running.current = true; setBusy(true); setError('');
     try {
       if (!verified.current) {
@@ -43,7 +43,9 @@ export default function CreationEmailSave() {
         const local = await createGuestPageSource({ cloud: false }).load().catch(() => null);
         let clientKey: string | undefined;
         try { if (local) clientKey = sessionStorage.getItem('onwan_guest_creation_tab') || undefined; } catch { /* Recover newest cloud draft if no local key is available. */ }
-        const result = await verifyCreationCode(email.trim().toLowerCase(), value, clientKey);
+        // Lab: the same verified result for a fresh @onwan.test mailbox, without a code.
+        const result = lab ? await labCall<CreationSession & { existingAccount?: boolean; pageData?: any }>('new', { clientKey })
+          : await verifyCreationCode(email.trim().toLowerCase(), value, clientKey);
         if (result.existingAccount) { setStage('existing'); return; }
         verified.current = { ...result, pageData: local?.pageData || result.pageData };
         // Note 25: the code turns green for a moment before moving on.
@@ -84,6 +86,7 @@ export default function CreationEmailSave() {
       <button type="submit" className="creation-email__button" disabled={busy || (stage === 'email' ? !isValidEmailAddress(email.trim()) || !humanOk : code.length !== 4 && !verified.current)}>{busy ? <><Loader2 size={20} className="animate-spin" />{stage === 'saving' ? 'جارٍ حفظ صفحتك…' : 'لحظة…'}</> : verified.current ? 'إعادة محاولة الحفظ' : 'متابعة'}</button>
       {stage !== 'email' && !verified.current && <div className="creation-email__resend"><button type="button" disabled={busy || wait > 0 || !humanOk} onClick={() => void send()}>{wait > 0 ? `إعادة الإرسال بعد ${wait} ثانية` : 'إعادة إرسال الرمز'}</button><button type="button" disabled={busy} onClick={() => { setStage('email'); setCode(''); setError(''); setCodeOk(false); clearCreationSession(); }}>تغيير البريد</button><TurnstileBox /></div>}
     </form>}
+    {stage === 'email' && labKey() && <button type="button" className="creation-email__lab" disabled={busy} onClick={() => void complete('', true)}>تخطّي البريد (تجربة)</button>}
     {stage !== 'existing' && <p className="creation-email__login">لديك حساب؟ <Link to={login}>سجّل الدخول</Link></p>}
   </div></main>;
 }

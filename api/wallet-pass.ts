@@ -7,6 +7,7 @@ import { getEnv } from './_lib/runtime.js';
 import { buildPkpass, walletConfigured } from './_lib/wallet/pass.js';
 import { readWalletArtwork, validateWalletArtwork, type WalletArtworkRefs } from './_lib/wallet/artwork.js';
 import { allowMethods, handleApiError, HttpError, sendJson } from './_lib/http.js';
+import { pool } from './_lib/db.js';
 
 // A signed .pkpass for Apple Wallet.
 //   ?link=1   (signed in)  → a short-lived URL the browser can open directly;
@@ -64,6 +65,8 @@ export default async function handler(req: any, res: any) {
       }
       const page = await getPageDataByUserId(user.id);
       if (!page?.username) throw new HttpError(409, 'عيّن رابط الصفحة أولًا قبل إنشاء البطاقة.');
+      // Note 67: keep the chosen design with the page (visitors get the same card, cleanup keeps it).
+      if (artwork) await pool.query('update pages set wallet_artwork_json = $2::jsonb where user_id = $1', [user.id, JSON.stringify(artwork)]).catch(() => undefined);
       return sendJson(res, 200, { url: `/api/wallet-pass?pass=${encodeURIComponent(signPassToken(user.id, artwork))}${color ? `&color=${encodeURIComponent(color)}` : ''}` });
     }
 
@@ -88,6 +91,9 @@ export default async function handler(req: any, res: any) {
       if (!page || page.state !== 'published') throw new HttpError(404, 'الصفحة غير متاحة.');
       name = page.pageData.name;
       design = page.pageData;
+      // Note 67: the owner's saved card design, re-checked against the owner's own files.
+      const saved = (await pool.query("select p.user_id, to_jsonb(p)->'wallet_artwork_json' as art from pages p join usernames u on u.user_id = p.user_id where u.username = $1", [username]).catch(() => ({ rows: [] as any[] }))).rows[0];
+      if (saved?.art) { try { artworkRefs = validateWalletArtwork(saved.art, saved.user_id); } catch { artworkRefs = undefined; } }
     } else {
       const user = await requireUser(req, res);
       if (!user) return;

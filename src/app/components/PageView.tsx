@@ -335,9 +335,10 @@ export function PageView({ data, variant, lang = 'ar', children, showIncomplete 
             </h1>
           ))}
 
+          {/* Note 52: mx-auto keeps the bio centred inside the editor's click target too. */}
           {(bio || !isPublic || onIdentityClick) && identity('bio', (
             <p
-              className={`${BIO_SIZES.public[bioSize]} opacity-90 ${data.username ? 'mb-2' : 'mb-6'} leading-relaxed text-center max-w-sm whitespace-pre-line`}
+              className={`${BIO_SIZES.public[bioSize]} opacity-90 ${data.username ? 'mb-2' : 'mb-6'} leading-relaxed text-center max-w-sm mx-auto whitespace-pre-line`}
               style={{ color: data.customColors?.bioColor || readable.text, textShadow: data.customColors?.bioColor ? undefined : readable.halo, fontSize: data.typography?.bioPx ? `${data.typography.bioPx}px` : undefined }}
             >
               <FormattedText text={bio || 'أضف نبذة تعريفية قصيرة'} format={english?.bio ? undefined : data.typography?.bioFormat} />

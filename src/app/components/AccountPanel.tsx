@@ -138,7 +138,9 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
       setAccount(response.account);
       // The address is not part of the editable draft.
       if (!isDirty) updatePageData({ username: response.username });
-      setNameNotice({ tone: 'good', text: isDirty ? 'تم تغيير الاسم. احفظ تعديلاتك ثم حدّث الصفحة ليظهر الاسم الجديد.' : 'تم تغيير الاسم وحجز الجديد.' });
+      // Note 66: a Wallet card never updates by itself, and its QR keeps the old link.
+      const walletHint = ' إذا أضفت بطاقة عنوان لمحفظتك، احذفها وأضفها من جديد عشان يصير فيها الرابط الجديد.';
+      setNameNotice({ tone: 'good', text: (isDirty ? 'تم تغيير الاسم. احفظ تعديلاتك ثم حدّث الصفحة ليظهر الاسم الجديد.' : 'تم تغيير الاسم وحجز الجديد.') + walletHint });
       setNewName('');
     } catch (err) {
       setNameNotice({ tone: 'bad', text: err instanceof Error ? err.message : 'تعذر تغيير الاسم.' });

@@ -998,6 +998,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
 
   const editing = screen.name === 'form' ? links.find((item) => item.id === (draftSave ? autoItemId.current : screen.id)) : undefined;
   const kindInfo = KINDS.find((item) => item.id === form.kind)!;
+  const recognised = form.kind === 'link' && !(editing && !formIsNew.current) && Boolean(form.url.trim() && form.title.trim() && form.platform);
 
   return (
     <Panel className={mobileOverview ? 'mobile-content-panel' : undefined}>
@@ -1204,8 +1205,10 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
           <div className="flex items-center justify-between gap-2">
             <button type="button" onClick={leaveForm} className="flex h-10 items-center gap-1 rounded-full pl-3 text-[15px] text-[#C2410C]"><ChevronRight className="h-5 w-5" />رجوع</button>
             <span className="flex items-center gap-2 text-[15px] font-black text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>
-              <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${kindInfo.tone}`}><kindInfo.Icon className="h-4 w-4" /></span>
-              {editing && !formIsNew.current ? `تعديل ${kindInfo.label}` : `${kindInfo.label} جديد${form.kind === 'group' ? 'ة' : ''}`}
+              {/* Note 58: once a pasted link is recognised, the header names it («إنستقرام») with its logo. */}
+              {recognised ? <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#111111]/5"><SocialIcon platform={form.platform} iconStyle="color" className="h-4 w-4" /></span>
+                : <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${kindInfo.tone}`}><kindInfo.Icon className="h-4 w-4" /></span>}
+              {recognised ? form.title.trim() : editing && !formIsNew.current ? `تعديل ${kindInfo.label}` : `${kindInfo.label} جديد${form.kind === 'group' ? 'ة' : ''}`}
             </span>
             <span className="w-16" />
           </div>

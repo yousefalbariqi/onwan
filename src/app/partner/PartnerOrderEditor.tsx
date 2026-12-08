@@ -53,7 +53,7 @@ function OrderFlow({ partner, orderId, draftKey }: { partner: PartnerAccount; or
               <h1 className="text-[22px] font-black text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>أُرسل العرض #{created.orderNumber}</h1>
               <p className="text-[15px] leading-7 text-[#737373]">{created.emailed ? 'وصل العميلَ رابط آمن يعاين فيه تصميمه ثم يشتري.' : 'حُفظ الطلب، لكن تعذر إرسال البريد. شارك الرابط أدناه.'}</p>
               <input readOnly value={created.payLink} className={inputClass} dir="ltr" onFocus={(e) => e.target.select()} />
-              {partner.testMode && <a href={created.payLink} target="_blank" rel="noopener noreferrer" className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#16A34A] text-[17px] font-bold text-white">فتح رابط العميل (تجربة)</a>}
+              {partner.testMode && <a href={created.payLink} target="_blank" rel="noopener noreferrer" className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#FF6B2C] text-[17px] font-bold text-white">فتح رابط العميل (تجربة)</a>}
               <button onClick={() => navigate('/partner')} className="min-h-[52px] w-full rounded-2xl bg-[#111111] text-[17px] font-bold text-white">العودة إلى الطلبات</button>
             </div>
           ) : (

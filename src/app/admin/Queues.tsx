@@ -247,3 +247,38 @@ export function Requests({ onOpen }: { onOpen: OpenCustomer }) {
     </Card>
   );
 }
+
+// Notes 62/64: money came in but something still needs a person.
+const ATTENTION: Record<string, { label: string; tone: 'red' | 'gray'; hint: string }> = {
+  needs_refund: { label: 'دفعة مكررة: تحتاج استرجاع', tone: 'red', hint: 'الحساب فعّال من دفعة سابقة. استرجع المبلغ من لوحة Geidea.' },
+  publication_failed: { label: 'مدفوع ولم يُنشر', tone: 'red', hint: 'الاشتراك لم يتفعّل بعد. راجع الصفحة والرابط ثم تواصل مع العميل.' },
+  paid: { label: 'مدفوع وينتظر النشر', tone: 'gray', hint: 'تجري إعادة المحاولة تلقائيًا.' },
+};
+export function PaymentAttention({ onOpen }: { onOpen: OpenCustomer }) {
+  const load = useCallback(() => adminCall<{ orders: any[] }>('payments.attention'), []);
+  const { data, error } = useLoad(load);
+  return (
+    <Card title="مدفوعات تحتاج متابعة">
+      <ErrorNote message={error} />
+      {data?.orders.length === 0 && <Empty>لا توجد مدفوعات تحتاج متابعة.</Empty>}
+      <ul className="divide-y divide-gray-100">
+        {data?.orders.map((order) => {
+          const info = ATTENTION[order.status] ?? ATTENTION.paid;
+          return (
+            <li key={order.id} className="py-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <CustomerLink userId={order.user_id} username={order.username} onOpen={onOpen} />
+                <Badge tone={info.tone}>{info.label}</Badge>
+                {order.environment === 'test' && <Badge>تجربة</Badge>}
+              </div>
+              <p className="mt-1 text-gray-700">{info.hint}</p>
+              <div className="mt-1 text-xs text-gray-500" dir="rtl">
+                {order.amount} ريال · دُفع {formatDate(order.paid_at, true)} · رقم Geidea <bdi>{order.geidea_order_id}</bdi>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}

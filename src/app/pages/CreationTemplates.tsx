@@ -49,7 +49,9 @@ export default function CreationTemplates() {
   const results = searchCreationTemplates(templates, query);
   const active = templates.find(item => item.id === selected) || templates[0];
   const resultLabel = results.length === 0 ? 'لا توجد تصاميم مطابقة' : results.length === 1 ? 'تصميم واحد مطابق' : results.length === 2 ? 'تصميمان مطابقان' : `${results.length.toLocaleString('ar-SA')} تصاميم مطابقة`;
-  const canContinue = results.some(item => item.id === active.id);
+  const activeShown = results.some(item => item.id === active.id);
+  // Note 32 ق: a search only filters the list; the chosen design stays chosen (it is in the preview above).
+  const canContinue = Boolean(active);
   const content = draft || creationSample(group);
   const ownLinks = withoutSampleLinks(content.links);
   const shownLinks = ownLinks.length ? ownLinks : creationSample(group).links;
@@ -103,7 +105,7 @@ export default function CreationTemplates() {
           </p>
         </div>
         <div id="creation-template-options" className="creation-themes__options" role="radiogroup" aria-label="التصاميم المتاحة" onScroll={event => { if (event.currentTarget.scrollTop > 12 && !expanded) setExpanded(true); }}>
-          {results.map((template, index) => <button ref={node => { buttons.current[index] = node; }} key={template.id} type="button" role="radio" aria-checked={active.id === template.id} tabIndex={active.id === template.id || (!canContinue && index === 0) ? 0 : -1} aria-label={`تصميم ${template.name}`} className={`creation-themes__option${active.id === template.id ? ' is-selected' : ''}`} onClick={() => choose(template.id)} onKeyDown={event => {
+          {results.map((template, index) => <button ref={node => { buttons.current[index] = node; }} key={template.id} type="button" role="radio" aria-checked={active.id === template.id} tabIndex={active.id === template.id || (!activeShown && index === 0) ? 0 : -1} aria-label={`تصميم ${template.name}`} className={`creation-themes__option${active.id === template.id ? ' is-selected' : ''}`} onClick={() => choose(template.id)} onKeyDown={event => {
             const columns = window.matchMedia('(max-width: 760px) and (min-height: 601px)').matches ? 5 : 3;
             const delta = { ArrowLeft: 1, ArrowRight: -1, ArrowDown: columns, ArrowUp: -columns }[event.key];
             if (delta === undefined && event.key !== 'Home' && event.key !== 'End') return;

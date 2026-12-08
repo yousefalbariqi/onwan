@@ -24,6 +24,12 @@ export function sendCreationCode(email: string) {
 export function verifyCreationCode(email: string, code: string, clientKey?: string) {
   return json<CreationSession & { existingAccount?: boolean; pageData?: PageData | null }>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', email, code, clientKey }) });
 }
+// Owner's secret test entry (/x-lab): the key lives only on the owner's devices.
+export const LAB_KEY = 'onwan_lab_key';
+export const labKey = () => { try { return localStorage.getItem(LAB_KEY) || ''; } catch { return ''; } };
+export function labCall<T>(action: 'check' | 'new' | 'existing', extra: Record<string, unknown> = {}, key = labKey()) {
+  return json<T>('/api/auth/test-entry', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, key, ...extra }) });
+}
 export function readCloudCreation(session: CreationSession) {
   return json<{ pageData: PageData | null; revision: number; termsAccepted?: boolean }>('/api/creation-draft', { headers: { Authorization: `Bearer ${session.token}` } });
 }

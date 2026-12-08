@@ -45,8 +45,9 @@ export async function convertReferral(db: Queryable, userId: string, plan: 'mont
     join partner_referrals r on r.user_id = u.id where u.id = $1 returning id`,
     [userId, referral.partner_id, plan, sale, floor, crypto.randomBytes(24).toString('base64url'), paymentReference]);
   if (!order.rows[0]) throw new HttpError(409, 'تعذر ربط عملية الشراء بالشريك.');
+  // Note 65: no money came in for a demo or a free code, so the partner earns nothing on it.
   await db.query("insert into partner_commissions (partner_id, order_id, kind, amount) values ($1, $2, 'first', $3)",
-    [referral.partner_id, order.rows[0].id, paymentReference.includes('DEMO:') ? 0 : Number(sale) - Number(floor)]);
+    [referral.partner_id, order.rows[0].id, /^(DEMO:|CODE:)/.test(paymentReference) || paymentReference.includes('DEMO:') ? 0 : Number(sale) - Number(floor)]);
   await db.query('update partner_referrals set converted_order_id = $2 where user_id = $1', [userId, order.rows[0].id]);
   await db.query('update subscriptions set custom_price = $2 where user_id = $1', [userId, sale]);
 }

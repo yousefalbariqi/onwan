@@ -82,3 +82,5 @@
 /* Note 48: the checkbox sits beside its sentence. */
 .creation-email form > label.creation-account__consent { display: flex; flex-direction: row; align-items: flex-start; gap: 10px; text-align: start; }
 .creation-email .creation-account__consent input { display: inline-block; width: 20px; min-height: 20px; height: 20px; padding: 0; border-radius: 4px; }
+
+.creation-email__lab{display:block;margin:16px auto 0;padding:10px 18px;border:1.5px dashed #d97706;border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700;font-size:15px}

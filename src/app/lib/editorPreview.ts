@@ -28,7 +28,8 @@ export function editorPreview(data: PageData): PageData {
 
 // While a style panel is open on an empty page, show sample buttons so a chosen
 // look is visible at once. Visual only: never saved.
-const SAMPLE_TITLES = ['موقعنا الإلكتروني', 'تواصل معنا', 'خدماتنا'];
+// Note 34: the same sample titles as the design previews (creationSample).
+const SAMPLE_TITLES = ['تعرّف علينا', 'أحدث أعمالنا', 'تواصل معنا'];
 export function withSampleLinks(data: PageData): PageData {
   // Same test as PageView: a hidden or still-empty row shows nothing, so it doesn't count.
   if (data.links.some(link => !link.hidden && (link.url || link.linkType === 'file' || ['heading', 'text'].includes(link.display?.kind ?? '')))) return data;

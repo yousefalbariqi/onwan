@@ -99,7 +99,9 @@ const handlers: Record<string, Handler> = {
     const client = await pool.connect();
     try {
       await client.query('begin');
-      await client.query('select id from users where id = $1 for update', [user.id]);
+      // Note 68: partner links attach new accounts only (created in the last 30 minutes, i.e. this signup).
+      const fresh = (await client.query("select created_at > now() - interval '30 minutes' as fresh from users where id = $1 for update", [user.id])).rows[0]?.fresh;
+      if (!fresh) throw new HttpError(409, 'عرض الشريك متاح للحسابات الجديدة فقط.');
       const existing = await client.query('select 1 from subscriptions where user_id = $1 and starts_at is not null union all select 1 from partner_orders where user_id = $1 limit 1', [user.id]);
       if (existing.rowCount) throw new HttpError(409, 'عرض الشريك متاح للاشتراك الأول فقط؛ حسابك لديه اشتراك مسجل بالفعل.');
       const attributed = await client.query('select 1 from partner_referrals where user_id = $1', [user.id]);

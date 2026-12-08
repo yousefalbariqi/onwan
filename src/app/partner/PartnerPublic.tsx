@@ -191,7 +191,7 @@ export function PayOrder() {
           {open && (
             <div className="flex gap-2">
               <button onClick={() => { setActionError(''); setStage('changes'); }} className="rounded-full bg-[#F5F5F3] px-4 py-2 text-[13px] font-bold text-[#111111]">طلب تعديل</button>
-              <button disabled={busy} onClick={() => run(async () => { await partnerCall('order.approve', { token }); setStage('checkout'); })} className="rounded-full bg-[#16A34A] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50">موافق، متابعة الدفع</button>
+              <button disabled={busy} onClick={() => run(async () => { await partnerCall('order.approve', { token }); setStage('checkout'); })} className="rounded-full bg-[#FF6B2C] px-4 py-2 text-[13px] font-bold text-white disabled:opacity-50">موافق، متابعة الدفع</button>
             </div>
           )}
         </div>

@@ -12,14 +12,16 @@ import { onboardingPending } from '../lib/journeyOnboarding';
 
 // Each scene keeps the original product image and its captions together.
 const SLIDES = [
-  { src: '/nonprofit/phone-page.webp', alt: 'صفحة جمعية على «عنوان» في الجوال: الشعار والتعريف وأزرار التواصل والوثائق', top: { icon: BadgeCheck, text: 'وثائقكم الرسمية\nفي صفحتكم' }, bottom: { icon: Link2, text: 'رابط واحد\nلكل شيء' } },
-  { src: '/nonprofit/phone-media-transparent.png', alt: 'صفحة عنوان تعرض مقاطع الفيديو والصور وروابط المبادرات', top: { icon: Images, text: 'مقاطعكم وصوركم\nفي صفحة واحدة' }, bottom: { icon: Megaphone, text: 'عرّفوا بمبادراتكم\nوقرّبوا أثركم' } },
-  { src: '/nonprofit/phone-wallet.webp', alt: 'بطاقة الجمعية في محفظة Apple Wallet مع رمز QR يفتح الصفحة', top: { icon: Wallet, text: 'في كل وقت معك\nمعلومات الجمعية' }, bottom: { icon: QrCode, text: 'رمز QR\nيفتح صفحتكم' } },
-  { src: '/nonprofit/phone-contact.webp', alt: 'زر حفظ جهة الاتصال في صفحة الجمعية، وبطاقة الجمعية محفوظة في جهات اتصال الآيفون بالجوال والبريد والرابط', top: { icon: UserPlus, text: 'حفظ جهة الاتصال\nبضغطة واحدة' }, bottom: { icon: History, text: 'بياناتكم في جوالهم\nلسنوات' } },
+  { src: '/home/phone-page-general.webp', alt: 'صفحة شخصية على «عنوان» في الجوال: الاسم والنبذة وأزرار واتساب والأعمال والأسعار' /* Note 59 */, top: { icon: BadgeCheck, text: 'وثائقكم الرسمية\nفي صفحتكم' }, bottom: { icon: Link2, text: 'رابط واحد\nلكل شيء' } },
+  { src: '/home/phone-media-general.webp', alt: 'صفحة عنوان تعرض مقاطع الفيديو والصور وروابط المبادرات', top: { icon: Images, text: 'مقاطعكم وصوركم\nفي صفحة واحدة' }, bottom: { icon: Megaphone, text: 'عرّفوا بمبادراتكم\nوقرّبوا أثركم' } },
+  { src: '/home/phone-share-general.webp', alt: 'بطاقة الجمعية في محفظة Apple Wallet مع رمز QR يفتح الصفحة', top: { icon: Wallet, text: 'في كل وقت معك\nمعلومات الجمعية' }, bottom: { icon: QrCode, text: 'رمز QR\nيفتح صفحتكم' } },
+  { src: '/home/phone-contact-general.webp', alt: 'زر حفظ جهة الاتصال في صفحة الجمعية، وبطاقة الجمعية محفوظة في جهات اتصال الآيفون بالجوال والبريد والرابط', top: { icon: UserPlus, text: 'حفظ جهة الاتصال\nبضغطة واحدة' }, bottom: { icon: History, text: 'بياناتكم في جوالهم\nلسنوات' } },
 ];
 function Scene() {
   const slides = SLIDES.map((slide, index) => ({ ...slide, alt: ['صفحة عنوان تجمع التعريف وروابط التواصل', 'الصور والمقاطع في صفحة عنوان', 'بطاقة عنوان في المحفظة مع رمز QR', 'حفظ جهة الاتصال من صفحة عنوان'][index], top: { ...slide.top, text: ['هويتك وروابطك\nفي صفحتك', 'مقاطعك وصورك\nفي صفحة واحدة', 'في كل وقت معك\nمعلوماتك', 'حفظ جهة الاتصال\nبضغطة واحدة'][index] }, bottom: { ...slide.bottom, text: ['رابط واحد\nلكل شيء', 'عرّف بخدماتك\nوشارك أعمالك', 'رمز QR\nيفتح صفحتك', 'بياناتك في جوالهم\nلسنوات'][index] } }));
   const [active, setActive] = useState(0);
+  const activeRef = useRef(0);
+  activeRef.current = active;
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const root = viewport.current;
@@ -32,6 +34,13 @@ function Scene() {
     Array.from(root.children).forEach((child) => observer.observe(child));
     return () => observer.disconnect();
   }, []);
+  // The gallery advances by itself every 4 s; any touch or key stops it for good.
+  const [auto, setAuto] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  useEffect(() => {
+    if (!auto) return;
+    const timer = window.setInterval(() => goTo((activeRef.current + 1) % slides.length), 4000);
+    return () => window.clearInterval(timer);
+  }, [auto]); // eslint-disable-line react-hooks/exhaustive-deps
   const goTo = (index: number) => {
     const root = viewport.current;
     const card = root?.children[index] as HTMLElement | undefined;
@@ -43,8 +52,10 @@ function Scene() {
   return (
     <section className="landing-gallery" aria-label="اكتشف إمكانات عنوان" aria-roledescription="معرض شرائح">
       <div className="landing-gallery__viewport" ref={viewport} dir="rtl" tabIndex={0}
+        onPointerDown={() => setAuto(false)} onWheel={() => setAuto(false)}
         aria-label="صور المنتج، اسحب للتنقل بين البطاقات"
         onKeyDown={(event) => {
+          setAuto(false);
           const next = event.key === 'ArrowLeft' ? active + 1 : event.key === 'ArrowRight' ? active - 1 : event.key === 'Home' ? 0 : event.key === 'End' ? slides.length - 1 : null;
           if (next !== null) { event.preventDefault(); goTo(Math.max(0, Math.min(slides.length - 1, next))); }
         }}>
@@ -69,7 +80,7 @@ function Scene() {
         <div className="landing-gallery__dots" aria-label="اختيار البطاقة">
           {slides.map((item, index) => <button key={item.src} type="button"
             aria-label={`عرض البطاقة ${index + 1}: ${item.top.text.replace('\n', ' ')}`}
-            aria-current={active === index ? 'true' : undefined} onClick={() => goTo(index)}><span /></button>)}
+            aria-current={active === index ? 'true' : undefined} onClick={() => { setAuto(false); goTo(index); }}><span /></button>)}
         </div>
       </div>
     </section>
@@ -117,6 +128,8 @@ export default function JourneyLanding({ kind = 'standard' }: { kind?: JourneyKi
                 <span className="text-5xl font-black leading-tight">{PUBLIC_PLAN_PRICES.annual.toLocaleString('ar-SA')}</span>
                 <span className="text-base font-bold">ريال فقط في السنة</span>
               </span>
+              {/* Note 61: say up front that designing is free and payment comes at activation. */}
+              <span className="mt-2 text-sm text-[#737373]">صمّم صفحتك مجانًا، وادفع عند التفعيل</span>
             </p>
             {/* Note 35: the page ends with an action, not only a price. */}
             <Link to={path(signedIn ? (onboardingPending(kind) ? 'onboarding' : 'builder') : 'signup')} className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-[#FF6B2C] px-8 py-3 text-base font-bold text-white transition hover:bg-[#F25A18] active:scale-[0.98] focus-visible:outline-[#FF6B2C] focus-visible:outline-2 focus-visible:outline-offset-4">{signedIn ? ('متابعة تصميم صفحتك') : ('أنشئ صفحتك')} <ArrowLeft size={19} aria-hidden="true" /></Link>

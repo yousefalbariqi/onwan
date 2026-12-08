@@ -971,9 +971,16 @@ export function PageProvider({ children, source }: { children: ReactNode; source
       try {
         const result = await source.saveDraft(sent);
         const returned = (result as { pageData?: PageData } | undefined)?.pageData;
-        setSavedDraftData(mergeWithDefaults(returned ?? sent));
-        if (pageDataRef.current !== sent) throw new Error('لديك تغييرات أحدث لم تُحفظ بعد. أعد المحاولة.');
-        if (returned && JSON.stringify(returned) !== JSON.stringify(sent)) setPageData(mergeWithDefaults(returned));
+        const saved = mergeWithDefaults(returned ?? sent);
+        setSavedDraftData(saved);
+        // Note 56: the save succeeded, so never report it as an error. Compare
+        // content, not object identity: a re-render that rebuilds the same page
+        // is not a newer edit. Real edits made during the save keep «حفظ» shown.
+        if (JSON.stringify(pageDataRef.current) === JSON.stringify(sent)) {
+          pageDataRef.current = saved;
+          savedRef.current = saved;
+          setPageData(saved); setSavedPageData(saved); setIsDirty(false);
+        } else setIsDirty(true);
         setDraftState('saved');
       } catch (error) { setDraftState('error'); throw error; }
       finally { setSaving(false); }
@@ -992,8 +999,9 @@ export function PageProvider({ children, source }: { children: ReactNode; source
         lastDraft.current = json;
       }
       setSavedDraftData(prepared);
-      if (pageDataRef.current !== sent) throw new Error('لديك تغييرات أحدث؛ اضغط حفظ تعديلاتي لحفظها قبل الإغلاق.');
-      if (prepared !== sent) setPageData(prepared);
+      // Note 56: only real edits made during the save stay pending, silently.
+      if (JSON.stringify(pageDataRef.current) === JSON.stringify(sent)) { if (prepared !== sent) { pageDataRef.current = prepared; setPageData(prepared); } }
+      else setIsDirty(true);
       setDraftState('saved');
     } catch (error) {
       setDraftState(error instanceof ApiError && error.code === 'save_limit' ? 'limit' : 'error');

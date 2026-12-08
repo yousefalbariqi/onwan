@@ -22,7 +22,9 @@
 .pay-sheet__more { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 6px 0; border: 0; background: transparent; color: #737373; font: inherit; font-size: 13px; cursor: pointer; }
 .pay-sheet__actions { display: flex; flex-direction: column; gap: 10px; margin-top: 22px; }
 .pay-sheet__btn { width: 100%; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 16px; font: 700 16px 'Cairo', sans-serif; cursor: pointer; text-decoration: none; }
-.pay-sheet__btn--primary { border: 0; background: #111; color: #fff; }
+/* Note 50: the main action is orange like «أنشئ صفحتك» and «التالي». */
+.pay-sheet__btn--primary { border: 0; background: #ff6b2c; color: #fff; }
+.pay-sheet__btn--primary:not(:disabled):hover { background: #f25a18; }
 .pay-sheet__btn--brand { border: 0; background: #ff6b2c; color: #fff; }
 .pay-sheet__btn--secondary { border: 1px solid #d9d8d1; background: #fff; color: #111; font-weight: 600; }
 .pay-sheet__btn:disabled { opacity: .45; cursor: default; }

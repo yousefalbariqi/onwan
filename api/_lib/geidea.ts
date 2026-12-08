@@ -149,6 +149,16 @@ export async function fulfillGeideaOrder(id: string) {
     if (!order?.paid_at || order.fulfilled_at) { await client.query('commit'); return; }
     const page = (await client.query('select status,draft_json,draft_saved_at from pages where user_id=$1 for update', [ownerId])).rows[0];
     const name = (await client.query('select username from customer_names where user_id=$1', [ownerId])).rows[0]?.username;
+    // Note 62: two checkout tabs can both be paid. The second payment must not add another
+    // year or another revenue row: hold it for a refund instead.
+    const reference = `GEIDEA:${order.environment}:${order.geidea_order_id}`;
+    const alreadyActive = (await client.query("select 1 from subscriptions where user_id=$1 and status='active' and expires_at>now() and payment_reference is distinct from $2", [ownerId, reference])).rowCount;
+    if (alreadyActive) {
+      await client.query("update geidea_orders set status='needs_refund',updated_at=now() where id=$1", [id]);
+      await client.query('commit');
+      console.error('[geidea] duplicate payment held for refund', id);
+      return;
+    }
     if (owner?.status !== 'active' || owner.account_kind === 'nonprofit' || !page || page.status === 'suspended' || name !== order.username) throw new HttpError(409, 'تحتاج الصفحة مراجعة قبل النشر.');
     await activateSubscription(ownerId, 'annual', `GEIDEA:${order.environment}:${order.geidea_order_id}`, client);
     await savePageData(ownerId, order.page_json, { client });
@@ -209,9 +219,10 @@ export async function geideaCheckoutStatus(params: any, user: SessionUser) {
     if (geideaId) await recordGeideaResult(order.id, geideaId).catch(error => console.error('[geidea] verify', error instanceof HttpError ? error.status : 'internal'));
   } else if (order.status === 'paid' || order.status === 'publication_failed') await fulfillGeideaOrder(order.id).catch(() => undefined);
   order = (await find()).rows[0];
-  const state = order.status === 'published' ? 'published' : order.status === 'failed' ? 'failed'
+  // Note 62: a duplicate payment leaves the page as it is (already published by the first one).
+  const state = order.status === 'published' || order.status === 'needs_refund' ? 'published' : order.status === 'failed' ? 'failed'
     : order.paid_at ? 'publication_pending' : 'pending';
-  return { state, demo: false, test: order.environment === 'test', amount: Number(order.amount), username: state === 'published' ? order.username : null,
+  return { state, demo: false, test: order.environment === 'test', amount: Number(order.amount), username: state === 'published' ? order.username : null, duplicate: order.status === 'needs_refund',
     ...(state === 'failed' ? { reason: await failureReason(order.geidea_order_id) } : {}),
     ...(state === 'published' ? { account: await getAccountSummary(user.id) } : {}) };
 }

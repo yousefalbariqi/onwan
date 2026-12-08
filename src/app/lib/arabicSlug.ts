@@ -73,3 +73,12 @@ export function arabicSlug(name: string, max = 30) {
   }
   return slug || words[0]?.slice(0, max) || '';
 }
+
+// Note 46: a link spelled letter by letter («hsab-tjrba») reads badly, so the
+// account step only suggests from the name when every Arabic word has a known
+// spelling; otherwise it returns '' and the caller falls back to the email.
+export function readableArabicSlug(name: string, max = 30) {
+  const words = name.toLowerCase().replace(/[ً-ٰٟـ]/g, '').split(/[^\p{L}\p{N}]+/u).filter((w) => w && !GENERIC.has(w));
+  if (words.some((w) => /\p{Script=Arabic}/u.test(w) && /[^٠-٩]/.test(w) && !known(w))) return '';
+  return arabicSlug(name, max);
+}

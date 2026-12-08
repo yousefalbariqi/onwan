@@ -4,7 +4,7 @@ import { ArrowRight, Check, Loader2 } from 'lucide-react';
 import { OnwanLogo } from '../components/OnwanLogo';
 import { PasswordInput } from '../components/PasswordInput';
 import { passwordChecks, passwordProblem, normalizeSaudiMobile, PHONE_HINT, isValidEmailAddress } from '../../../shared/accountRules';
-import { arabicSlug } from '../lib/arabicSlug';
+import { readableArabicSlug } from '../lib/arabicSlug';
 import { cleanLinkName, findAvailableLinks, linkCandidates, linkFromEmail } from '../lib/linkSuggestions';
 import { digitsOnly } from '../lib/digits';
 import { checkUsername, signup } from '../lib/api';
@@ -46,7 +46,7 @@ export default function CreationAccount() {
     return () => timers.forEach(window.clearTimeout);
   }, [busy]);
   const humanOk = useHumanOk();
-  const username = customLink ?? (cleanLinkName(arabicSlug(name)) || linkFromEmail(session?.email));
+  const username = customLink ?? (cleanLinkName(readableArabicSlug(name)) || linkFromEmail(session?.email));
   const formKey = session ? `onwan_account_form:${session.id}` : '';
   useEffect(() => {
     let live = true;
