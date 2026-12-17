@@ -102,7 +102,7 @@ function workspace({ failDraft = false, pending = false, dirtyPage = false, loca
     './PageView': { PageView }, './LinkEditor': { LinkEditor }, './TemporaryPasswordGate': { TemporaryPasswordGate: noop },
     './MobileHeaderEditor': { MobileHeaderEditor: noop }, './FormattingTextarea': { FormattingTextarea: noop },
     './WallpaperEditor': { WallpaperEditor: noop }, './StyleEditor': { StyleEditor: noop },
-    './CreationInlineTemplates': { CreationInlineTemplates: noop }, './TemplateGallery': { TemplateGallery: noop },
+    './CreationInlineTemplates': { CreationInlineTemplates: noop },
   }).InlinePageEditor;
   return { actions, PageView, LinkEditor, render() { cursor = 0; return Component({ localOnly, onAdvanced: () => actions.push('advanced'), onBack: () => actions.push('back'), onContinue: () => actions.push('continue'), continueLabel: 'حفظ صفحتي' }); } };
 }

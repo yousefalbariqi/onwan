@@ -1,3 +1,5 @@
+import { Section, Tile, TileGrid } from './DataView';
+import { Tag, ShoppingBag, Wallet } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { ROOT_DOMAIN } from '../lib/site';
@@ -183,7 +185,8 @@ function PartnerDetail({ id, staff, onBack, onOpenCustomer }: { id: string; staf
         <p className="mt-2 text-xs text-gray-500">الإيقاف العادي يُبقي عمولة التجديد مستحقة؛ الإيقاف لمخالفة يوقف العمولات المستقبلية.</p>
       </Card>
 
-      <Card title="السعر والعمولة">
+      <TileGrid>
+      <Tile icon={Tag} title="السعر والعمولة" summary="أسعار الشريك وعمولته">
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="حصة عنوان من كل اشتراك سنوي (الشريك يبيع بالسعر الثابت ويأخذ الباقي)">
             <input type="number" value={priceForm.annual} onChange={(e) => setPrices({ ...priceForm, annual: e.target.value })} className={inputClass} dir="ltr" disabled={!isManager} />
@@ -207,9 +210,9 @@ function PartnerDetail({ id, staff, onBack, onOpenCustomer }: { id: string; staf
           </div>
         </div>
         <p className="mt-2 text-xs text-gray-500">ربح الشريك من الاشتراك الأول = سعر بيعه − سعره المحدد هنا. الشريك لا يستطيع البيع قبل تحديد سعره.</p>
-      </Card>
+      </Tile>
 
-      <Card title="الطلبات">
+      <Tile icon={ShoppingBag} title="الطلبات" summary="طلبات الشريك">
         {data.orders.length === 0 && <Empty>لا توجد طلبات.</Empty>}
         <ul className="divide-y divide-gray-100">
           {data.orders.map((order: any) => (
@@ -236,10 +239,10 @@ function PartnerDetail({ id, staff, onBack, onOpenCustomer }: { id: string; staf
             </li>
           ))}
         </ul>
-      </Card>
+      </Tile>
 
       {isManager && totals && (
-        <Card title="العمولات والصرف">
+        <Tile icon={Wallet} title="العمولات والصرف" summary="المستحق والمصروف">
           <div className="mb-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
             <div><div className="text-xs text-gray-500">العملاء</div><div className="font-black">{totals.customers}</div></div>
             <div><div className="text-xs text-gray-500">المستحق</div><div className="font-black">{money(totals.earned)}</div></div>
@@ -301,8 +304,9 @@ function PartnerDetail({ id, staff, onBack, onOpenCustomer }: { id: string; staf
               ))}
             </ul>
           </div>
-        </Card>
+        </Tile>
       )}
+      </TileGrid>
     </div>
   );
 }
@@ -331,7 +335,7 @@ export function Partners({ staff, onOpenCustomer }: { staff: StaffMember; onOpen
   }
 
   return (
-    <Card title="شركاء الطباعة" actions={<Button onClick={() => setAdding(!adding)}>{adding ? 'إغلاق' : 'إضافة شريك مباشرة'}</Button>}>
+    <Section title="شركاء الطباعة" actions={<Button onClick={() => setAdding(!adding)}>{adding ? 'إغلاق' : 'إضافة شريك مباشرة'}</Button>}>
       <ErrorNote message={error || action.error} />
 
       {adding && (
@@ -379,6 +383,6 @@ export function Partners({ staff, onOpenCustomer }: { staff: StaffMember; onOpen
           </li>
         ))}
       </ul>
-    </Card>
+    </Section>
   );
 }

@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
 import { ROOT_DOMAIN } from '../lib/site';
 import { adminCall } from './adminApi';
+import { Actions, Section, SectionHeader, Tile } from './DataView';
+import { SlidersHorizontal } from 'lucide-react';
 import { Badge, Button, Card, Empty, ErrorNote, formatDate, inputClass, useAction, useLoad } from './ui';
 
 type OpenCustomer = (userId: string) => void;
@@ -35,7 +37,7 @@ function DesignRow({ pkg, onOpen, onChanged }: { pkg: any; onOpen: OpenCustomer;
         </span>
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-2">
+      <Actions label="إجراء على الطلب" when={pkg.status === 'pending_payment' || (pkg.status === 'active' && !pkg.design_approved_at)}><div className="mt-2 flex flex-wrap gap-2">
         {pkg.status === 'pending_payment' && (
           <>
             <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="مرجع الدفع" className={`${inputClass} min-w-0 flex-1`} />
@@ -51,6 +53,7 @@ function DesignRow({ pkg, onOpen, onChanged }: { pkg: any; onOpen: OpenCustomer;
           </Button>
         )}
       </div>
+      </Actions>
       <ErrorNote message={action.error} />
     </li>
   );
@@ -63,7 +66,7 @@ export function DesignService({ onOpen }: { onOpen: OpenCustomer }) {
   const { data, error, reload } = useLoad<any>(load);
 
   return (
-    <Card title="خدمة «صمّم لي»">
+    <Section title="خدمة «صمّم لي»">
       <ErrorNote message={error} />
       {data && <p className="mb-3 text-xs text-gray-500">سعر الخدمة: {money(data.designPriceSar)} (ثابت في إعداد النظام). خدمة لمرة واحدة تنتهي باعتماد التصميم.</p>}
       {data?.packages.length === 0 && <Empty>لا توجد طلبات.</Empty>}
@@ -72,7 +75,7 @@ export function DesignService({ onOpen }: { onOpen: OpenCustomer }) {
           <DesignRow key={pkg.id} pkg={pkg} onOpen={onOpen} onChanged={reload} />
         ))}
       </ul>
-    </Card>
+    </Section>
   );
 }
 
@@ -113,7 +116,7 @@ function NfcRow({ order, onOpen, onChanged }: { order: any; onOpen: OpenCustomer
         {order.shipping_note && ` · الشحن: ${order.shipping_note}`}
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-2">
+      <Actions label="إجراء على الطلب" when={['pending_payment', 'paid', 'contacted'].includes(order.status)}><div className="mt-2 flex flex-wrap gap-2">
         {order.status === 'pending_payment' && (
           <>
             <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="مرجع الدفع" className={`${inputClass} min-w-0 flex-1`} />
@@ -140,6 +143,7 @@ function NfcRow({ order, onOpen, onChanged }: { order: any; onOpen: OpenCustomer
           </>
         )}
       </div>
+      </Actions>
       <ErrorNote message={action.error} />
     </li>
   );
@@ -152,7 +156,7 @@ export function NfcOrders({ onOpen }: { onOpen: OpenCustomer }) {
   const { data, error, reload } = useLoad<any>(load);
 
   return (
-    <Card title="طلبات NFC">
+    <Section title="طلبات NFC">
       <ErrorNote message={error} />
       {data?.orders.length === 0 && <Empty>لا توجد طلبات.</Empty>}
       <ul className="divide-y divide-gray-100">
@@ -160,7 +164,7 @@ export function NfcOrders({ onOpen }: { onOpen: OpenCustomer }) {
           <NfcRow key={order.id} order={order} onOpen={onOpen} onChanged={reload} />
         ))}
       </ul>
-    </Card>
+    </Section>
   );
 }
 
@@ -194,6 +198,7 @@ export function Reports() {
 
   return (
     <div className="space-y-4">
+      <SectionHeader title="الأرقام" />
       <Card title="العملاء والصفحات">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Figure label="العملاء" value={counts.customers} />
@@ -275,7 +280,7 @@ export function ServiceSettings({ isManager }: { isManager: boolean }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   return (
-    <Card title="إعدادات الخدمات">
+    <Tile icon={SlidersHorizontal} title="إعدادات الخدمات" summary="NFC والشحن ومدة الحجز">
       <ErrorNote message={error || action.error} />
       <ul className="divide-y divide-gray-100">
         {data &&
@@ -308,7 +313,7 @@ export function ServiceSettings({ isManager }: { isManager: boolean }) {
           </li>
         )}
       </ul>
-    </Card>
+    </Tile>
   );
 }
 
@@ -341,7 +346,7 @@ function DomainRow({ item, hostingConfigured, onOpen, onChanged }: { item: any; 
         </div>
       )}
 
-      <div className="mt-2 flex flex-wrap gap-2">
+      <Actions label="إجراء على الدومين" when={true}><div className="mt-2 flex flex-wrap gap-2">
         {item.status === 'pending_payment' && (
           <>
             <input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="مرجع الدفع" className={`${inputClass} min-w-0 flex-1`} />
@@ -372,6 +377,7 @@ function DomainRow({ item, hostingConfigured, onOpen, onChanged }: { item: any; 
           إزالة
         </Button>
       </div>
+      </Actions>
       <ErrorNote message={action.error} />
     </li>
   );
@@ -383,7 +389,7 @@ export function CustomDomains({ onOpen }: { onOpen: OpenCustomer }) {
   const { data, error, reload } = useLoad<any>(load);
 
   return (
-    <Card title="الدومينات الخاصة">
+    <Section title="الدومينات الخاصة">
       <ErrorNote message={error} />
       {data && !data.hostingConfigured && (
         <p className="mb-3 rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
@@ -396,6 +402,6 @@ export function CustomDomains({ onOpen }: { onOpen: OpenCustomer }) {
           <DomainRow key={item.id} item={item} hostingConfigured={data.hostingConfigured} onOpen={onOpen} onChanged={reload} />
         ))}
       </ul>
-    </Card>
+    </Section>
   );
 }

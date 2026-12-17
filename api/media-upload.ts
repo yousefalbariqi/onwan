@@ -40,6 +40,11 @@ export default async function handler(req: any, res: any) {
       const result = await pool.query("select id from partners where id = $1 and status = 'active'", [session.userId]);
       user = result.rows[0];
       if (!user) throw new HttpError(403, 'حساب الشريك غير متاح لرفع الملفات.');
+    } else if (session?.kind === 'staff') {
+      // Gift pages (phase 46): an employee uploads the photos of a page they prepare.
+      const result = await pool.query('select id from staff where id = $1 and is_active', [session.userId]);
+      user = result.rows[0];
+      if (!user) throw new HttpError(401, 'انتهت الجلسة. سجّل الدخول من جديد.');
     } else {
       user = await requireUser(req, res);
     }

@@ -125,12 +125,16 @@ export function checkUsername(username: string, signal?: AbortSignal) {
 // A visitor who came through a partner's link (kept in this browser until it is attached to an account).
 export const PARTNER_REF = 'onwan_partner_ref';
 
-export function signup(input: { username: string; phone: string; email: string; password: string; organizationName?: string; creationToken?: string; termsAccepted?: boolean }) {
+export function signup(input: { username: string; phone?: string; email: string; password?: string; passwordless?: boolean; organizationName?: string; creationToken?: string; termsAccepted?: boolean }) {
   const partnerRef = localStorage.getItem(PARTNER_REF);
   return request<AuthResponse>('/api/auth/signup', { method: 'POST', body: { ...input, partnerRef, turnstileToken: takeTurnstileToken() } }).then(response => {
     localStorage.removeItem(PARTNER_REF);
     return response;
   });
+}
+
+export async function checkLogin(email: string) {
+  return request<{ next: 'password' | 'code' }>('/api/auth/login', { method: 'POST', body: { action: 'check', email } });
 }
 
 export async function login(identifier: string, password: string) {
@@ -143,7 +147,7 @@ export async function login(identifier: string, password: string) {
 // A short-lived, openable URL for the signed-in owner's Apple Wallet card.
 // iOS Safari adds a pass only from a real URL it navigates to (not a blob
 // download), so the UI opens this URL directly.
-export async function requestWalletPassLink(color?: string, artwork?: { logo?: string; strip: string; poster?: string; primaryLogo?: string; displayName?: string }): Promise<string> {
+export async function requestWalletPassLink(color?: string, artwork?: { logo?: string; strip?: string; poster?: string; primaryLogo?: string; displayName?: string }): Promise<string> {
   const { url } = await request<{ url: string }>(`/api/wallet-pass?link=1${color ? `&color=${encodeURIComponent(color)}` : ''}${artwork ? `&artwork=${encodeURIComponent(JSON.stringify(artwork))}` : ''}`, { authenticated: true });
   return url;
 }
@@ -155,10 +159,10 @@ export function requestPasswordReset(email: string) {
   });
 }
 
-export function confirmPasswordReset(email: string, code: string, password: string) {
+export function confirmPasswordReset(email: string, code: string, password: string, phone?: string) {
   return request<AuthResponse>('/api/auth/reset-password', {
     method: 'POST',
-    body: { action: 'confirm', email, code, password },
+    body: { action: 'confirm', email, code, password, ...(phone ? { phone } : {}) },
   });
 }
 
@@ -225,9 +229,6 @@ export function sendSupportRequest(type: RequestType, message: string) {
   return accountCall<{ message: string }>('request.send', { type, message });
 }
 
-export function templatesCall<T = any>(body: Record<string, unknown>) {
-  return request<T>('/api/templates', { method: 'POST', authenticated: true, body });
-}
 
 export async function requestGoogleWalletLink(color: string): Promise<string> {
   const result = await request<{ url: string }>('/api/google-wallet', { method: 'POST', body: { color } });

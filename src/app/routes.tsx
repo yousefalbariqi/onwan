@@ -8,17 +8,18 @@ import { createBrowserRouter, Navigate, Outlet, useRouteError, useNavigate } fro
 import { PageProvider } from './context/PageContext';
 import Landing from './pages/Landing';
 import ThemePreview from './pages/ThemePreview';
+import HeaderLab from './pages/HeaderLab';
 import Signup from './pages/Signup';
 import Lab from './pages/Lab';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
 import PublicPage from './pages/PublicPage';
 import PlanSelection from './pages/PlanSelection';
-import { DemoPayment } from './pages/DemoPayment';
 import Renewal from './pages/Renewal';
 import AdminApp from './admin/AdminApp';
 import StaffPageEditor from './admin/StaffPageEditor';
-import ThemeBuilder from './pages/ThemeBuilder';
+import { GiftNew } from './admin/GiftPages';
+import GiftClaim from './pages/GiftClaim';
 import SiteLegal from './pages/SiteLegal';
 import PartnerPortal from './partner/PartnerPortal';
 import { PartnerApply, PayOrder, Welcome } from './partner/PartnerPublic';
@@ -100,7 +101,7 @@ export const router = createBrowserRouter(isAdminHost() ? [
   { path: '/', element: <PageProvider><Outlet /></PageProvider>, errorElement: <ErrorBoundary />, children: [
     { index: true, element: <AdminApp /> },
     { path: 'edit/:userId', element: <StaffPageEditor /> },
-    { path: 'theme-builder', element: <ThemeBuilder /> },
+    { path: 'gift/new', element: <GiftNew /> },
     { path: '*', element: <Navigate to="/" replace /> },
   ] },
 ] : [
@@ -119,6 +120,7 @@ export const router = createBrowserRouter(isAdminHost() ? [
       { path: 'nonprofit', element: <Navigate to="/" replace />,
       }, { path: 'nonprofit/*', element: <Navigate to="/" replace />,
       }, { path: 'theme-preview', element: <ThemePreview />,
+      }, { path: 'header-lab', element: isLocalHost() ? <HeaderLab /> : <Navigate to="/" replace />,
       }, { path: 'terms', element: <SiteLegal page="terms" />,
       }, { path: 'privacy', element: <SiteLegal page="privacy" />,
       }, { path: 'refund', element: <SiteLegal page="refund" />,
@@ -159,10 +161,6 @@ export const router = createBrowserRouter(isAdminHost() ? [
         element: <PlanSelection />,
       },
       {
-        path: 'payment/demo',
-        element: <DemoPayment />,
-      },
-      {
         path: 'payment/success',
         element: <PaymentResult />,
       },
@@ -175,8 +173,13 @@ export const router = createBrowserRouter(isAdminHost() ? [
         element: isLocalHost() ? <AdminApp /> : <AdminRedirect />,
       },
       {
-        path: 'admin/theme-builder',
-        element: isLocalHost() ? <ThemeBuilder /> : <AdminRedirect />,
+        path: 'admin/gift/new',
+        element: isLocalHost() ? <GiftNew /> : <AdminRedirect />,
+      },
+      {
+        // Gift pages (phase 46): the recipient's link.
+        path: 'c/:token',
+        element: <GiftClaim />,
       },
       {
         path: 'admin/edit/:userId',

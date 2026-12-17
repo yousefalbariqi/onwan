@@ -4,7 +4,7 @@ import { toAsciiDigits } from '../lib/digits';
 import { FormEvent, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ArrowRight, Link2, Loader2 } from 'lucide-react';
-import { ApiError, checkUsername, login, signup } from '../lib/api';
+import { ApiError, checkLogin, checkUsername, login, signup } from '../lib/api';
 import { pageHost, ROOT_DOMAIN } from '../lib/site';
 import { useAuthSuccess } from '../lib/useAuthSuccess';
 import { PasswordInput } from './PasswordInput';
@@ -82,6 +82,8 @@ export default function AuthModal({ mode: initialMode, username, initialEmail = 
   const [email, setEmail] = useState('');
   const [identifier, setIdentifier] = useState(initialEmail);
   const [password, setPassword] = useState('');
+  // Note 84: the email comes first; the password field opens once it is known.
+  const [askPassword, setAskPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field | 'form', string>>>({});
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
@@ -113,10 +115,16 @@ export default function AuthModal({ mode: initialMode, username, initialEmail = 
 
       if (isSignup) {
         onSuccess(await signup({ username: collectIdentity ? identityUsername : username || '', phone: normalizeSaudiMobile(phone) ?? phone, email, password, ...(collectIdentity ? { organizationName: organizationName.trim() } : {}) }), { keepDraft: inEditor, newStandard: true });
+      } else if (!askPassword) {
+        const { next } = await checkLogin(identifier);
+        if (next === 'code') { navigate(`/reset-password?first=1&email=${encodeURIComponent(identifier)}`); return; }
+        setAskPassword(true);
       } else {
         onSuccess(await login(identifier, password), { keepDraft: false });
       }
     } catch (err) {
+      // A chat account's first sign-in: code to the email, then password + phone.
+      if (!isSignup && err instanceof ApiError && err.code === 'set_password') { navigate(`/reset-password?first=1&email=${encodeURIComponent(identifier)}`); return; }
       const message = err instanceof Error ? err.message : isSignup ? 'تعذر إنشاء الحساب الآن.' : 'تعذر تسجيل الدخول الآن.';
       if (isSignup && collectIdentity && err instanceof ApiError && err.code?.startsWith('username_')) {
         setLinkState({ name: identityUsername, status: 'unavailable', reason: message });
@@ -140,7 +148,7 @@ export default function AuthModal({ mode: initialMode, username, initialEmail = 
   const emailHint = touched.email && email && !isValidEmailAddress(email) ? EMAIL_HINT : undefined;
   const loginEmailHint = touched.identifier && identifier && !isValidEmailAddress(identifier) ? EMAIL_HINT : undefined;
   const passwordHint = touched.password && password ? passwordProblem(password) ?? undefined : undefined;
-  const ready = isSignup ? Boolean(normalizeSaudiMobile(phone) && isValidEmailAddress(email) && !passwordProblem(password) && (!collectIdentity || (organizationName.trim() && identityUsername && linkReady))) : Boolean(identifier && password);
+  const ready = isSignup ? Boolean(normalizeSaudiMobile(phone) && isValidEmailAddress(email) && !passwordProblem(password) && (!collectIdentity || (organizationName.trim() && identityUsername && linkReady))) : Boolean(identifier && (!askPassword || password));
 
   return (
     // Note 58: centred on every screen. The overlay itself scrolls, so with
@@ -224,12 +232,12 @@ export default function AuthModal({ mode: initialMode, username, initialEmail = 
               <>
                 {/* Note 08: sign-in is by email only. A failed sign-in concerns both
                     fields, so its error is shown under the box, not between them. */}
-                <Row label="البريد الإلكتروني" stacked>
-                  <input type="email" inputMode="email" autoComplete="email" value={identifier} onChange={(e) => { setIdentifier(e.target.value.trim()); clear('identifier'); }} onBlur={blur('identifier')} placeholder="name@example.com" autoFocus aria-invalid={Boolean(errors.identifier || loginEmailHint)} className={inputClassStacked} dir="ltr" />
+                <Row label="البريد الإلكتروني" stacked last={!askPassword}>
+                  <input type="email" inputMode="email" autoComplete="email" value={identifier} onChange={(e) => { setIdentifier(e.target.value.trim()); setAskPassword(false); setPassword(''); clear('identifier'); }} onBlur={blur('identifier')} placeholder="name@example.com" autoFocus aria-invalid={Boolean(errors.identifier || loginEmailHint)} className={inputClassStacked} dir="ltr" />
                 </Row>
-                <Row label="كلمة المرور" last>
-                  <PasswordInput autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); clear('password'); }} placeholder="••••••••" className={inputClass} dir="ltr" />
-                </Row>
+                {askPassword && <Row label="كلمة المرور" last>
+                  <PasswordInput autoFocus autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); clear('password'); }} placeholder="••••••••" className={inputClass} dir="ltr" />
+                </Row>}
               </>
             )}
           </div>
@@ -252,7 +260,7 @@ export default function AuthModal({ mode: initialMode, username, initialEmail = 
             className={`mt-5 flex min-h-[52px] w-full items-center justify-center rounded-2xl ${primaryButton} text-[17px] font-bold text-white transition-transform active:scale-[0.98] disabled:bg-[#E7E7E7] disabled:text-[#737373] disabled:shadow-none`}
             style={{ fontFamily: 'Cairo, sans-serif' }}
           >
-            {loading ? <span className="flex items-center gap-2"><Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />{isSignup ? 'جارٍ إنشاء الحساب…' : 'جارٍ تسجيل الدخول…'}</span> : isSignup ? 'إنشاء الحساب' : 'دخول'}
+            {loading ? <span className="flex items-center gap-2"><Loader2 aria-hidden="true" className="h-5 w-5 animate-spin" />{isSignup ? 'جارٍ إنشاء الحساب…' : 'جارٍ تسجيل الدخول…'}</span> : isSignup ? 'إنشاء الحساب' : askPassword ? 'دخول' : 'متابعة'}
           </button>
         </form>
 

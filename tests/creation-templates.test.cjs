@@ -22,7 +22,7 @@ function setup({ draft = null, blocked = false, category = 'personal' } = {}) {
   const Screen = load('src/app/pages/CreationTemplates.tsx', {
     react: hooks, 'react-router': { useNavigate: () => route => routes.push(route), Link: () => null },
     '../context/PageContext': { mergeWithDefaults: data => data },
-    '../components/PhonePreview': { PhonePreview }, '../components/TemplatePreview': { TemplatePreview: () => null },
+    '../components/PhonePreview': { PhonePreview },
     '../lib/creationStart': { readCreationCategory: () => category, saveCreationCategory() {} },
     '../lib/creationTemplates': api,
     '../lib/creationDraftSource': { createGuestPageSource: () => ({ load: async () => ({ pageData: api.readCreationDraft() || api.creationSample('personal') }), saveDraft: async data => { if (!api.saveCreationDraft(data)) throw Error('blocked'); } }) },
@@ -39,8 +39,8 @@ test('templates use different layout and button settings as well as palettes', a
   const { api } = setup();
   for (const group of api.TEMPLATE_GROUPS) {
     const templates = api.creationTemplates(group.id);
-    assert.equal(templates.length, 12);
-    assert.equal(new Set(templates.map(item => item.id)).size, 12);
+    assert.equal(templates.length, 25);
+    assert.equal(new Set(templates.map(item => item.id)).size, 25);
     assert.ok(new Set(templates.map(item => item.design.buttonStyle.shape)).size > 1);
     assert.ok(templates.every(item => item.design.buttonStyle.composition.align === 'center'));
   }
@@ -66,7 +66,7 @@ test('using a design opens email verification while retaining existing content a
   const saved = h.api.readCreationDraft();
   assert.equal(saved.name, draft.name); assert.equal(saved.bio, draft.bio); assert.equal(saved.profileImage, draft.profileImage);
   assert.deepEqual(saved.links, draft.links);
-  assert.equal(saved.theme.id, 'creation-night');
+  assert.equal(saved.theme.id, 'creation-sea');
   assert.deepEqual(h.routes, ['/signup?step=save']);
 });
 test('blocked guest-draft storage leaves selection open and reports the problem', async () => {
@@ -81,18 +81,21 @@ test('the prior category determines templates without repeated category tabs', (
   assert.equal(walk(tree, node => node.type === h.PhonePreview)[0].props.data.name, 'اسم جمعيتك');
   assert.equal(walk(tree, node => node.props?.['aria-pressed'] !== undefined).length, 0);
   assert.equal(walk(tree, node => node.props?.['aria-label'] === 'تغيير تصنيف الصفحة')[0].props.to, '/signup');
-  assert.equal(walk(tree, node => node.props?.role === 'radio').length, 12);
+  assert.equal(walk(tree, node => node.props?.role === 'radio').length, 25);
 });
 
 test('smart search finds Nukhba by Arabic specialties and English synonyms, not just its name', async () => {
   const h = setup();
   const { searchCreationTemplates } = load('src/app/lib/creationTemplateSearch.ts');
   const templates = h.api.creationTemplates('business');
-  for (const query of ['محامي', 'خدمات قانونية', 'مكتب محاماة', 'LAWYER', 'نُخْبَة']) {
-    assert.equal(searchCreationTemplates(templates, query)[0].name, 'نخبة', query);
+  // 14 Dec 2026: «الميزان» is the lawyers' theme; «نخبة» still found by name and nearby.
+  for (const query of ['محامي', 'مكتب محاماة', 'LAWYER']) {
+    assert.equal(searchCreationTemplates(templates, query)[0].name, 'الميزان', query);
+    assert.ok(searchCreationTemplates(templates, query).some(item => item.name === 'نخبة'), query);
   }
+  assert.equal(searchCreationTemplates(templates, 'نُخْبَة')[0].name, 'نخبة');
   assert.ok(searchCreationTemplates(templates, 'استشارات إدارية').some(item => item.name === 'نخبة'));
-  assert.equal(searchCreationTemplates(templates, 'مُحَامِي')[0].name, 'نخبة');
+  assert.equal(searchCreationTemplates(templates, 'مُحَامِي')[0].name, 'الميزان');
   assert.equal(searchCreationTemplates(templates, 'مكتب هندسي')[0].name, 'مسار');
   assert.equal(searchCreationTemplates(templates, 'عيادة')[0].name, 'واجهة');
   assert.deepEqual(searchCreationTemplates(templates, 'محامي عيادة'), []);
@@ -130,7 +133,7 @@ test('empty results allow clearing search without changing the category or forge
   await next.props.onClick(); assert.deepEqual(h.routes, []);
   await walk(tree, node => node.type === 'button' && node.props.children === 'عرض كل التصاميم')[0].props.onClick();
   tree = h.render();
-  assert.equal(walk(tree, node => node.props?.role === 'radio').length, 12);
+  assert.equal(walk(tree, node => node.props?.role === 'radio').length, 25);
   assert.equal(walk(tree, node => node.props?.role === 'radio' && node.props['aria-checked'])[0].props['aria-label'], 'تصميم مدار');
 });
 
@@ -151,7 +154,7 @@ test('search opens on demand and expands the sheet; Escape clears it and returns
   assert.equal(tree.props.className, 'creation-themes');
   assert.equal(walk(tree, node => node.type === 'input')[0].props.value, '');
   assert.equal(walk(tree, node => node.props?.['aria-label'] === 'إغلاق البحث').length, 0);
-  assert.equal(walk(tree, node => node.props?.role === 'radio').length, 12);
+  assert.equal(walk(tree, node => node.props?.role === 'radio').length, 25);
   assert.deepEqual(h.routes, []);
 });
 test('handle swipes snap to expanded and compact states without the following click undoing the swipe', () => {

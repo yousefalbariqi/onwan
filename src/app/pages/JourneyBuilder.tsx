@@ -27,7 +27,7 @@ export function JourneyBuilder({ kind }: { kind: JourneyKind }) {
   const path = (page = '') => journeyPath(kind, page);
   if (onboardingPending(kind)) return <Navigate to={path('onboarding')} replace />;
   return <>
-    {!advanced ? <InlinePageEditor onAdvanced={() => setAdvanced(true)} onBack={() => navigate(path())} onContinue={() => { if (account?.pageStatus === 'draft') navigate(path('preview')); }} continueLabel={account?.pageStatus === 'draft' ? 'التالي: المعاينة' : account?.pageStatus === 'suspended' ? 'حفظ التعديلات' : 'نشر التعديلات'} /> : <>
+    {!advanced ? <InlinePageEditor onAdvanced={() => setAdvanced(true)} onContinue={() => { if (account?.pageStatus === 'draft') navigate(path('preview')); }} continueLabel={account?.pageStatus === 'draft' ? 'التالي: المعاينة' : account?.pageStatus === 'suspended' ? 'حفظ التعديلات' : 'نشر التعديلات'} /> : <>
     <div className="bg-[#FFFFFF] p-2 text-center"><button type="button" onClick={() => setAdvanced(false)} className="rounded-full border border-[#e5dfd1] px-5 py-2 text-sm">العودة للتحرير المباشر</button></div>
     <Builder editor={customerEditorConfig} workspace={{
       kind,

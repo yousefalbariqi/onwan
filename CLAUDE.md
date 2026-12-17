@@ -24,6 +24,7 @@ The requirements live next to the repo, in the parent folder: `../onwan_requirem
 - NFC-02 (amended): NFC pieces can be ordered in the registration cart or later from the dashboard. NEW-07 / NFC-03: the customer is contacted before shipping.
 - NFC-05 / P-06: the Apple Wallet card is approved (P-06 closed); only its technical design remains. Google Wallet is undecided.
 - SHARE-02 (15 Oct 2026): the contact card (VCF) uses the phone and email the account signed up with. `page.ts` reads them from `users` (`owner.phone` / `owner.email` as `contact_phone` / `contact_email`); the editor no longer has these fields and saves no longer write `pages.contact_*`.
+- **Privacy amendment (12 Dec 2026, owner decision):** registration email and phone must stay private in visitor responses. Public VCF cards use only the contact links the customer explicitly adds; owner/staff views retain account contacts. This overrides the public-contact part of SHARE-02 above.
 - **Subscription prices (owner decision, 25 Oct 2026 — everyone must know): monthly 19.28 SAR, annual 192.24 SAR; the annual plan carries «الأفضل للعميل».** Stored in `plans` (`database/phase23-plan-prices.sql`, already applied to the database in `.env.local`); the manager can still change them from the admin panel.
 - Still open: how long a name hold lasts, and whether discount codes (PAY-03) cover NFC pieces.
 

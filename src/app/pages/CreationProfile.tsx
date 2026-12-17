@@ -79,13 +79,11 @@ function ProfileForm({ source }: { source: PageSource }) {
   return <div className="creation-start" dir="rtl">
     <div className="creation-start__frame">
       <header className="creation-start__header">
-        <Link to="/signup" className="creation-start__back" aria-label="العودة لاختيار نوع الصفحة"><ArrowRight size={22} aria-hidden="true" /></Link>
+        <Link to="/signup?step=start" className="creation-start__back" aria-label="العودة لاختيار نوع الصفحة"><ArrowRight size={22} aria-hidden="true" /></Link>
+        {/* Note 69: back, progress and logo share one row. */}
+        <div className="creation-start__bar" role="progressbar" aria-label="الخطوة 2 من 4: بياناتك" aria-valuemin={0} aria-valuemax={4} aria-valuenow={2}><span style={{ width: '50%' }} /></div>
         <Link to="/" aria-label="عنوان — الرئيسية"><OnwanLogo /></Link>
       </header>
-      <div className="creation-start__progress" aria-label="الخطوة 2 من 4: بياناتك">
-        <div className="creation-start__step"><span>عرّفنا عليك</span><span>الخطوة 2 من 4</span></div>
-        <div className="creation-start__segments" aria-hidden="true"><span className="is-current" /><span className="is-current" /><span /><span /></div>
-      </div>
       <main className="creation-start__main">
         <div className="creation-start__intro">
           <h1>أضف بياناتك</h1>

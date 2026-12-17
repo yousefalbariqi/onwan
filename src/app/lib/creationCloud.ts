@@ -5,13 +5,13 @@ import { takeTurnstileToken } from './turnstile';
 export type CreationSession = { token: string; id: string; email: string; revision: number; syncedSequence?: number };
 const KEY = 'onwan_creation_cloud_session';
 export function creationSession(): CreationSession | null {
-  try { const value = JSON.parse(sessionStorage.getItem(KEY) || 'null'); return value?.token && value?.id && value?.email && Number.isSafeInteger(value.revision) ? value : null; } catch { return null; }
+  try { const value = JSON.parse(localStorage.getItem(KEY) || sessionStorage.getItem(KEY) || 'null'); return value?.token && value?.id && value?.email && Number.isSafeInteger(value.revision) ? value : null; } catch { return null; }
 }
 export function storeCreationSession(value: CreationSession) {
   const { token, id, email, revision, syncedSequence } = value;
-  sessionStorage.setItem(KEY, JSON.stringify({ token, id, email, revision, syncedSequence }));
+  localStorage.setItem(KEY, JSON.stringify({ token, id, email, revision, syncedSequence }));
 }
-export function clearCreationSession() { try { sessionStorage.removeItem(KEY); } catch { /* Local design remains available. */ } }
+export function clearCreationSession() { try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch { /* Local design remains available. */ } }
 async function json<T>(url: string, options: RequestInit): Promise<T> {
   const response = await fetch(url, options);
   const body = await response.json().catch(() => ({}));

@@ -21,8 +21,8 @@ export async function attachReferral(db: Queryable, userId: string, partnerId: u
     values ($1, $2, $3, $4, $5, $6)`, [userId, partner.id, partner.monthly, partner.annual, partner.price_monthly, partner.price_annual]);
 }
 
-export async function getReferralOffer(userId: string) {
-  const result = await pool.query(`select r.*, p.shop_name, p.status as partner_status from partner_referrals r
+export async function getReferralOffer(userId: string, db: Queryable = pool) {
+  const result = await db.query(`select r.*, p.shop_name, p.status as partner_status from partner_referrals r
     join partners p on p.id = r.partner_id where r.user_id = $1 and r.converted_order_id is null`, [userId]);
   return result.rows[0] ?? null;
 }

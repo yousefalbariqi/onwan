@@ -1,3 +1,4 @@
+import { SuperOnwanIcon } from './SuperOnwanIcon';
 import { TemporaryPasswordGate } from './TemporaryPasswordGate';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Eye, Image, Layers, Link2, Check, Loader2, Palette, Pencil, Plus, RectangleHorizontal, Redo2, Save, Settings, Settings2, Share2, Type, Undo2, UserRound, X } from 'lucide-react';
@@ -8,6 +9,7 @@ import { closeInlinePanel, settleInlinePageMotion } from '../lib/inlinePanelMoti
 import { buttonMetrics } from '../lib/buttonSizes';
 import { pageColors } from '../lib/readableColors';
 import { MobileHeaderEditor } from './MobileHeaderEditor';
+import { EditorAssistant } from './EditorAssistant';
 import { FormattingTextarea } from './FormattingTextarea';
 import { LinkEditor } from './LinkEditor';
 import { BackgroundSettings } from './BackgroundSettings';
@@ -16,7 +18,6 @@ import { SharingPanel } from './QRCodeDisplay';
 import { PrelaunchTools } from './PrelaunchTools';
 import { AccountPanel } from './AccountPanel';
 import { CreationInlineTemplates } from './CreationInlineTemplates';
-import { TemplateGallery } from './TemplateGallery';
 import './inlinePageEditor.css';
 
 // Note 28: sample buttons only appear while choosing a look; settings, sharing
@@ -39,6 +40,8 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     if (!discardOpen && element?.open) element.close();
   }, [discardOpen]);
   const [preview, setPreview] = useState(false);
+  // «سوبر عنوان»: off, open (chat sheet), or peek (a bar above the tools that brings the chat back).
+  const [assistant, setAssistant] = useState<'off' | 'open' | 'peek'>('off');
   const [panel, setPanel] = useState<Panel | null>(null);
   const [templateControls, setTemplateControls] = useState<HTMLDivElement | null>(null);
   const [panelClosing, setPanelClosing] = useState(false);
@@ -261,13 +264,14 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
   };
 
   if (loadingPage) return <div className="inline-editor__loading" role="status"><Loader2 className="animate-spin" />جارٍ تحميل الصفحة…</div>;
-  return <div ref={workspace} className={`inline-editor${preview ? ' is-preview' : ''}${hasEdits ? ' is-editing' : ''}${panel && !panelClosing ? ' has-panel' : ''}${expanded ? ' is-panel-expanded' : ''}`} dir="rtl" data-panel={panel ?? undefined} style={{ '--inline-tint': pageData.theme.background } as React.CSSProperties} onKeyDown={event => { if (panel && !discardOpen && event.key === 'Escape') { event.preventDefault(); void close(); } }}>
+  return <div ref={workspace} className={`inline-editor${preview ? ' is-preview' : ''}${hasEdits ? ' is-editing' : ''}${panel && !panelClosing ? ' has-panel' : ''}${expanded ? ' is-panel-expanded' : ''}${assistant === 'peek' ? ' has-assistant-peek' : ''}`} dir="rtl" data-panel={panel ?? undefined} style={{ '--inline-tint': pageData.theme.background } as React.CSSProperties} onKeyDown={event => { if (panel && !discardOpen && event.key === 'Escape') { event.preventDefault(); void close(); } }}>
     <header className="inline-editor__toolbar">
       <div className="inline-editor__tools">
         {onBack && <button type="button" aria-label="العودة" disabled={hasEdits || saving || mediaBusy} onClick={() => void leave(onBack, true)}><ChevronRight size={20} /></button>}
         <h1 className="sr-only">{preview ? 'معاينة' : 'محرر الصفحة'}</h1>
         {!preview && <button type="button" className="inline-editor__preview-action" disabled={saving || mediaBusy} onClick={() => void leave(() => { setPreview(true); setPanel(null); })}><Eye size={18} aria-hidden="true" />معاينة</button>}
       </div>
+      {!preview && assistant !== 'open' && <AssistantBubble compact={hasEdits} onOpen={() => { setPanel(null); setAssistant('open'); }} />}
       <div className="inline-editor__tools">
         
         {preview && <button type="button" aria-label="تحرير الصفحة" onClick={() => setPreview(false)}><Pencil size={18} />تحرير</button>}
@@ -278,7 +282,10 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
         {hasEdits ? <>
           <button type="button" className="inline-editor__cancel" disabled={saving || mediaBusy} onClick={() => { setError(''); setDiscardOpen(true); }}>إلغاء</button>
           <button type="button" className="inline-editor__save" disabled={saving || conflict || mediaBusy} onClick={() => void persist().catch(problem => setError(problem instanceof Error ? problem.message : 'تعذر الحفظ. حاول مجددًا.'))}>{saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}<span>حفظ</span></button>
-        </> : onContinue && <button type="button" className="inline-editor__save" disabled={saving || loadingPage || conflict || mediaBusy} onClick={() => void finish()}><span>{continueLabel.includes('حفظ') ? 'التالي' : continueLabel}</span>{saving ? <Loader2 size={18} className="animate-spin" /> : <ChevronLeft size={18} aria-hidden="true" />}</button>}
+        </> : account?.pageStatus === 'published' && !localOnly && (!savedDraftData || JSON.stringify(savedDraftData) === JSON.stringify(savedPageData))
+          // Note 99: nothing new to publish, so a quiet status instead of a button.
+          ? <span className="inline-editor__published" role="status"><Check size={18} aria-hidden="true" />منشور</span>
+          : onContinue && <button type="button" className="inline-editor__save" disabled={saving || loadingPage || conflict || mediaBusy} onClick={() => void finish()}><span>{continueLabel.includes('حفظ') ? 'التالي' : continueLabel}</span>{saving ? <Loader2 size={18} className="animate-spin" /> : <ChevronLeft size={18} aria-hidden="true" />}</button>}
 
       </div>
     </header>
@@ -298,7 +305,8 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     </div>
     {savedFlash && <p className="inline-editor__toast" role="status"><Check size={17} aria-hidden="true" />تم الحفظ</p>}
     {hint && !preview && !panel && <button type="button" className="inline-editor__hint" onClick={dismissHint}>اضغط أي عنصر في صفحتك لتعديله<X size={15} aria-hidden="true" /></button>}
-    {!preview && <footer className="inline-editor__dock">
+    {assistant !== 'off' && !preview && <EditorAssistant open={assistant === 'open'} onOpen={() => { setPanel(null); setAssistant('open'); }} onMinimize={() => setAssistant('peek')} onEnd={() => setAssistant('off')} />}
+    {!preview && assistant !== 'open' && <footer className="inline-editor__dock">
       <nav className="inline-editor__design-tools" aria-label="أدوات الهوية">
         {designTools.map(({ id, label, Icon }) => <button type="button" key={id} aria-haspopup="dialog" onClick={() => open(id)}>
           <span className={`inline-editor__tool-art inline-editor__tool-art--${id}`} aria-hidden="true" >
@@ -324,14 +332,13 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
           {panel === 'image' && <MobileHeaderEditor logoZoomOut logoBanner essentials onBusyChange={mediaState} />}
           {panel === 'customize' && <div className="inline-editor__customize">{[
             { id: 'wallpaper' as const, label: 'الخلفية', Icon: Image }, { id: 'fonts' as const, label: 'الخطوط', Icon: Type }, { id: 'colors' as const, label: 'الألوان', Icon: Palette }, { id: 'buttons' as const, label: 'الأزرار', Icon: Settings2 }, { id: 'image' as const, label: 'الصورة والهوية', Icon: Pencil }, { id: 'templates' as const, label: 'الثيمات', Icon: Layers },
-          ] .map(item => <button key={item.id} type="button" onClick={() => open(item.id)}><item.Icon size={23} />{item.label}</button>)}{<button type="button" className="inline-editor__preview-toggle" aria-label={preview ? 'تحرير الصفحة' : 'معاينة'} aria-pressed={preview} onClick={() => void leave(() => { setPreview(!preview); setPanel(null); })}>{preview ? <Pencil size={18} /> : <Eye size={18} />}<span>{preview ? 'تحرير' : 'معاينة'}</span></button>}<button type="button" onClick={() => void leave(onAdvanced)}><Settings2 size={23} />المصمم المتقدم</button></div>}
+          ] .map(item => <button key={item.id} type="button" onClick={() => open(item.id)}><item.Icon size={23} />{item.label}</button>)}{<button type="button" className="inline-editor__preview-toggle" aria-label={preview ? 'تحرير الصفحة' : 'معاينة'} aria-pressed={preview} onClick={() => void leave(() => { setPreview(!preview); setPanel(null); })}>{preview ? <Pencil size={18} /> : <Eye size={18} />}<span>{preview ? 'تحرير' : 'معاينة'}</span></button>}</div>}
           {panel === 'wallpaper' && <BackgroundSettings onBusyChange={mediaState} />}
-          {panel === 'style' && <><StyleEditor onBusyChange={mediaState} embedded /><div className="inline-editor__customize"><button type="button" onClick={() => void leave(() => { setPreview(true); setPanel(null); })}><Eye size={20} />معاينة الصفحة</button><button type="button" onClick={() => void leave(onAdvanced)}><Settings2 size={20} />المصمم المتقدم</button></div></>}
+          {panel === 'style' && <><StyleEditor onBusyChange={mediaState} embedded /><div className="inline-editor__customize"><button type="button" onClick={() => void leave(() => { setPreview(true); setPanel(null); })}><Eye size={20} />معاينة الصفحة</button></div></>}
           {(panel === 'sharing' || panel === 'settings') && localOnly && <PrelaunchTools kind={panel} needsSave={hasEdits} busy={continuing || saving} disabled={!onContinue || conflict || loadingPage || mediaBusy} onContinue={() => void finish(true)} />}
           {(panel === 'settings' || panel === 'sharing') && !localOnly && (panel === 'sharing' ? <SharingPanel username={pageData.username} /> : <AccountPanel />)}
-          {panel === 'settings' && <button type="button" className="inline-editor__advanced-row" onClick={() => void leave(onAdvanced)}><Settings2 size={20} aria-hidden="true" /><span><b>المصمم المتقدم</b><small>كل خيارات التصميم في شاشة واحدة</small></span></button>}
           {(panel === 'fonts' || panel === 'colors' || panel === 'buttons') && <StyleEditor key={panel} onBusyChange={mediaState} initialTab={panel === 'fonts' ? 'text' : panel} embedded single />}
-          {panel === 'templates' && (localOnly ? <CreationInlineTemplates controlsTarget={templateControls} onSearchOpen={() => setExpanded(true)} /> : <TemplateGallery />)}
+          {panel === 'templates' && <CreationInlineTemplates controlsTarget={templateControls} onSearchOpen={() => setExpanded(true)} />}
         </fieldset>
 
       </div>
@@ -344,4 +351,29 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
       <button type="button" autoFocus onClick={() => setDiscardOpen(false)}>متابعة التعديل</button>
     </dialog>
   </div>;
+}
+
+// «سوبر عنوان» as a WhatsApp-style speech bubble (owner, 13 Dec 2026). The
+// words change now and then; with unsaved edits the bar is crowded, so it
+// shrinks to the heart and typing dots and leaves room for «حفظ».
+const ASSISTANT_LINES = ['سوبر عنوان جاهز 💪', 'تبي أعدّل لك شي؟', 'قل لي وأنا أسويه', 'سوبر عنوان بين يديك'];
+// With unsaved edits the bar is tight, so short words take turns instead of the dots (owner, 13 Dec 2026).
+const COMPACT_LINES = ['سوبر', 'عنوان', 'معك', 'حياك', 'هنا', 'ياهوو', 'أنا هنا'];
+function AssistantBubble({ compact, onOpen }: { compact: boolean; onOpen: () => void }) {
+  const [line, setLine] = useState(0);
+  useEffect(() => {
+    setLine(0);
+    const lines = compact ? COMPACT_LINES : ASSISTANT_LINES;
+    // The first change comes quickly so the eye is caught on arrival (owner, 13 Dec 2026), then every 6 s.
+    const next = () => setLine(index => (index + 1) % lines.length);
+    let timer = 0;
+    const first = window.setTimeout(() => { next(); timer = window.setInterval(next, compact ? 1600 : 6000); }, compact ? 1600 : 2200);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, [compact]);
+  return <button type="button" className={`inline-editor__assistant${compact ? ' is-compact' : ''}`} onClick={onOpen} aria-label="افتح سوبر عنوان">
+    <SuperOnwanIcon size={24} />
+    {compact
+      ? <span key={line} className="inline-editor__assistant-line">{COMPACT_LINES[line % COMPACT_LINES.length]}</span>
+      : <span key={line} className="inline-editor__assistant-line">{ASSISTANT_LINES[line % ASSISTANT_LINES.length]}</span>}
+  </button>;
 }

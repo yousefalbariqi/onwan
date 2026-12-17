@@ -9,7 +9,6 @@ import { BRAND_NAME, pageHost } from '../lib/site';
 
 // A real gateway will return checkoutUrl from the server. Until then, local
 // development gets a clearly-labelled journey to review the screens.
-const demoPaymentEnabled = import.meta.env.DEV || import.meta.env.VITE_DEMO_PAYMENT === 'true';
 
 type Quote = {
   plans: { plan: Plan; priceSar: number | null; discountPercent: number | null }[];
@@ -127,7 +126,8 @@ function LegacyPlanSelection() {
         }
 
         if (!response.cart) {
-          const available = response.plans.find(item => item.priceSar !== null);
+          let chosen: string | null = null; try { chosen = sessionStorage.getItem('onwan_chosen_plan'); } catch { /* No earlier choice. */ }
+          const available = response.plans.find(item => item.plan === chosen && item.priceSar !== null) ?? response.plans.find(item => item.priceSar !== null);
           if (available) setPlan(available.plan);
         }
 
@@ -210,12 +210,6 @@ function LegacyPlanSelection() {
     setNfc({ ...nfc, [key]: event.target.value });
 
   const handleSubmit = async () => {
-    // With no prices yet, the server creates a zero-value test cart on confirmation.
-    if (demoPaymentEnabled && !quote.partnerOffer && total === null) {
-      navigate(`/payment/demo?cart=TEST&total=0&plan=${plan}`);
-      return;
-    }
-
     try {
       setError('');
       setSubmitting(true);
@@ -241,13 +235,6 @@ function LegacyPlanSelection() {
 
       setSubmitted({ cartNumber: response.cartNumber, total: response.total });
 
-      if (demoPaymentEnabled) {
-        const paymentParams = new URLSearchParams({
-          cart: String(response.cartNumber),
-          total: String(response.total),
-        });
-        navigate(`/payment/demo?${paymentParams.toString()}`);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر إرسال السلة.');
     } finally {
@@ -420,8 +407,8 @@ function LegacyPlanSelection() {
                 </p>
               )}
 
-              <button onClick={handleSubmit} disabled={submitting || (!demoPaymentEnabled && (total === null || !nfcComplete || !domainValid))} className="mt-5 hidden min-h-[52px] w-full rounded-2xl bg-[#16A34A] text-[17px] font-bold text-white shadow-[0_6px_16px_rgba(52,199,89,0.3)] transition-transform active:scale-[0.98] disabled:opacity-50 lg:block" style={{ fontFamily: 'Cairo, sans-serif' }}>
-                {submitting ? 'لحظات…' : pendingCart ? 'تحديث السلة' : demoPaymentEnabled ? 'المتابعة إلى الدفع التجريبي' : 'المتابعة إلى الدفع'}
+              <button onClick={handleSubmit} disabled={submitting || (total === null || !nfcComplete || !domainValid)} className="mt-5 hidden min-h-[52px] w-full rounded-2xl bg-[#16A34A] text-[17px] font-bold text-white shadow-[0_6px_16px_rgba(52,199,89,0.3)] transition-transform active:scale-[0.98] disabled:opacity-50 lg:block" style={{ fontFamily: 'Cairo, sans-serif' }}>
+                {submitting ? 'لحظات…' : pendingCart ? 'تحديث السلة' : 'المتابعة إلى الدفع'}
               </button>
               <p className="mt-2 hidden text-center text-xs text-[#737373] lg:block">دفعة واحدة بالريال السعودي لكل ما في السلة.</p>
             </aside>
@@ -438,11 +425,11 @@ function LegacyPlanSelection() {
             </div>
             <button
               onClick={handleSubmit}
-              disabled={submitting || (!demoPaymentEnabled && (total === null || !nfcComplete || !domainValid))}
+              disabled={submitting || (total === null || !nfcComplete || !domainValid)}
               className="rounded-2xl bg-emerald-600 px-5 py-3 text-sm font-black text-white transition-all disabled:opacity-50"
               style={{ fontFamily: 'Cairo, sans-serif' }}
             >
-              {submitting ? 'لحظات...' : pendingCart ? 'تحديث السلة' : demoPaymentEnabled ? 'الدفع التجريبي' : 'المتابعة للدفع'}
+              {submitting ? 'لحظات...' : pendingCart ? 'تحديث السلة' : 'المتابعة للدفع'}
             </button>
           </div>
         </div>

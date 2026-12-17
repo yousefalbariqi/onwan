@@ -30,7 +30,7 @@
 .creation-start__main { display: flex; flex: 1; flex-direction: column; width: min(100%, 588px); margin: 22px auto 0; }
 .creation-start__intro { text-align: center; margin-bottom: 22px; }
 .creation-start__intro h1 { margin: 0; font-size: clamp(21px, 5.5vw, 30px); font-weight: 800; line-height: 1.6; letter-spacing: -.025em; }
-.creation-start__intro p { margin: 8px auto 0; font-size: 13px; line-height: 1.9; color: #737373; }
+.creation-start__intro p { margin: 2px auto 0; font-size: 13px; line-height: 1.9; color: #737373; }
 .creation-start__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: min(100%, 464px); margin-inline: auto; }
 .creation-start__choice:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; width: calc(50% - 6px); } /* Note 40 */
 .creation-start__choice {
@@ -67,7 +67,7 @@
    Safe-area padding is additional to the touch spacing, not a guessed toolbar height. */
 .creation-start__actions { width: min(100%, 464px); margin: auto auto 0; padding-top: 20px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .creation-start__continue { display: flex; justify-content: center; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 13px 16px; border: 0; border-radius: 100px; background: #111; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; transition: background-color .18s; }
-.creation-start__actions::before { content: ''; display: block; height: 1px; background: #e5e3df; margin-bottom: 16px; }
+
 .creation-start__continue:hover:not(:disabled) { background: #33342f; }
 .creation-start__continue:disabled { background: #e7e6e1; color: #737373; cursor: default; }
 .creation-start__hint { min-height: 24px; margin: 8px 0 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); text-align: center; font-size: 11px; line-height: 1.9; color: #737373; }
@@ -107,3 +107,9 @@
 .creation-start__continue { background: #FF6B2C; font-size: 16px; font-weight: 700; }
 .creation-start__continue:hover:not(:disabled) { background: #F25A18; }
 .creation-start__continue:disabled { background: #E7E7E7; color: #737373; }
+
+/* Note 69: one-row header — back, a single filling bar, logo. */
+.creation-start__bar { flex: 1; height: 6px; overflow: hidden; border-radius: 20px; background: #e6e5e0; }
+.creation-start__bar span { display: block; height: 100%; border-radius: inherit; background: var(--creation-accent, #FF6B2C); transition: width .3s ease; }
+.creation-start__header + .creation-start__main { margin-top: 28px; }
+.creation-email__header { margin-bottom: 32px; }

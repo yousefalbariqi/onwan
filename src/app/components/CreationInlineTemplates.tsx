@@ -1,10 +1,13 @@
+import './inlinePageEditor.css';
 import { usePageContext } from '../context/PageContext';
 import { useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { searchCreationTemplates } from '../lib/creationTemplateSearch';
 import { readCreationCategory, saveCreationCategory } from '../lib/creationStart';
-import { creationTemplates, saveTemplateChoice, templateGroup, TEMPLATE_GROUPS, type TemplateGroup } from '../lib/creationTemplates';
+import { creationTemplates, saveTemplateChoice, swatchBackground, templateGroup, TEMPLATE_GROUPS, type TemplateGroup } from '../lib/creationTemplates';
 import { ArrowRight, Check, ChevronDown, Dices, Search } from 'lucide-react';
+
+const SWATCH_FONTS: Record<string, string> = { amiri: 'Amiri, serif', kufi: "'Noto Kufi Arabic', sans-serif", readex: "'Readex Pro', sans-serif", tajawal: 'Tajawal, sans-serif', messiri: "'El Messiri', sans-serif", almarai: 'Almarai, sans-serif' };
 
 export function CreationInlineTemplates({ onSearchOpen, controlsTarget }: { onSearchOpen?: () => void; controlsTarget?: HTMLElement | null }) {
   const { pageData, applyDesign } = usePageContext();
@@ -41,7 +44,7 @@ export function CreationInlineTemplates({ onSearchOpen, controlsTarget }: { onSe
     {searchOpen && <p className="sr-only" role="status" aria-live="polite">{results.length} تصاميم مطابقة</p>}
     {!searchOpen && <button type="button" className="inline-editor__shuffle" onClick={shuffle}><Dices size={20} aria-hidden="true" />جرّب ثيمًا عشوائيًا</button>}
     <div className="inline-editor__templates">{results.map(template => <button type="button" key={template.id} aria-label={`تطبيق ثيم ${template.name}`} aria-pressed={pageData.theme.id === template.design.theme.id} onClick={() => applyTemplate(template)} className="inline-editor__template">
-    <span className="inline-editor__swatch" aria-hidden="true" style={{ background: template.design.wallpaper.value, color: template.design.theme.textColor, fontFamily: template.design.typography.font === 'amiri' ? 'Amiri, serif' : 'Cairo, sans-serif' }}>
+    <span className="inline-editor__swatch" aria-hidden="true" style={{ background: swatchBackground(template.design), color: template.design.theme.textColor, fontFamily: SWATCH_FONTS[template.design.typography.font] ?? 'Cairo, sans-serif' }}>
       <span>أب</span><i style={{ background: template.design.buttonStyle.border ? 'transparent' : template.design.theme.buttonColor, borderRadius: template.design.buttonStyle.shape === 'pill' ? 999 : template.design.buttonStyle.shape === 'square' ? 0 : 12, border: template.design.buttonStyle.border ? '1px solid currentColor' : 'none' }} />
       {pageData.theme.id === template.design.theme.id && <b><Check size={13} /></b>}
     </span><span>{template.name}</span>

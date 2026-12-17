@@ -58,8 +58,8 @@ export const MAX_LINKS = 30;
 // data URLs; the real storage backend and its limits are pending decision P-02.
 const ALLOWED_FILE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'];
 
-// The contact card (VCF, SHARE-02) carries the phone and email the account
-// signed up with (owner decision, 15 Oct 2026); pages.contact_* are no longer read.
+// Account contact details are private to the owner/staff view. Public contact
+// cards use only the contact links the customer explicitly adds to the page.
 const PAGE_COLUMNS = `
   p.id,
   p.user_id,
@@ -80,6 +80,11 @@ const PAGE_COLUMNS = `
   p.suspension_message,
   u.username
 `;
+
+// Do not fetch registration contact details for a visitor response.
+const PUBLIC_PAGE_COLUMNS = PAGE_COLUMNS
+  .replace('owner.phone as contact_phone', 'null as contact_phone')
+  .replace('owner.email as contact_email', 'null as contact_email');
 
 const LINK_COLUMNS = `
   id,
@@ -218,7 +223,7 @@ export type PublicPageResult =
 export async function getPublicPageByUsername(username: string): Promise<PublicPageResult | null> {
   const pageResult = await pool.query<PageRecord>(
     `
-      select ${PAGE_COLUMNS}
+      select ${PUBLIC_PAGE_COLUMNS}
       from usernames u
       join pages p on p.user_id = u.user_id
       join users owner on owner.id = u.user_id
@@ -332,6 +337,8 @@ function validateImageValue(value: unknown, label: string) {
   // The creation gallery's placeholder is not a user-uploaded logo.
   // Older saved drafts may still carry it; an actual profile image is optional.
   if (image === '/template-samples/mark.svg') return '';
+  // The ready themes' own background photos, shipped with the site.
+  if (/^\/theme-photos\/[a-z-]{1,40}\.webp$/.test(image)) return image;
 
   if (image && !(mediaMime(image).startsWith('image/') || /^(data:image\/(png|jpeg|webp|gif);base64,|https:\/\/)/i.test(image))) {
     throw new HttpError(400, `${label} يجب أن تكون صورة (PNG أو JPG أو WebP أو GIF).`);
@@ -817,8 +824,8 @@ function mapPage(page: PageRecord, links: LinkRecord[], includeHidden = true) {
     profileImage: page.profile_image_url || '',
     name: page.display_name || '',
     bio: page.bio || '',
-    contactPhone: page.contact_phone || '',
-    contactEmail: page.contact_email || '',
+    contactPhone: includeHidden ? page.contact_phone || '' : '',
+    contactEmail: includeHidden ? page.contact_email || '' : '',
     translations: page.translations_json || {},
     links: (includeHidden ? arrangeSections : visibleSectionItems)(links.map((link) => ({
       id: link.id,

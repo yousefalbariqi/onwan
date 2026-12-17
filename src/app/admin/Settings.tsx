@@ -1,3 +1,5 @@
+import { Section, Tile } from './DataView';
+import { Tag, Ticket } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { StaffMember, adminCall } from './adminApi';
 import { Badge, Button, Card, Empty, ErrorNote, Field, PLAN_NAMES, formatDate, inputClass, useAction, useLoad } from './ui';
@@ -16,7 +18,7 @@ export function Prices({ isManager }: { isManager: boolean }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   return (
-    <Card title="أسعار الاشتراك">
+    <Tile icon={Tag} title="أسعار الاشتراك" summary="الشهري والسنوي والخصم العام">
       <ErrorNote message={error || action.error} />
       <ul className="divide-y divide-gray-100">
         {data?.plans.map(({ plan, priceSar, discountPercent }) => (
@@ -67,7 +69,7 @@ export function Prices({ isManager }: { isManager: boolean }) {
       </ul>
       {!isManager && <p className="mt-2 text-xs text-gray-500">تعديل الأسعار للمدير فقط.</p>}
       {isManager && <p className="mt-2 text-xs text-gray-500">الخصم العام يُطبَّق على السلة حتى توقفه يدويًا، ثم يُطبَّق كود الخصم على المبلغ المتبقي.</p>}
-    </Card>
+    </Tile>
   );
 }
 
@@ -82,7 +84,7 @@ export function StaffAdmin({ me }: { me: StaffMember }) {
     action.run(() => adminCall('staff.update', { id, ...changes }));
 
   return (
-    <Card title="الموظفون والصلاحيات">
+    <Section title="الموظفون والصلاحيات">
       <ErrorNote message={error || action.error} />
 
       <ul className="divide-y divide-gray-100">
@@ -91,7 +93,7 @@ export function StaffAdmin({ me }: { me: StaffMember }) {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="font-semibold">{member.name}</span>{' '}
-                <Badge tone={member.role === 'manager' ? 'green' : 'gray'}>{member.role === 'manager' ? 'مدير' : 'موظف'}</Badge>{' '}
+                <Badge tone={member.role === 'manager' ? 'green' : 'gray'}>{member.title || (member.role === 'manager' ? 'مدير' : 'موظف')}</Badge>{' '}
                 {!member.isActive && <Badge tone="red">موقوف</Badge>}
                 <div className="text-xs text-gray-500" dir="ltr">{member.email}</div>
               </div>
@@ -104,6 +106,18 @@ export function StaffAdmin({ me }: { me: StaffMember }) {
                   }}
                 >
                   كلمة مرور جديدة
+                </Button>
+                <Button
+                  disabled={action.busy}
+                  onClick={() => {
+                    const title = window.prompt(`المسمّى الوظيفي لـ ${member.name} (يظهر بدل «مدير» أو «موظف»؛ اتركه فارغًا لإزالته):`, member.title ?? '');
+                    if (title === null) return;
+                    const welcome = window.prompt('رسالة الترحيب التي تظهر له في «الرئيسية» كل مرة يدخل (اتركها فارغة لإزالتها):', member.welcome ?? '');
+                    if (welcome === null) return;
+                    update(member.id, { title, welcome });
+                  }}
+                >
+                  المسمّى والترحيب
                 </Button>
                 {member.id !== me.id && (
                   <Button disabled={action.busy} onClick={() => update(member.id, { isActive: !member.isActive })}>
@@ -162,7 +176,7 @@ export function StaffAdmin({ me }: { me: StaffMember }) {
           أي موظف مفعّل يدير المحتوى والعملاء والاشتراكات والطلبات والبلاغات والحظر. فك الحظر والحذف النهائي والأسعار والموظفون وسجل العمليات للمدير فقط.
         </p>
       </div>
-    </Card>
+    </Section>
   );
 }
 
@@ -172,7 +186,7 @@ export function AuditLog() {
   const { data, error } = useLoad(load);
 
   return (
-    <Card title="سجل عمليات النظام">
+    <Section title="سجل عمليات النظام">
       <ErrorNote message={error} />
       {data?.entries.length === 0 && <Empty>لا توجد عمليات.</Empty>}
       <div className="overflow-x-auto">
@@ -192,7 +206,7 @@ export function AuditLog() {
           </tbody>
         </table>
       </div>
-    </Card>
+    </Section>
   );
 }
 
@@ -204,7 +218,7 @@ export function DiscountCodes() {
   const [form, setForm] = useState({ code: '', kind: 'percent', value: '', maxUses: '', expiresAt: '' });
 
   return (
-    <Card title="أكواد الخصم">
+    <Tile icon={Ticket} title="أكواد الخصم" summary="إنشاء الأكواد وإيقافها">
       <ErrorNote message={error || action.error} />
       {data?.codes.length === 0 && <Empty>لا توجد أكواد.</Empty>}
       <ul className="divide-y divide-gray-100">
@@ -261,6 +275,6 @@ export function DiscountCodes() {
         </Button>
         <p className="mt-2 text-xs text-gray-500">الكود يُخصم من سعر الاشتراك في سلة التسجيل فقط (لا «صمّم لي» ولا NFC)، مرة واحدة لكل عميل، ويُحتسب الاستخدام عند تأكيد الدفع.</p>
       </div>
-    </Card>
+    </Tile>
   );
 }

@@ -1,0 +1,359 @@
+/* Side test screen: signup as a chat under the live phone (10 Dec 2026). */
+.creation-chat {
+  --ease: cubic-bezier(.32, .72, 0, 1);
+  position: fixed; inset-inline: 0; top: var(--chat-top, 0); height: var(--chat-height, 100dvh);
+  display: flex; flex-direction: column; overflow: hidden; background: #f3f2ee;
+  font-family: inherit; transition: height .3s cubic-bezier(.25, .9, .3, 1);
+}
+/* The phone shows down to the name; the sheet covers the rest of it. */
+.creation-chat__stage { position: relative; flex: 0 0 auto; height: 34%; min-height: 150px; display: flex; justify-content: center; padding-top: max(14px, env(safe-area-inset-top)); transition: height .32s var(--ease), min-height .32s var(--ease); }
+.creation-chat__phone { width: min(260px, 62vw); transform-origin: top center; transition: transform .3s cubic-bezier(.25, .9, .3, 1); }
+.creation-chat__stage { transition: height .3s cubic-bezier(.25, .9, .3, 1), min-height .3s cubic-bezier(.25, .9, .3, 1), opacity .24s var(--ease); }
+/* While typing the phone slides away and the chat takes the screen (owner, 10 Dec 2026). */
+.creation-chat.is-keyboard .creation-chat__stage { height: calc(env(safe-area-inset-top) + 18px); min-height: 0; opacity: 0; pointer-events: none; }
+.creation-chat.is-keyboard .creation-chat__phone { transform: translateY(-110%); }
+/* The bio is the exception: it shows under the name as it is typed, so the phone only shrinks. */
+.creation-chat.is-keyboard.is-bio .creation-chat__stage { height: calc(env(safe-area-inset-top) + 128px); opacity: 1; }
+.creation-chat.is-keyboard.is-bio .creation-chat__phone { transform: translateY(-14px) scale(.62); }
+
+.creation-chat__sheet { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: -18px; background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -10px 30px rgba(25, 22, 15, .1); padding-bottom: env(safe-area-inset-bottom); }
+.creation-chat.is-keyboard .creation-chat__sheet { padding-bottom: 0; }
+.creation-chat__messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 22px 18px 10px; overscroll-behavior: contain; }
+.creation-chat__bubble { margin: 0; max-width: 82%; padding: 10px 14px; border-radius: 20px; font-size: 16px; line-height: 1.5; animation: creation-chat-in .28s var(--ease, ease) both; }
+.creation-chat__bubble.is-bot { align-self: flex-start; background: #f3f2ee; color: #1b1a17; border-start-start-radius: 6px; font-weight: 600; }
+.creation-chat__bubble.is-me { align-self: flex-end; background: #ff6b2c; color: #fff; border-start-end-radius: 6px; }
+@keyframes creation-chat-in { from { opacity: 0; transform: translateY(8px); } }
+
+.creation-chat__chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 18px 10px; scrollbar-width: none; }
+.creation-chat__chips::-webkit-scrollbar { display: none; }
+.creation-chat__chips button { flex: 0 0 auto; padding: 9px 16px; border-radius: 999px; border: 1.5px solid #ff6b2c; color: #ff6b2c; background: #fff; font-size: 15px; font-weight: 700; }
+.creation-chat__chips button:active { background: #fff3ec; }
+
+.creation-chat__input { display: flex; align-items: center; gap: 8px; padding: 6px 14px 12px; }
+/* Plain like WhatsApp's bar: white on white, a hairline edge, no colour on focus. */
+.creation-chat__input input { flex: 1; min-width: 0; height: 46px; padding: 0 16px; border-radius: 999px; border: 1px solid #e6e3dc; background: #fff; font-size: 16px; outline: none; box-shadow: none; }
+.creation-chat__input button { order: -1; flex: 0 0 auto; width: 0; height: 44px; margin-inline-end: -8px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: #ff6b2c; color: #fff; opacity: 0; transform: scale(.6); transition: width .22s var(--ease), margin .22s var(--ease), opacity .18s, transform .22s var(--ease); }
+.creation-chat__input button.is-ready { width: 44px; margin-inline-end: 0; opacity: 1; transform: none; }
+/* The arrow points the way the message goes, as WhatsApp draws it in Arabic. */
+.creation-chat__input button svg { transform: scaleX(1); }
+
+/* Picture choices in the chat (owner sketch, 10 Dec 2026): wide rows, picture
+   on the left, label on the right, and no keyboard until it is needed. */
+.creation-chat__cards { align-self: flex-start; width: min(82%, 300px); display: flex; flex-direction: column; gap: 8px; margin-top: 4px; animation: creation-chat-in .3s var(--ease) both; }
+.creation-chat__cards button { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; padding: 6px 16px 6px 6px; border-radius: 18px; border: 1.5px solid #e6e3dc; background: #fff; font-size: 16px; font-weight: 700; color: #1b1a17; text-align: start; transition: transform .15s, border-color .15s; }
+.creation-chat__cards button:active { transform: scale(.98); border-color: #ff6b2c; background: #fff7f2; }
+.creation-chat__art { flex: 0 0 auto; width: 76px; height: 52px; border-radius: 13px; overflow: hidden; display: grid; }
+.creation-chat__art > * { width: 100%; height: 100%; }
+.creation-chat__chips button.is-other { border-color: #e6e3dc; color: #4a463e; }
+/* The bar folds away when there is nothing to type, and opens with the keyboard. */
+.creation-chat__input { max-height: 70px; transition: max-height .28s var(--ease), opacity .2s, padding .28s var(--ease); }
+.creation-chat__input.is-hidden { max-height: 0; opacity: 0; padding-block: 0; overflow: hidden; pointer-events: none; }
+
+/* «يكتب…»: three dots bouncing in turn, as in WhatsApp. */
+.creation-chat__dots { display: inline-flex; gap: 5px; align-items: center; padding: 14px 16px; }
+.creation-chat__dots span { width: 7px; height: 7px; border-radius: 50%; background: #9b968c; animation: creation-chat-dot 1s infinite ease-in-out; }
+.creation-chat__dots span:nth-child(2) { animation-delay: .15s; }
+.creation-chat__dots span:nth-child(3) { animation-delay: .3s; }
+@keyframes creation-chat-dot { 0%, 60%, 100% { opacity: .35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-4px); } }
+
+/* A small orange tag beside the phone pointing at the name spot. */
+.creation-chat__pointer { position: absolute; z-index: 1; top: calc(max(14px, env(safe-area-inset-top)) + 118px); right: 6px; padding: 7px 12px 7px 10px; border-radius: 0 12px 12px 0; background: #ff6b2c; color: #fff; font-size: 13px; font-weight: 700; animation: creation-chat-in .3s var(--ease) both, creation-chat-nudge 1.6s ease-in-out .4s infinite; }
+.creation-chat__pointer::before { content: ''; position: absolute; right: 100%; top: 0; border-block: 15.5px solid transparent; border-right: 12px solid #ff6b2c; }
+@keyframes creation-chat-nudge { 50% { transform: translateX(-4px); } }
+/* With the keyboard open the phone shrinks; the tag follows the name. */
+.creation-chat.is-keyboard .creation-chat__pointer { opacity: 0; pointer-events: none; }
+.creation-chat__pointer.is-bio { top: calc(max(14px, env(safe-area-inset-top)) + 140px); }
+/* Writing the name or bio: the phone only shrinks (owner, 10 Dec 2026), so the tag stays on the bio line. */
+.creation-chat.is-keyboard.is-bio .creation-chat__pointer.is-bio { opacity: 1; top: calc(env(safe-area-inset-top) + 78px); right: calc(50% - 140px); }
+/* No side scrollbar: the chat scrolls like WhatsApp's. */
+.creation-chat__messages { scrollbar-width: none; }
+.creation-chat__messages::-webkit-scrollbar { display: none; }
+/* Photo step: one tap opens the iPhone's photo/camera picker. */
+/* Photo card (owner's design, 10 Dec 2026): camera circle, title, one line, skip inside. */
+.creation-chat__upload { align-self: flex-start; width: min(86%, 310px); margin-top: 4px; padding: 16px 14px 6px; border-radius: 20px; border: 1.5px solid #e6e3dc; background: #fff; text-align: center; animation: creation-chat-in .3s var(--ease) both; }
+.creation-chat__upload label { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+.creation-chat__upload label:active .creation-chat__upload-icon { transform: scale(.95); }
+.creation-chat__upload-icon { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: #ff6b2c; color: #fff; box-shadow: 0 6px 16px rgba(255,107,44,.3); transition: transform .15s; }
+.creation-chat__upload b { font-size: 17px; color: #1b1a17; }
+.creation-chat__upload small { font-size: 13px; line-height: 1.5; color: #7a756c; }
+.creation-chat__upload button { margin-top: 4px; padding: 10px 18px; font-size: 15px; font-weight: 700; color: #1b1a17; background: none; }
+.creation-chat__photo { width: 120px; height: 120px; padding: 0; object-fit: cover; }
+/* Room under the last message so the latest answer can rise to the top. */
+.creation-chat__messages { position: relative; }
+.creation-chat__room { flex: 0 0 auto; }
+/* «تخطَّ» as a soft rounded square rather than a pill (owner, 10 Dec 2026). */
+.creation-chat__chips button { border-radius: 12px; }
+/* The choice row and the bar keep their height; only the messages give way. */
+.creation-chat__chips, .creation-chat__input { flex-shrink: 0; }
+/* The orange line says where to tap; «تخطي» steps aside to the far left corner. */
+.creation-chat__upload { position: relative; padding-bottom: 14px; }
+.creation-chat__upload-cta { margin-top: 2px; padding: 6px 12px; font-size: 15px; font-weight: 700; color: #ff6b2c; }
+.creation-chat__upload button { position: absolute; top: 8px; left: 8px; margin: 0; padding: 6px 10px; font-size: 14px; font-weight: 600; color: #8a857b; }
+/* Bio step (owner's design): actions right under the question, cards for the text. */
+.creation-chat__bio-actions { align-self: flex-start; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 2px; animation: creation-chat-in .3s var(--ease) both; }
+.creation-chat__bio-actions button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 4px; font-size: 15px; font-weight: 700; color: #1b1a17; background: none; }
+.creation-chat__bio-actions button.is-pill { padding: 8px 16px; border-radius: 999px; border: 1.5px solid #e6e3dc; background: #fff; }
+.creation-chat__bio-actions button.is-pill:active { border-color: #ff6b2c; background: #fff7f2; }
+.creation-chat__bio-actions svg { color: #ff6b2c; }
+.creation-chat__bio-card { align-self: stretch; margin-top: 4px; padding: 16px; border-radius: 20px; border: 1.5px solid #e6e3dc; background: #fff; display: flex; flex-direction: column; gap: 12px; animation: creation-chat-in .3s var(--ease) both; }
+.creation-chat__bio-card h4 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 16px; color: #1b1a17; }
+.creation-chat__bio-card h4 svg { color: #ff6b2c; }
+.creation-chat__bio-card p { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.6; color: #1b1a17; }
+.creation-chat__bio-card .creation-chat__bio-actions { margin: 0; }
+.creation-chat__bio-go { width: 100%; height: 50px; border-radius: 999px; background: #1b1a17; color: #fff; font-size: 16px; font-weight: 700; }
+.creation-chat__bio-back { padding: 6px; font-size: 15px; font-weight: 700; color: #1b1a17; background: none; }
+.creation-chat__input { position: relative; }
+.creation-chat__count { position: absolute; top: -14px; left: 26px; font-size: 11px; font-weight: 600; color: #9b968c; }
+.creation-chat__count.is-near { color: #c2410c; }
+/* Links step: four-way menu, account grid, one card for every account. */
+.creation-chat__menu { align-self: stretch; display: flex; flex-direction: column; gap: 10px; margin-top: 4px; animation: creation-chat-in .3s var(--ease) both; }
+.creation-chat__menu-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.creation-chat__menu-grid button, .creation-chat__platforms button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; border-radius: 18px; border: 1.5px solid #e6e3dc; background: #fff; font-size: 16px; font-weight: 700; color: #1b1a17; transition: transform .15s, border-color .15s; }
+.creation-chat__menu-grid button:active, .creation-chat__platforms button:active { transform: scale(.97); }
+.creation-chat__menu-skip { display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; border-radius: 999px; border: 1.5px solid #e6e3dc; background: #fff; font-size: 16px; font-weight: 700; color: #1b1a17; }
+.creation-chat__platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.creation-chat__platforms button { min-height: 84px; gap: 6px; font-size: 14px; }
+.creation-chat__platforms button.is-on { border: 2px solid #ff6b2c; background: #fff7f2; }
+.creation-chat__bio-go:disabled { opacity: .35; }
+.creation-chat__accounts label { display: flex; flex-direction: column; gap: 6px; }
+.creation-chat__account-name { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; color: #1b1a17; }
+.creation-chat__account-field { display: flex; align-items: center; height: 50px; padding: 0 16px; border-radius: 999px; border: 1.5px solid #e6e3dc; background: #fff; direction: ltr; }
+.creation-chat__account-field:focus-within { border-color: #1b1a17; }
+.creation-chat__account-field i { font-style: normal; color: #9b968c; margin-right: 2px; }
+.creation-chat__account-field input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; font-size: 16px; }
+.creation-chat__accounts label.is-wrong .creation-chat__account-field { border-color: #c2410c; }
+.creation-chat__accounts small { font-size: 13px; color: #c2410c; }
+.creation-chat__bubble { white-space: pre-line; }
+
+/* External link fix card and attachment errors */
+.creation-chat__url { margin: 4px 0 6px; padding: 12px 14px; border-radius: 14px; background: #f4f2ee; font-size: 15px; word-break: break-all; text-align: left; }
+.creation-chat__note { display: block; margin-bottom: 12px; color: #8a8580; font-size: 13px; }
+.creation-chat__error { color: #b42318 !important; }
+
+/* Looks step: the phone grows so the buttons and background show; the tiles sit in the chat. */
+.creation-chat.is-themes .creation-chat__stage { height: 50%; }
+.creation-chat__themes { --onwan-accent: #ff6b2c; display: grid; gap: 14px; margin-top: 4px; }
+.creation-chat__themes-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.creation-chat__themes .creation-themes__thumbnail { border-radius: 14px; }
+.creation-chat__themes .creation-themes__swatch.is-mini { border-radius: 10px; }
+.creation-chat__dock { padding: 8px 14px 12px; border-top: 1px solid #f0eee8; background: #fff; }
+.creation-chat__dock .creation-chat__bio-go:disabled { background: #d9d6cf; color: #fff; }
+.creation-chat__look-extra .creation-themes__swatch.is-mini { justify-content: center; gap: 6px; background: #f3f2ee; color: #55524b; }
+.creation-chat__look-extra strong { font-size: 20px; font-weight: 800; color: #1b1a17; }
+.creation-chat__look-extra b { font-size: 11px; font-weight: 700; text-align: center; line-height: 1.4; }
+.creation-chat.is-keyboard.is-bio .creation-chat__pointer:not(.is-bio) { opacity: 1; top: calc(env(safe-area-inset-top) + 62px); right: calc(50% - 140px); }
+.creation-chat__later { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 8px; color: #77736a; font-size: 13px; font-weight: 600; }
+.creation-chat__code { gap: 12px; }
+.creation-chat__code-row { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #55524b; }
+.creation-chat__code-row button:disabled { color: #a8a49b; }
+.creation-chat__link-btn { display: grid; place-items: center; text-decoration: none; }
+
+/* Link step */
+.creation-chat__slug-box { display: flex; align-items: center; gap: 2px; padding: 0 14px; height: 50px; border: 1.5px solid #e4e0db; border-radius: 14px; background: #fff; font-size: 16px; }
+.creation-chat__slug-box[data-state='ok'] { border-color: #2e9e6a; }
+.creation-chat__slug-box[data-state='bad'] { border-color: #d64545; }
+.creation-chat__slug-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; text-align: left; }
+.creation-chat__slug-box span { color: #8a847d; }
+.creation-chat__slug-example { margin: 8px 2px 0; font-size: 12.5px; color: #8a847d; }
+.creation-chat__slug-status { margin: 6px 2px 10px; font-size: 13px; color: #6b665f; }
+.creation-chat__slug-status.is-ok { color: #2e9e6a; }
+.creation-chat__slug-status.is-bad { color: #d64545; }
+.creation-chat__slug-options { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.creation-chat__slug-options button { padding: 6px 12px; border: 1px solid #e4e0db; border-radius: 999px; background: #fff; font-size: 13px; }
+
+/* Plan step */
+.creation-chat__plans { text-align: center; }
+.creation-chat__offer-icon { display: block; margin: 4px auto 8px; }
+.creation-chat__offer-icon.is-gold { color: #c9a14a; }
+.creation-chat__offer-icon.is-blue { color: #5b86d6; }
+.creation-chat__offer-icon.is-green { color: #2f6f3a; }
+.creation-chat__plans h4 { margin: 0; font-size: 20px; font-weight: 900; }
+.creation-chat__plans-sub { margin: 4px 0 12px; font-size: 13px; color: #737373; }
+.creation-chat__offers { display: grid; gap: 10px; }
+.creation-chat__offer { padding: 18px 16px; border: 1px solid #ece8e3; border-radius: 20px; background: #fff; }
+.creation-chat__offer p { margin: 6px 0 2px; font-size: 14.5px; font-weight: 600; }
+.creation-chat__offer small { display: block; margin-bottom: 12px; font-size: 12.5px; color: #8a847d; }
+.creation-chat__offer-big { display: block; margin: 8px 0 12px; font-size: 24px; font-weight: 900; }
+.creation-chat__offer-ghost { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; margin-top: 8px; border: 1.5px solid #e4e0db; border-radius: 999px; background: #fff; font: inherit; font-weight: 700; color: #262626; }
+.creation-chat__plans .creation-chat__bio-go { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.creation-chat__plans [role='radiogroup'] { display: grid; gap: 8px; margin-bottom: 12px; }
+.creation-chat__plan { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1.5px solid #e4e0db; border-radius: 16px; background: #fff; text-align: right; font: inherit; color: inherit; }
+.creation-chat__plan.is-on { border-color: #111; }
+.creation-chat__plan-dot { width: 22px; height: 22px; flex: none; margin-top: 2px; border: 1.5px solid #cfc9c2; border-radius: 50%; }
+.creation-chat__plan.is-on .creation-chat__plan-dot { border: 7px solid #111; }
+.creation-chat__plan-body { display: grid; gap: 2px; }
+.creation-chat__plan-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; }
+.creation-chat__plan-name em { font-style: normal; font-size: 11px; font-weight: 700; color: #15803d; background: #16a34a1f; padding: 2px 8px; border-radius: 999px; }
+.creation-chat__plan-price { font-size: 14px; font-weight: 800; }
+.creation-chat__plan-price strong { font-size: 26px; font-weight: 900; }
+.creation-chat__plan-price small { font-size: 12px; font-weight: 500; color: #737373; }
+.creation-chat__plan-note { font-size: 12.5px; color: #737373; }
+.creation-chat__plan-gift { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 13px; font-weight: 700; color: #2f6f3a; }
+.creation-chat__pay-row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 15px; font-weight: 700; }
+.creation-chat__pay-row.is-gift { margin-top: 6px; font-weight: 500; color: #2f6f3a; }
+.creation-chat__pay-total { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0; padding-top: 14px; border-top: 1px solid #ece8e3; font-weight: 800; }
+.creation-chat__pay-total strong { font-size: 26px; font-weight: 900; }
+.creation-chat__pay-safe { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 10px 0 0; font-size: 12.5px; color: #8a847d; }
+
+/* Link step: the frame turns into a phone browser's address screen and the
+   link types into it, like the owner's recording (11 Dec 2026). */
+.creation-chat__phone.is-browser { border-radius: 30px; overflow: hidden; background: #fff; box-shadow: 0 14px 40px rgba(25, 22, 15, .16); }
+.creation-chat__browser { position: relative; display: flex; flex-direction: column; height: 380px; padding: 22px 14px 12px; background: #fff; font-family: -apple-system, system-ui, sans-serif; }
+.creation-chat__browser-label { font-size: 11px; font-weight: 600; color: #8a8a8e; }
+.creation-chat__browser-row { display: flex; align-items: center; gap: 8px; margin: 8px -6px 0; padding: 9px 10px; border-radius: 12px; background: #efeff1; font-size: 13px; color: #111; }
+.creation-chat__browser-row svg { flex: none; }
+.creation-chat__browser-row span, .creation-chat__browser-field span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creation-chat__browser-bar { margin-top: auto; display: flex; align-items: center; gap: 6px; }
+.creation-chat__browser-field { flex: 1; min-width: 0; display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: 999px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.12); font-size: 12px; color: #111; }
+.creation-chat__browser-field b { margin-left: auto; padding-left: 6px; font-size: 10px; color: #111; }
+.creation-chat__browser-close { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; box-shadow: 0 1px 6px rgba(0,0,0,.12); font-size: 13px; }
+.creation-chat__browser-caret { flex: none; width: 1.5px; height: 15px; background: #0a84ff; animation: creation-chat-caret 1s steps(1) infinite; }
+@keyframes creation-chat-caret { 50% { opacity: 0; } }
+/* «Go»: a loading line runs under the address, then the page opens. */
+.creation-chat__browser-field { position: relative; overflow: hidden; }
+.creation-chat__browser-field.is-going::after { content: ''; position: absolute; left: 0; bottom: 0; height: 2.5px; width: 100%; background: #0a84ff; transform-origin: left; animation: creation-chat-load 1.1s cubic-bezier(.3,.6,.4,1) both; }
+.creation-chat__browser-field.is-going .creation-chat__browser-caret { display: none; }
+@keyframes creation-chat-load { from { transform: scaleX(0); } 70% { transform: scaleX(.85); } to { transform: scaleX(1); } }
+.creation-chat__phone.is-opening { animation: creation-chat-open .6s var(--ease, ease) both; }
+@keyframes creation-chat-open { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+/* The subscription card is the premium one: deep black with a gold edge that
+   breathes, next to the plain white free card (owner, 11 Dec 2026). */
+.creation-chat__offer.is-premium { position: relative; border: 1.5px solid #c9a14a; background: radial-gradient(120% 90% at 50% 0%, #2a2418 0%, #141210 55%, #0d0c0b 100%); color: #f6efe0; animation: creation-chat-pulse 2.4s ease-in-out infinite; }
+.creation-chat__offer.is-premium p { color: #d9cfbd; }
+.creation-chat__offer.is-premium .creation-chat__offer-big { background: linear-gradient(90deg, #e9c979, #fff1c9, #c9a14a); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.creation-chat__offer.is-premium .creation-chat__offer-icon { color: #e9c979; filter: drop-shadow(0 0 8px rgba(233, 201, 121, .55)); }
+.creation-chat__offer.is-premium .creation-chat__bio-go { background: linear-gradient(90deg, #c9a14a, #f0d58c, #c9a14a); color: #1a1408; font-weight: 800; }
+@keyframes creation-chat-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 161, 74, .45), 0 10px 26px rgba(20, 16, 8, .25); border-color: #c9a14a; }
+  50% { box-shadow: 0 0 0 7px rgba(201, 161, 74, 0), 0 10px 30px rgba(201, 161, 74, .3); border-color: #f0d58c; }
+}
+@media (prefers-reduced-motion: reduce) { .creation-chat__offer.is-premium { animation: none; } }
+
+/* Terms step: a quick tick, or «اقرأ» opens a sheet with the tick on top. */
+.creation-chat__tick { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.creation-chat__tick input { width: 22px; height: 22px; flex: none; accent-color: #ff6b2c; }
+.creation-chat__terms-read { margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: #c2410c; text-decoration: underline; text-underline-offset: 4px; }
+.creation-chat__sheet-back { position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; background: rgba(20, 18, 14, .4); animation: creation-chat-fade .2s ease both; }
+.creation-chat__legal { display: flex; flex-direction: column; width: 100%; max-height: 82dvh; padding: 10px 18px calc(14px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: #fff; animation: creation-chat-up .3s var(--ease, ease) both; }
+.creation-chat__legal-grab { align-self: center; width: 40px; height: 5px; margin-bottom: 12px; border-radius: 99px; background: #ddd8d1; }
+.creation-chat__tick.is-top { padding: 12px 14px; border-radius: 16px; background: #fff4ee; }
+.creation-chat__legal-body { flex: 1; min-height: 0; overflow-y: auto; margin: 12px 0 8px; font-size: 14px; line-height: 1.75; color: #3a3631; }
+.creation-chat__legal-body h3 { margin: 14px 0 4px; font-size: 17px; font-weight: 900; color: #111; }
+.creation-chat__legal-body h4 { margin: 8px 0 0; font-size: 14px; font-weight: 800; color: #111; }
+.creation-chat__legal-body p { margin: 2px 0; }
+@keyframes creation-chat-up { from { transform: translateY(100%); } }
+@keyframes creation-chat-fade { from { opacity: 0; } }
+
+/* Finale: the chat sinks, the page's colour fills the screen, the phone floats
+   in 3D and a line types above it, then the editor opens (owner, 11 Dec 2026). */
+.creation-chat__sheet { transition: transform .5s cubic-bezier(.4, 0, .2, 1); }
+.creation-chat.is-finale .creation-chat__sheet { transform: translateY(105%); }
+.creation-chat__finale { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; padding-top: calc(env(safe-area-inset-top) + 48px); overflow: hidden; animation: creation-finale-in .55s ease both; }
+.creation-chat__finale::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(70% 45% at 50% 62%, rgba(255,255,255,.16), transparent 70%); }
+.creation-chat__finale-title { position: relative; z-index: 1; margin: 0; display: grid; gap: 2px; text-align: center; font-size: 24px; font-weight: 900; line-height: 1.35; }
+.creation-chat__finale-title span { display: block; clip-path: inset(0 0 0 100%); animation: creation-finale-type .7s steps(14) forwards; }
+.creation-chat__finale-title span:first-child { animation-delay: .6s; }
+.creation-chat__finale-title span:last-child { animation-delay: 1.35s; font-size: 18px; font-weight: 700; opacity: .85; }
+.creation-chat__finale-phone { position: relative; z-index: 1; margin-top: 34px; perspective: 1100px; animation: creation-finale-rise .9s cubic-bezier(.2, .8, .2, 1) .15s both; }
+.creation-chat__finale-tilt { width: min(250px, 62vw); border-radius: 34px; overflow: hidden; box-shadow: 0 30px 60px rgba(0,0,0,.35), 0 0 0 6px rgba(0,0,0,.55); transform-style: preserve-3d; animation: creation-finale-float 3.2s ease-in-out .9s infinite; transform: rotateX(8deg) rotateY(-14deg) rotateZ(3deg); }
+@keyframes creation-finale-in { from { opacity: 0; } }
+@keyframes creation-finale-type { to { clip-path: inset(0 0 0 0); } }
+@keyframes creation-finale-rise { from { opacity: 0; transform: translateY(70px) scale(.82); } }
+@keyframes creation-finale-float {
+  0%, 100% { transform: rotateX(8deg) rotateY(-14deg) rotateZ(3deg) translateY(0); }
+  50% { transform: rotateX(4deg) rotateY(10deg) rotateZ(-2deg) translateY(-12px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .creation-chat__finale-tilt { animation: none; transform: none; }
+  .creation-chat__finale-phone { animation: creation-finale-in .5s ease both; }
+  .creation-chat__finale-title span { animation: none; clip-path: none; }
+}
+/* The main question of a message, bold and larger (owner, 11 Dec 2026). */
+.creation-chat__ask { display: block; margin-top: 4px; font-size: 19px; font-weight: 900; color: #111; }
+/* The preview's white margin takes the page's own colour, so the frame holds
+   the page edge to edge without zooming it (owner, 11 Dec 2026). */
+.creation-chat__finale-tilt > div { max-width: none; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.creation-chat__finale-tilt > div > div { border-radius: 28px; background: transparent; }
+.creation-chat__code-note { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: #3a3631; text-align: center; }
+/* Bio actions sit right under the owner's own bio bubble. */
+.creation-chat__bio-card.is-attached { margin-top: -2px; padding: 10px 12px; border-start-end-radius: 6px; }
+.creation-chat__bio-card.is-attached .creation-chat__bio-actions { margin-top: 0; }
+
+/* Typing in the bottom bar (owner, 11 Dec 2026): nothing moves with the keyboard.
+   The preview stays as it is, the last messages and the field sit right under
+   it, and the keyboard rises over the empty space below. */
+.creation-chat.is-typing { transition: none; }
+/* Only the question shows above the field, so the field clears the keyboard and
+   iOS's AutoFill bar (location / card / key) on small phones too. */
+.creation-chat.is-typing .creation-chat__messages { flex: 0 1 auto; max-height: 72px; padding-top: 12px; }
+.creation-chat.is-typing .creation-chat__sheet { justify-content: flex-start; }
+.creation-chat.is-typing .creation-chat__pointer { opacity: 1; }
+/* Multi-line bio field: grows to three lines; the question above gives it room. */
+.creation-chat__input textarea { flex: 1; min-width: 0; min-height: 46px; max-height: 96px; padding: 12px 16px; border-radius: 23px; border: 1px solid #e6e3dc; background: #fff; font: inherit; font-size: 16px; line-height: 22px; resize: none; outline: none; overflow-y: auto; }
+.creation-chat__input { max-height: 130px; align-items: flex-end; }
+.creation-chat.is-typing.is-tall .creation-chat__messages { max-height: 44px; }
+/* Looks dock in one row (owner, 11 Dec 2026): approve beside «خصّص بعدين»,
+   so the tiles get the height back. */
+.creation-chat__dock { display: flex; align-items: center; gap: 8px; }
+.creation-chat__dock .creation-chat__bio-go { flex: 1; min-width: 0; margin: 0; }
+.creation-chat__dock .creation-chat__later { flex: none; width: auto; margin: 0; height: 52px; padding: 0 14px; border-radius: 999px; border: 1px solid #e6e3dc; background: #fff; color: #3a3631; white-space: nowrap; }
+
+/* Note 71: on the photo step «هنا» points at the circle, which glows. */
+.creation-chat__pointer.is-photo { top: calc(max(14px, env(safe-area-inset-top)) + 59px); }
+.creation-chat__photo-glow { position: absolute; z-index: 1; left: 50%; top: calc(max(14px, env(safe-area-inset-top)) + 33px); width: 74px; height: 74px; margin-left: -37px; border-radius: 50%; border: 2px solid #ff6b2c; pointer-events: none; animation: creation-chat-glow 1.6s ease-in-out infinite; }
+@keyframes creation-chat-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,44,.45); opacity: .9; } 50% { box-shadow: 0 0 0 12px rgba(255,107,44,0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .creation-chat__input input, .creation-chat__input textarea { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .creation-chat__photo-glow { animation: none; box-shadow: 0 0 0 6px rgba(255,107,44,.25); } }
+
+/* Sign-in link under the first question only (owner, 11 Dec 2026). */
+.creation-chat__login { display: block; margin: 14px auto 0; padding: 10px; text-align: center; font-size: 14px; color: #737373; text-decoration: none; }
+.creation-chat__login b { color: #ff6b2c; font-weight: 700; }
+
+/* Note 80 — desktop (owner, 11 Dec 2026): the preview on the left, the chat on the
+   right where Arabic writing starts, and quiet geometric shapes in the empty space. */
+@media (min-width: 1024px) {
+  .creation-chat { flex-direction: row-reverse; }
+  /* Note 81 (owner, 11 Dec 2026, like Landbot): top-down, the field right under the
+     last question, never pinned to the bottom of the screen. */
+  .creation-chat__sheet { overflow-y: auto; padding-bottom: 45vh; scroll-behavior: smooth; }
+  .creation-chat__messages { flex: 0 0 auto; overflow: visible; }
+  .creation-chat__input, .creation-chat__chips, .creation-chat__dock { flex: 0 0 auto; margin-inline: 28px; padding-inline: 0; }
+  .creation-chat__input.is-hidden { display: none; }
+  /* Note 82: the field waiting for an answer wears an orange frame with a soft
+     breathing glow, so the eye finds where to type (Landbot-style). */
+  .creation-chat__input input, .creation-chat__input textarea { height: 54px; min-height: 54px; border: 2px solid #ff6b2c; border-radius: 14px; animation: creation-chat-field 2.2s ease-in-out infinite; }
+  .creation-chat__input textarea { height: auto; }
+  .creation-chat__input input:focus, .creation-chat__input textarea:focus { animation: none; box-shadow: 0 0 0 4px rgba(255,107,44,.18); }
+  @keyframes creation-chat-field { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,44,.28); } 50% { box-shadow: 0 0 0 7px rgba(255,107,44,0); } }
+  .creation-chat__stage, .creation-chat.is-keyboard .creation-chat__stage, .creation-chat.is-keyboard.is-bio .creation-chat__stage, .creation-chat.is-themes .creation-chat__stage {
+    flex: 1 1 auto; height: 100%; min-height: 0; opacity: 1; pointer-events: auto; align-items: flex-start; padding: 56px 32px 32px; overflow: hidden; isolation: isolate;
+    background:
+      radial-gradient(circle at 18% 22%, rgba(255,107,44,.10) 0 90px, transparent 91px),
+      radial-gradient(circle at 84% 80%, rgba(255,107,44,.08) 0 130px, transparent 131px),
+      radial-gradient(rgba(27,26,23,.12) 1.2px, transparent 1.6px) 0 0 / 22px 22px,
+      #f3f2ee;
+  }
+  /* A ring, a square turned on its corner and an arc: shapes only, no meaning. */
+  .creation-chat__stage::before, .creation-chat__stage::after { content: ''; position: absolute; z-index: -1; pointer-events: none; }
+  .creation-chat__stage::before { width: 220px; height: 220px; border-radius: 50%; border: 2px solid rgba(27,26,23,.10); top: 9%; right: 10%; }
+  .creation-chat__stage::after { width: 120px; height: 120px; border-radius: 22px; border: 2px dashed rgba(255,107,44,.35); bottom: 12%; left: 9%; transform: rotate(45deg); }
+  .creation-chat__phone, .creation-chat.is-keyboard .creation-chat__phone, .creation-chat.is-keyboard.is-bio .creation-chat__phone { width: 320px; transform: none; }
+  .creation-chat__sheet { flex: 0 0 460px; height: 100%; margin: 0; border-radius: 0; box-shadow: 10px 0 40px rgba(25,22,15,.08); padding-bottom: 0; }
+  .creation-chat__messages { padding: 40px 28px 12px; }
+  .creation-chat__pointer { display: none; }
+  /* The ring sits on the phone's photo circle: the phone is centred in the stage. */
+  .creation-chat__photo-glow { top: 92px; width: 80px; height: 80px; margin-left: -40px; }
+}
+
+/* Note 83 (owner, 11 Dec 2026): the phone gets the same orange frame and soft
+   pulse as the desktop field; its shape and height stay as they were. */
+@media (max-width: 1023.98px) {
+  .creation-chat__input input, .creation-chat__input textarea { border: 2px solid #ff6b2c; animation: creation-chat-field 2.2s ease-in-out infinite; }
+  .creation-chat__input input:focus, .creation-chat__input textarea:focus { animation: none; box-shadow: 0 0 0 4px rgba(255,107,44,.18); }
+}
+@keyframes creation-chat-field { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,107,44,.28); } 50% { box-shadow: 0 0 0 7px rgba(255,107,44,0); } }
+@media (prefers-reduced-motion: reduce) { .creation-chat__input input, .creation-chat__input textarea { animation: none !important; } }
+/* Gift builder recording (owner, 12 Dec 2026): on iPhone a drag on the chat
+   rubber-banded the whole document and the fixed screen slid down with it.
+   The chat screens never scroll the document, so its bounce is switched off. */
+html:has(.creation-chat), html:has(.creation-chat) body { overscroll-behavior: none; }

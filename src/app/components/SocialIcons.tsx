@@ -1,6 +1,6 @@
 import { findLinkIcon } from '../lib/linkIcons';
 import { BRAND_PATHS } from '../lib/brandIcons';
-import { Image as ImageIcon, Mail, Globe, Link as LinkIcon, FileText } from 'lucide-react';
+import { Image as ImageIcon, Mail, Globe, Link as LinkIcon, FileText, Phone, MapPin } from 'lucide-react';
 
 export const SOCIAL_PLATFORMS = [
   {
@@ -144,6 +144,10 @@ export function SocialIcon({ platform, iconStyle, className: baseClass = 'w-5 h-
       return <Globe {...iconProps} />;
     case 'email':
       return <Mail {...iconProps} />;
+    case 'phone':
+      return <Phone {...iconProps} />;
+    case 'location':
+      return <MapPin {...iconProps} />;
     case 'image':
       return <ImageIcon {...iconProps} />;
     case 'file':

@@ -27,6 +27,7 @@ import { RequestType, accountCall, resendWait, sendEmailCode, sendSupportRequest
 import { ROOT_DOMAIN, SUPPORT_WHATSAPP, USERNAME_PATTERN, pageHost } from '../lib/site';
 import { AccountSecurity, CHANGE_LABELS, DOMAIN_STATUS, DesignServicePage, DomainPage, NfcPage, VisitsPage, useOverview, type Change } from './AccountServices';
 import { ConfirmSheet, Group, Notice, PrimaryButton, SettingsRow } from './ios';
+import { SubscriptionSheet } from './SubscriptionBadge';
 
 // «الإعدادات», laid out like iOS Settings: a summary card, then short grouped
 // rows; each row opens a page of its own with one main button. Nothing is
@@ -47,7 +48,7 @@ const REQUEST_OPTIONS: { id: RequestType; label: string; note?: string }[] = [
   { id: 'delete_account', label: 'حذف الحساب', note: 'الحذف نهائي وتنفذه الإدارة بعد مراجعة الطلب.' },
 ];
 
-const PLAN_NAMES = { monthly: 'شهري', annual: 'سنوي' };
+const PLAN_NAMES: Record<string, string> = { monthly: 'شهري', annual: 'سنوي', trial: 'تجربة مجانية 30 يوم' };
 const SUBSCRIPTION_STATUS = { pending_payment: 'بانتظار الدفع', active: 'فعّال', expired: 'منتهٍ' };
 const PAGE_STATUS = { published: 'منشورة', suspended: 'موقوفة', draft: 'غير منشورة' } as const;
 
@@ -83,6 +84,7 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
   const { pageData, account, setAccount, updatePageData, resetDesign, logout, isDirty } = usePageContext();
   const { overview, reload } = useOverview();
   const [page, setPage] = useState<Page>('root');
+  const [upgrade, setUpgrade] = useState(false);
   const [confirm, setConfirm] = useState<null | 'reset' | 'logout'>(null);
   const [toast, setToast] = useState('');
   const [newName, setNewName] = useState('');
@@ -208,8 +210,12 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
               <InfoRow label="البداية" value={formatDate(subscription.startsAt)} />
               <InfoRow label="الانتهاء" value={formatDate(subscription.expiresAt)} />
             </Group>
-            <PrimaryButton tone={hasRenewalInvoice || expired ? 'red' : 'blue'} onClick={() => navigate('/renewal')}>{hasRenewalInvoice ? 'عرض فاتورة التجديد' : 'تجديد الاشتراك'}</PrimaryButton>
-            <p className="px-4 text-center text-xs text-[#737373]">التجديد التلقائي يتاح بعد ربط بوابة الدفع وحفظ موافقتك عليه.</p>
+            {/* A trial subscribes with the real payment in place (11 Dec 2026). */}
+            {(subscription.plan as string) === 'trial'
+              ? <PrimaryButton tone="brand" onClick={() => setUpgrade(true)}>اشترك الآن</PrimaryButton>
+              : <PrimaryButton tone={hasRenewalInvoice || expired ? 'red' : 'blue'} onClick={() => navigate('/renewal')}>{hasRenewalInvoice ? 'عرض فاتورة التجديد' : 'تجديد الاشتراك'}</PrimaryButton>}
+            <p className="px-4 text-center text-xs text-[#737373]">التجديد يدوي حاليًا، ولا يُخصم منك شيء تلقائيًا.</p>
+            {upgrade && <SubscriptionSheet trial={(subscription.plan as string) === 'trial'} active={subscription.status === 'active' && !expired} left={Math.max(0, daysLeft ?? 0)} expiresAt={subscription.expiresAt} onClose={() => setUpgrade(false)} />}
           </>
         ) : (
           <>

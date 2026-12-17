@@ -41,3 +41,14 @@ test('contact export embeds stored and inline WebP logos as PNG and retains cont
     }
   }
 });
+
+
+test('public contact card works without registration details and exports chosen contact links', () => {
+  const card = buildVCard({ name: 'Public page', username: 'public', bio: '', contactPhone: '', contactEmail: '', links: [
+    { title: 'Email', url: 'mailto:public@example.com' },
+    { title: 'Phone', url: 'tel:+966501111111' },
+  ] });
+  assert.match(card, /EMAIL;TYPE=INTERNET:public@example.com/);
+  assert.match(card, /TEL:\+966501111111/);
+  assert.match(card, /END:VCARD/);
+});

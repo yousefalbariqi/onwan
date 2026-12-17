@@ -1,3 +1,4 @@
+import { alertOwner } from './alerts.js';
 // Geidea Checkout v2 (Saudi PGW). The browser only ever receives a session id;
 // a payment counts only after the server re-reads the order from Geidea itself.
 import { pool } from './db.js';
@@ -6,7 +7,7 @@ import { getEnv, requestRuntime } from './runtime.js';
 import { getPlans, getAccountSummary, activateSubscription } from './account.js';
 import { getPageDataByUserId, savePageData } from './page.js';
 import { purgePublicPage } from './publicCache.js';
-import { subscriptionCheckoutPolicy } from '../../shared/subscriptionCheckout.js';
+import { subscriptionPlanTotal } from '../../shared/subscriptionCheckout.js';
 import type { SessionUser } from './session.js';
 
 export function geideaConfig() {
@@ -37,8 +38,10 @@ function timestamp() { // "Y/m/d H:i:s" in UTC, as in Geidea's sample
 const auth = (c: NonNullable<ReturnType<typeof geideaConfig>>) => 'Basic ' + btoa(`${c.publicKey}:${c.apiPassword}`);
 
 // A partner's customer pays that partner's fixed sale price (getPlans reads the referral).
-async function annualTotal(userId: string) {
-  const total = subscriptionCheckoutPolicy(await getPlans(userId)).total;
+// Monthly (owner, 11 Dec 2026): the monthly price with its general discount, stored as plan 'monthly'.
+async function planTotal(userId: string, plan: 'annual' | 'monthly') {
+  const plans = await getPlans(userId);
+  const total = subscriptionPlanTotal(plans, plan);
   if (total === null || total <= 0) throw new HttpError(409, 'لم يُحدد سعر الاشتراك بعد.');
   return total;
 }
@@ -48,13 +51,14 @@ export async function startGeideaCheckout(params: any, user: SessionUser) {
   const express = params?.express === 'apple-pay';
   const c = requireConfig();
   // Price lookup runs alongside the checks below instead of before them (each DB round trip is slow).
-  const amountPromise = annualTotal(user.id); amountPromise.catch(() => undefined);
+  const plan: 'annual' | 'monthly' = params?.plan === 'monthly' ? 'monthly' : 'annual';
+  const amountPromise = planTotal(user.id, plan); amountPromise.catch(() => undefined);
   const client = await pool.connect(); let order: any; let amount: number;
   try {
     await client.query('begin');
     // One round trip for every precondition (was five separate queries).
     const check = (await client.query(`select u.account_kind, u.email_verified_at, u.status,
-        exists(select 1 from subscriptions where user_id = u.id and status = 'active' and expires_at > now()) as active,
+        exists(select 1 from subscriptions where user_id = u.id and status = 'active' and plan <> 'trial' and expires_at > now()) as active, -- a trial may upgrade (11 Dec 2026)
         exists(select 1 from geidea_orders where user_id = u.id and status in ('paid','publication_failed')) as paid,
         (select username from customer_names where user_id = u.id) as name,
         r.sale_annual, r.floor_annual, p.status as partner_status, r.user_id is not null as referred
@@ -67,14 +71,21 @@ export async function startGeideaCheckout(params: any, user: SessionUser) {
     // Partner customers use this same path. Check the partner before charging: activation
     // records the partner's commission and refuses a stopped partner, which must not happen after payment.
     if (check.referred && (check.partner_status !== 'active' || check.sale_annual == null || check.floor_annual == null)) throw new HttpError(409, 'عرض الشريك غير متاح حاليًا. تواصل مع الإدارة.');
+    if (plan === 'monthly' && check.referred) throw new HttpError(409, 'عرض الشريك للاشتراك السنوي فقط.');
     if (check.paid) throw new HttpError(409, 'تم استلام دفعتك ونعمل على نشر صفحتك. لا تدفع مرة ثانية.');
     const page = (await client.query('select status,draft_json,draft_saved_at from pages where user_id=$1 for update', [user.id])).rows[0];
     const data = page?.draft_json ?? await getPageDataByUserId(user.id, client);
     const name = check.name;
     if (!page || page.status === 'suspended' || !name || !data?.name?.trim() || data.editorForm) throw new HttpError(409, 'أكمل صفحتك واختر رابطها واحفظها قبل الدفع.');
     amount = await amountPromise;
-    order = (await client.query(`insert into geidea_orders(user_id,environment,amount,page_json,draft_saved_at,username)
-      values($1,$2,$3,$4::jsonb,$5,$6) returning *`, [user.id, c.environment, amount, JSON.stringify(data), page.draft_saved_at, name])).rows[0];
+    if (typeof params?.expectedTotal !== 'number' || !Number.isFinite(params.expectedTotal) || params.expectedTotal !== amount) {
+      throw new HttpError(409, 'تغير السعر. راجع المبلغ الجديد واضغط الدفع مرة أخرى.', 'price_changed');
+    }
+    // The plan column (phase44) is written only for monthly, so annual keeps working before the migration.
+    order = (await client.query(plan === 'monthly'
+      ? `insert into geidea_orders(user_id,environment,amount,page_json,draft_saved_at,username,plan) values($1,$2,$3,$4::jsonb,$5,$6,'monthly') returning *`
+      : `insert into geidea_orders(user_id,environment,amount,page_json,draft_saved_at,username) values($1,$2,$3,$4::jsonb,$5,$6) returning *`,
+      [user.id, c.environment, amount, JSON.stringify(data), page.draft_saved_at, name])).rows[0];
     await client.query('commit');
   } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }
 
@@ -152,15 +163,17 @@ export async function fulfillGeideaOrder(id: string) {
     // Note 62: two checkout tabs can both be paid. The second payment must not add another
     // year or another revenue row: hold it for a refund instead.
     const reference = `GEIDEA:${order.environment}:${order.geidea_order_id}`;
-    const alreadyActive = (await client.query("select 1 from subscriptions where user_id=$1 and status='active' and expires_at>now() and payment_reference is distinct from $2", [ownerId, reference])).rowCount;
+    const alreadyActive = (await client.query("select 1 from subscriptions where user_id=$1 and status='active' and plan<>'trial' and expires_at>now() and payment_reference is distinct from $2", [ownerId, reference])).rowCount;
     if (alreadyActive) {
       await client.query("update geidea_orders set status='needs_refund',updated_at=now() where id=$1", [id]);
+      void alertOwner('geidea.refund', 'دفعة مكررة تحتاج استرجاع للعميل', `طلب ${id}`);
       await client.query('commit');
       console.error('[geidea] duplicate payment held for refund', id);
       return;
     }
     if (owner?.status !== 'active' || owner.account_kind === 'nonprofit' || !page || page.status === 'suspended' || name !== order.username) throw new HttpError(409, 'تحتاج الصفحة مراجعة قبل النشر.');
-    await activateSubscription(ownerId, 'annual', `GEIDEA:${order.environment}:${order.geidea_order_id}`, client);
+    const plan = order.plan === 'monthly' ? 'monthly' : 'annual';
+    await activateSubscription(ownerId, plan, `GEIDEA:${order.environment}:${order.geidea_order_id}`, client);
     await savePageData(ownerId, order.page_json, { client });
     const unchanged = String(page.draft_saved_at) === String(order.draft_saved_at);
     if (unchanged) await client.query('update pages set draft_json=null,draft_saved_at=null,draft_base_revision=null where user_id=$1', [ownerId]);
@@ -170,7 +183,7 @@ export async function fulfillGeideaOrder(id: string) {
     if (order.environment === 'live' && !order.is_test) {
       const viaPartner = (await client.query('select 1 from partner_orders where user_id=$1 and payment_reference=$2', [ownerId, `GEIDEA:${order.environment}:${order.geidea_order_id}`])).rowCount;
       await client.query(`insert into payments(user_id,kind,amount,reference,label,recorded_by) values($1,$2,$3,$4,$5,'geidea')`,
-        [ownerId, viaPartner ? 'partner_subscription' : 'subscription', order.amount, `GEIDEA:${order.geidea_order_id}`, viaPartner ? 'اشتراك سنوي عبر شريك — Geidea' : 'اشتراك سنوي — Geidea']);
+        [ownerId, viaPartner ? 'partner_subscription' : 'subscription', order.amount, `GEIDEA:${order.geidea_order_id}`, viaPartner ? 'اشتراك سنوي عبر شريك — Geidea' : plan === 'monthly' ? 'اشتراك شهري — Geidea' : 'اشتراك سنوي — Geidea']);
     }
     await client.query("update geidea_orders set status='published',fulfilled_at=now(),updated_at=now() where id=$1", [id]);
     username = (await getPageDataByUserId(ownerId, client))?.username;
@@ -178,6 +191,7 @@ export async function fulfillGeideaOrder(id: string) {
   } catch (error) {
     await client.query('rollback');
     await pool.query("update geidea_orders set status='publication_failed',updated_at=now() where id=$1 and paid_at is not null and fulfilled_at is null", [id]);
+    await alertOwner('geidea.publish', 'عميل دفع وصفحته ما انتشرت (يُعاد المحاولة كل دقيقة)', error);
     throw error;
   } finally { client.release(); }
   if (username) await purgePublicPage(username).catch(() => undefined);
@@ -230,6 +244,29 @@ export async function geideaCheckoutStatus(params: any, user: SessionUser) {
 export async function retryGeideaFulfillment() {
   const rows = await pool.query("select id from geidea_orders where status in ('paid','publication_failed') order by updated_at limit 10");
   for (const row of rows.rows) await fulfillGeideaOrder(row.id).catch(() => undefined);
+  await recoverOpenGeideaOrders().catch(error => console.error('[geidea] recover', error instanceof HttpError ? error.status : 'internal'));
+}
+
+// A customer may pay and close the window before returning, and the callback may
+// never arrive. Ask Geidea by our own reference for open orders from the last two days.
+async function recoverOpenGeideaOrders() {
+  const c = geideaConfig();
+  if (!c) return;
+  const rows = await pool.query(`select id from geidea_orders where status='open' and session_id is not null
+    and created_at < now() - interval '2 minutes' and created_at > now() - interval '2 days' order by updated_at limit 5`);
+  for (const row of rows.rows) {
+    await pool.query('update geidea_orders set updated_at=now() where id=$1', [row.id]);
+    try {
+      const response = await fetch(`${c.apiBase}/pgw/api/v1/direct/order?MerchantReferenceId=${row.id}`, { headers: { authorization: auth(c) } });
+      const body: any = await response.json().catch(() => null);
+      const list: any[] = Array.isArray(body?.orders) ? body.orders : Array.isArray(body) ? body : body?.order ? [body.order] : [];
+      for (const o of list) {
+        const geideaId = String(o?.orderId ?? '');
+        // recordGeideaResult re-reads the order by Geidea's id and checks reference and amount.
+        if (geideaId && String(o?.merchantReferenceId ?? '').toLowerCase() === row.id) await recordGeideaResult(row.id, geideaId);
+      }
+    } catch (error) { console.error('[geidea] recover order', error instanceof HttpError ? error.status : 'internal'); }
+  }
 }
 
 // Webhook: never trust the body; it only tells us which order to re-check with Geidea.

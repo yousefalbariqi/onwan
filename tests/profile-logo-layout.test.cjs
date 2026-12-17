@@ -53,5 +53,6 @@ test('opaque photos and explicitly framed logos retain their selected layout', (
   const framed = renderer(true);
   framed.render('circle'); framed.load();
   assert.equal(framed.render('circle').props['data-logo-layout'], undefined);
-  assert.ok(framed.render('circle').props.className.includes('rounded-full'));
+  // Owner decision (13 Dec 2026): a see-through logo is shown whole, never cut by the circle.
+  assert.ok(!framed.render('circle').props.className?.includes('rounded-full'));
 });

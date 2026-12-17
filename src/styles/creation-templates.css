@@ -155,3 +155,26 @@
 .creation-themes__swatch.is-mini .creation-themes__mini-avatar { flex: 0 0 auto; width: 30%; aspect-ratio: 1; border-radius: 50%; opacity: .28; }
 .creation-themes__swatch.is-mini .creation-themes__mini-name { flex: 0 0 auto; width: 52%; height: 4px; border-radius: 4px; opacity: .75; margin-bottom: 3px; }
 .creation-themes__swatch.is-mini .creation-themes__mini-button { flex: 0 0 auto; width: 100%; height: 13%; min-height: 8px; }
+
+/* Note 70: the whole screen takes the chosen design's colour, the phone has a dark
+   frame, one header row on top, a titled sheet with search behind an icon, and a
+   full-width «التالي». */
+.creation-themes__search[hidden], .creation-themes__search-status[hidden] { display: none; }
+.creation-themes__search-toggle { border: 0; }
+.creation-themes__phone > div { padding: 0; border: 7px solid #141414; border-radius: 38px; background: #141414; box-shadow: 0 18px 40px rgba(0,0,0,.25); }
+.creation-themes__phone > div > div { border-radius: 31px; }
+@media (max-width: 760px) {
+  .creation-themes, .creation-themes__layout, .creation-themes__stage { background: var(--theme-tint); transition: background-color .35s ease; }
+  .creation-themes__stage::after { display: none; }
+  .creation-themes__header { position: absolute; inset-inline: 0; width: auto; gap: 14px; padding: max(10px, calc(env(safe-area-inset-top) + 4px)) 16px 0; }
+  .creation-themes__header > :not(.creation-themes__back) { display: revert; }
+  .creation-themes__progress { display: block !important; height: 6px; background: rgba(255,255,255,.55); }
+  .creation-themes__header > a:last-child { display: inline-flex !important; padding: 4px 10px; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(20,20,15,.14); }
+  .creation-themes__stage { padding-top: max(66px, calc(env(safe-area-inset-top) + 58px)); }
+  .creation-themes__sheet-heading { padding-top: 0; }
+  .creation-themes__heading-row h1 { margin: 0; font-size: 18px; font-weight: 800; }
+  .creation-themes__footer-row { display: block; }
+  .creation-themes__continue { width: 100%; min-height: 50px; font-size: 16px; }
+}
+/* Note 70: theme names are hidden (the button keeps its aria-label). */
+.creation-themes__name { display: none; }

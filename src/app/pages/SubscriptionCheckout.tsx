@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { CreditCard, Ticket, X } from 'lucide-react';
 import { PaySheet } from '../components/PaySheet';
 import { usePageContext } from '../context/PageContext';
-import { accountCall, type Account } from '../lib/api';
+import { ApiError, accountCall, type Account } from '../lib/api';
 import type { subscriptionCheckoutPolicy } from '../../../shared/subscriptionCheckout';
 import PaddleSandboxCheckout from '../components/PaddleSandboxCheckout';
 import { paddleSandboxRequested } from '../lib/paddleSandbox';
@@ -24,7 +24,7 @@ function loadScript(src: string) {
   }));
   return scripts.get(src)!;
 }
-async function startGeideaPopup(src: string, sessionId: string, orderId: string, go: (path: string) => void, fail: (m: string) => void, container?: string) {
+export async function startGeideaPopup(src: string, sessionId: string, orderId: string, go: (path: string) => void, fail: (m: string) => void, container?: string) {
   const url = new URL(src); if (url.protocol !== 'https:' || !url.hostname.endsWith('geidea.net')) throw new Error('تعذر فتح رابط دفع آمن.');
   await loadScript(url.href);
   const done = (data: any) => go(`/payment/success?geidea=${encodeURIComponent(orderId)}${data?.orderId ? `&orderId=${encodeURIComponent(data.orderId)}` : ''}`);
@@ -112,7 +112,7 @@ export default function SubscriptionCheckout() {
         window.location.assign(target.href);
       } else if (result.cartNumber) window.location.assign(`/payment/success?cart=${encodeURIComponent(result.cartNumber)}`);
       else throw new Error('تعذر بدء الدفع. لم يتم تأكيد أي عملية.');
-    } catch (problem) { setEmbedded(false); setError(problem instanceof Error ? problem.message : 'تعذر بدء الدفع.'); }
+    } catch (problem) { if (problem instanceof ApiError && problem.code === 'price_changed') setAttempt(value => value + 1); setEmbedded(false); setError(problem instanceof Error ? problem.message : 'تعذر بدء الدفع.'); }
     finally { running.current = false; setBusy(false); }
   }
   async function redeem() {
@@ -123,18 +123,6 @@ export default function SubscriptionCheckout() {
       setAccount(result.account);
       navigate('/payment/success?free=1');
     } catch (problem) { setError(problem instanceof Error ? problem.message : 'تعذر تفعيل الاشتراك.'); }
-    finally { running.current = false; setBusy(false); }
-  }
-  const testAccount = Boolean(quote?.account.email?.endsWith('@onwan.test'));
-  async function labPay() {
-    if (running.current) return;
-    running.current = true; setBusy(true); setError('');
-    try {
-      // The real activation path (as after a confirmed payment), with no money collected.
-      const result = await accountCall<{ account: Account; cartNumber?: number }>('payment.demo.confirm', { cart: 'TEST', plan: 'annual' });
-      setAccount(result.account);
-      navigate(`/payment/success?cart=${encodeURIComponent(String(result.cartNumber ?? 'TEST'))}&total=0`);
-    } catch (problem) { setError(problem instanceof Error ? problem.message : 'تعذر التفعيل التجريبي.'); }
     finally { running.current = false; setBusy(false); }
   }
   const gateway = policy?.paymentConfigured ? policy.methods : [];
@@ -153,7 +141,6 @@ export default function SubscriptionCheckout() {
     {embedded ? <div id="geidea-checkout" className="pay-sheet__gateway" />
       : active ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/builder">الانتقال إلى لوحة التحكم</Link>
       : extras ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/plan-selection?extras=1">مراجعة السلة</Link>
-      : testAccount ? <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={busy} onClick={() => void labPay()}>{busy ? 'جارٍ التفعيل…' : 'تفعيل تجريبي بدون دفع'}</button>
       : code ? <button type="button" className="pay-sheet__btn pay-sheet__btn--brand" disabled={!ready || busy} onClick={() => void redeem()}>{busy ? 'جارٍ نشر صفحتك…' : 'فعّل صفحتي مجانًا'}</button>
       : gateway.length && card ? <>
         <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!ready || busy} onClick={() => void pay(card.id)}>{busy ? 'جارٍ فتح صفحة الدفع…' : 'ادفع الآن'}</button>

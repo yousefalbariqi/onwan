@@ -44,6 +44,7 @@ export async function sendOtpEmail(to: string, code: string, intro = 'رمز ا�
   });
 
   if (error) {
+    void import('./alerts.js').then(m => m.alertOwner('email.otp', 'أكواد التحقق ما توصل للعملاء (خدمة البريد)', error.message));
     throw new Error(`Failed to send email: ${error.message}`);
   }
 }

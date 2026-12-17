@@ -59,8 +59,8 @@ function parsePrice(value: unknown) {
 // window, unless the partner was stopped for a violation (B2B-15). Owner decision
 // 29 Nov 2026 (closes P-04): the commission is the partner's rate (30%) of the
 // sale price the customer bought at, renewed yearly for three years.
-export async function recordPartnerRenewal(userId: string) {
-  const result = await pool.query(
+export async function recordPartnerRenewal(userId: string, db: Pick<typeof pool, 'query'> = pool) {
+  const result = await db.query(
     `
       insert into partner_commissions (partner_id, order_id, kind, rate, amount)
       select p.id, o.id, 'renewal', p.renewal_rate, round(o.sale_price * p.renewal_rate / 100, 2)

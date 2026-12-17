@@ -70,3 +70,4 @@
 @keyframes image-sheet-fade { from { opacity: 0; } }
 @keyframes image-sheet-rise { from { transform: translateY(32px); opacity: .6; } }
 @media (prefers-reduced-motion: reduce) { .image-sheet, .image-sheet__panel { animation: none; } }
+.image-sheet__remove { display: block; width: 100%; min-height: 44px; margin-top: 6px; background: none; font-size: 15px; font-weight: 700; color: #b42318; }

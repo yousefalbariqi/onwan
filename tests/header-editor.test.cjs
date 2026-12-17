@@ -59,7 +59,7 @@ test('three plain families still reach every stored photo shape by its original 
   const h = harness();
   const radio = key => nodes(h.render(), n => n.props?.role === 'radio' && n.key === key)[0];
   assert.deepEqual(['small', 'large', 'cover'].map(key => Boolean(radio(key))), [true, true, true]);
-  for (const [family, shapes] of [['small', ['circle', 'premium', 'rounded', 'square']], ['large', ['hero', 'hero_safe']], ['cover', ['banner']]]) {
+  for (const [family, shapes] of [['small', ['circle', 'rounded', 'square']], ['large', ['hero']], ['cover', ['banner']]]) {
     radio(family).props.onClick();
     assert.equal(h.data.profileStyle.type, shapes[0]);
     for (const shape of shapes.slice(1)) { radio(shape).props.onClick(); assert.equal(h.data.profileStyle.type, shape); }

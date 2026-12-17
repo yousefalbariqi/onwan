@@ -3,12 +3,14 @@ import { LAUNCH_HIDDEN } from '../lib/launchFlags';
 import { AutoSaveStatus } from '../components/AutoSaveStatus';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
+import { EditorWelcome } from '../components/EditorWelcome';
+import { SubscriptionBadge } from '../components/SubscriptionBadge';
 import { PageData, SavedVersion, themes, usePageContext } from '../context/PageContext';
 import { PhonePreview } from '../components/PhonePreview';
 import { PageView } from '../components/PageView';
 import { wallpaperFocus } from '../components/WallpaperImage';
 import { HeaderEditor } from '../components/HeaderEditor';
-import { TemplateGallery, TemplateShelves } from '../components/TemplateGallery';
+import { CreationInlineTemplates } from '../components/CreationInlineTemplates';
 import { WallpaperEditor } from '../components/WallpaperEditor';
 import { StyleEditor } from '../components/StyleEditor';
 import { LinkEditor } from '../components/LinkEditor';
@@ -46,7 +48,10 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
   const showSection = (item: { id: Tab }) => !editor?.sections || editor.sections.includes(item.id);
   const withLabel = <T extends { id: Tab; label: string }>(item: T): T => ({ ...item, label: editor?.labels?.[item.id] ?? item.label });
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  // After the chat (trial or payment) the editor opens on a welcome sheet once (owner, 11 Dec 2026).
+  const [welcome, setWelcome] = useState(() => !controls && searchParams.get('welcome') === '1');
+  const closeWelcome = () => { setWelcome(false); const next = new URLSearchParams(searchParams); next.delete('welcome'); setSearchParams(next, { replace: true }); };
   const guestPreview = searchParams.get('onboarding') === 'signup';
   const guestUsername = (searchParams.get('username') || '').trim().toLowerCase();
   const [activeTab, setActiveTab] = useState<Tab>(editor?.sections?.[0] ?? 'header');
@@ -64,7 +69,6 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
   const [logoutPrompt, setLogoutPrompt] = useState(false);
   // Note 18: the association's editor has one compact toolbar on a computer.
   const compactBar = Boolean(controls?.exitAsLogout);
-  const [templateCategory, setTemplateCategory] = useState('');
   // Notes 22–23: an item tapped in the preview opens in «المحتوى».
   const [focusLinkId, setFocusLinkId] = useState<string | null>(null);
   // Note 31: a small «الثيمات ↓» under the preview until the themes have been seen.
@@ -297,7 +301,7 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
   // the desktop (note 3) as a gallery under the editor, more cards in a row.
   const renderGalleries = (desktop: boolean) => {
     // Association editor: the templates, by category, instead of the colour themes.
-    if (compactBar) return <TemplateShelves desktop={desktop} onShowAll={(category) => { setTemplateCategory(category); if (desktop) setActiveTab('theme'); else openPanel('theme'); }} />;
+    if (compactBar) return null;
     const card = desktop ? 'w-[132px]' : 'w-[31%]';
     return (
       <>
@@ -451,8 +455,8 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
     if (activeTab === 'theme') {
       // Note 47: in the association's editor, «ثيمات الصفحة» is its own section.
       const themes = <WallpaperEditor key="themes" initialSegment="themes" onThemeSelected={noteThemeChange} segments={compactBar ? ['themes'] : undefined} />;
-      // The association's editor offers only templates from «صانع القوالب».
-      return compactBar ? <TemplateGallery initialCategory={templateCategory} /> : themes;
+      // The same ready themes as sign-up; the old association templates are retired.
+      return compactBar ? <div className="p-4"><CreationInlineTemplates /></div> : themes;
     }
 
     if (activeTab === 'header') {
@@ -539,16 +543,16 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
             >
               <LogOut className="h-4 w-4" />تسجيل الخروج
             </button>
-          ) : (
+          ) : controls ? (
           <button
-            onClick={() => leave(() => (controls ? controls.onExit() : navigate('/')))}
+            onClick={() => leave(() => controls.onExit())}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gray-100 text-gray-700 transition-transform active:scale-95"
-            aria-label={controls ? (controls.exitLabel ?? 'العودة إلى لوحة الإدارة') : 'الخروج من المحرر'}
-            title={controls ? (controls.exitLabel ?? 'العودة إلى لوحة الإدارة') : 'الخروج من المحرر'}
+            aria-label={controls.exitLabel ?? 'العودة إلى لوحة الإدارة'}
+            title={controls.exitLabel ?? 'العودة إلى لوحة الإدارة'}
           >
             <X className="h-5 w-5" />
           </button>
-          )}
+          ) : null /* 11 Dec 2026 (owner): a customer in the editor has no way back to the chat. */}
           {controls && (
             <div className="text-base font-bold text-emerald-600 sm:text-xl" style={{ fontFamily: 'Cairo, sans-serif' }}>
               {controls.title ?? 'تعديل صفحة عميل'}
@@ -558,6 +562,9 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
             {pageData.username ? pageHost(pageData.username) : guestUsername ? pageHost(guestUsername) : ''}
           </div>
         </div>
+
+        {/* 11 Dec 2026 (owner): the top centre shows the subscription — trial days or green when paid. */}
+        {!controls && !guestPreview && isAuthenticated && <div className="flex min-w-0 flex-1 justify-center"><SubscriptionBadge account={account} /></div>}
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           {controls?.onContinue && <button type="button" onClick={continueToNext} disabled={saving || loadingPage || conflict || Boolean(pageData.editorForm)} className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{controls.continueLabel ?? 'التالي'}</button>}
@@ -586,6 +593,18 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
                 >
                   التالي
                   <ArrowLeft className="h-4 w-4" />
+                </button>
+              )}
+              {/* 11 Dec 2026 (owner): once the page is live, the header's one button is «حفظ ونشر». */}
+              {!controls && !guestPreview && isAuthenticated && account && account.pageStatus !== 'draft' && (
+                <button
+                  onClick={() => void handleSave()}
+                  disabled={!isDirty || saving || conflict || Boolean(pageData.editorForm)}
+                  className={`flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition-all active:scale-95 ${isDirty || saving ? 'bg-emerald-600 text-white shadow-[0_4px_14px_rgba(16,185,129,0.35)]' : 'bg-gray-100 text-gray-500'}`}
+                  style={{ fontFamily: 'Cairo, sans-serif' }}
+                >
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : isDirty ? <Save className="h-4 w-4" /> : <Check className="h-4 w-4" />}
+                  {saving ? 'جارٍ النشر…' : isDirty ? 'حفظ ونشر' : 'منشورة'}
                 </button>
               )}
             </>
@@ -876,6 +895,7 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
       {guestPreview && !isAuthenticated && <AuthModal mode="signup" username={guestUsername} inEditor />}
       {showLogin && !isAuthenticated && !guestPreview && <AuthModal mode="login" inEditor />}
 
+      {welcome && <EditorWelcome onClose={closeWelcome} />}
       {logoutPrompt && controls?.exitAsLogout && (
         // One short choice: save and sign out, stay, or sign out without saving
         // (offered only when there is something unsaved).

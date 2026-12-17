@@ -198,7 +198,7 @@ function Guided({ source }: { source: PageSource }) {
 
   return <div className="full-view" dir="rtl">
     <header className="full-view__bar">
-      <RouterLink to="/signup" className="full-view__back" aria-label="رجوع"><ArrowRight size={22} aria-hidden="true" /></RouterLink>
+      <RouterLink to="/signup?step=start" className="full-view__back" aria-label="رجوع"><ArrowRight size={22} aria-hidden="true" /></RouterLink>
       <button type="button" className={`full-view__next${complete ? ' is-ready' : ''}`} disabled={saving || loadingPage} onClick={() => void next()}>{saving ? 'جارٍ…' : 'التالي'}<ArrowLeft size={18} aria-hidden="true" /></button>
     </header>
     <div className="full-view__steps" role="progressbar" aria-label="الخطوة 2 من 4" aria-valuemin={0} aria-valuemax={4} aria-valuenow={2}><span /></div>

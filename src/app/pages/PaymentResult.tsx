@@ -45,13 +45,16 @@ function LegacyPaymentResult() {
           : await accountCall<Result>('checkout.status', { cart });
         if (!live) return;
         setResult(response); setError('');
-        if (response.state === 'pending' && ++checks < 18) timer = setTimeout(check, 5000);
+        // Fast at first so a paid customer sees it at once, then calmer (about 90 s in all).
+        if (response.state === 'pending' && ++checks < 30) timer = setTimeout(check, checks <= 15 ? 1000 : 5000);
       } catch (problem) { if (live) setError(problem instanceof Error ? problem.message : 'تعذر تأكيد العملية.'); }
     }
     void check(); return () => { live = false; clearTimeout(timer); };
   }, [isAuthenticated, cart, geidea, free, retry]);
   const published = (result?.state === 'published' || result?.state === 'published_pending_payment') && Boolean(result.username);
   const pendingPayment = result?.state === 'published_pending_payment';
+  // From the chat: once published, go straight to the editor's welcome sheet (owner, 11 Dec 2026).
+  useEffect(() => { const from = params.get('from'); if (!published || (from !== 'chat' && from !== 'upgrade')) return; const timer = setTimeout(() => window.location.assign(from === 'chat' ? '/builder?welcome=1' : '/builder'), 900); return () => clearTimeout(timer); }, [published, params]);
   const url = published ? pageUrl(result!.username!) : '';
   async function copy() { try { await navigator.clipboard.writeText(url); setCopied(true); } catch { setNotice('تعذر النسخ تلقائيًا؛ يمكنك نسخ الرابط الظاهر.'); } }
   async function share() {
@@ -68,7 +71,7 @@ function LegacyPaymentResult() {
       {pendingPayment && <p className="pay-sheet__notice">الاشتراك بانتظار السداد. {result.manualInvoiceUrl && <a href={result.manualInvoiceUrl} target="_blank" rel="noopener noreferrer">عرض الفاتورة</a>} {result.manualPaymentUrl && <a href={result.manualPaymentUrl} target="_blank" rel="noopener noreferrer">رابط الدفع</a>}</p>}
       <a href={url} target="_blank" rel="noopener noreferrer" className="pay-sheet__btn pay-sheet__btn--primary"><ExternalLink size={17} />افتح صفحتي</a>
       <div className="pay-sheet__result-actions"><button type="button" onClick={() => void share()}><Share2 size={17} />مشاركة</button><button type="button" onClick={() => void copy()}><Copy size={17} />{copied ? 'تم النسخ' : 'نسخ الرابط'}</button></div>
-      <Link to="/builder">الذهاب للوحة التحكم</Link>
+      <Link to="/builder?welcome=1">الذهاب للوحة التحكم</Link>
     </> : result.state === 'publication_pending' ? <><h1>تم تأكيد الدفع</h1><p>لم يكتمل نشر الصفحة بعد. اشتراكك محفوظ؛ لا تحتاج إلى الدفع مرة ثانية. تواصل مع الدعم من لوحة التحكم لمعالجة النشر.</p><Link to="/builder">لوحة التحكم والدعم</Link></> : result.state === 'failed' ? <><h1>لم تكتمل عملية الدفع</h1>{result.reason && <p className="subscription-checkout__notice" role="alert">{result.reason}</p>}<p>لم يُخصم أي مبلغ. حسابك وتصميمك محفوظان، ويمكنك المحاولة مرة أخرى.</p><Link to="/plan-selection" className="subscription-checkout__pay">حاول مرة أخرى</Link></> : <><span className="pay-sheet__circle pay-sheet__circle--spin" aria-hidden="true" /><h1>جارٍ تأكيد الدفع</h1><p>لم يصل تأكيد موثوق من الخادم بعد. لا تعد الدفع ما دامت العملية قيد التحقق.</p><Link to="/builder">الانتقال إلى لوحة التحكم</Link></>}
     {!loadingPage && !isAuthenticated && <Link to="/login">سجّل الدخول للتحقق من عمليتك</Link>}
     {error && result && <p role="alert" className="pay-sheet__error">{error}</p>}

@@ -25,9 +25,9 @@ function loadShared(file) {
 }
 
 const image = '/media/files/owner/' + 'a'.repeat(64) + '.png';
-function api() {
+function api(pageOverrides = {}) {
   const db = { links: [], reviews: [] };
-  const page = { id: 'page', username: 'example', status: 'published' };
+  const page = { id: 'page', username: 'example', status: 'published', ...pageOverrides };
   const query = async (sql, values = []) => {
     const text = sql.replace(/\s+/g, ' ').trim();
     if (text.startsWith('update pages')) { page.profile_image_url = values[3]; page.wallpaper_json = JSON.parse(values[5]); return { rows: [{ id: page.id }] }; }
@@ -567,4 +567,23 @@ test('a page can publish without a profile image, including old drafts with the 
   }
   // This is a specific placeholder compatibility fix, not permission to upload SVG.
   await assert.rejects(api().savePageData('owner', { profileImage: '/untrusted.svg', links: [] }), { status: 400 });
+});
+
+
+test('public pages exclude registration contacts while owner data and chosen contact links remain intact', async () => {
+  const service = api({ contact_phone: '0501234567', contact_email: 'private-login@example.com' });
+  await service.savePageData('owner', { name: 'Example', links: [
+    { title: 'Public email', url: 'mailto:public@example.com' },
+    { title: 'Public phone', url: 'tel:+966501111111' },
+  ] });
+  const visitor = await service.getPublicPageByUsername('example');
+  const json = JSON.stringify(visitor);
+  assert.equal(visitor.state, 'published');
+  assert.doesNotMatch(json, /private-login@example.com|0501234567/);
+  assert.equal(visitor.pageData.contactEmail, '');
+  assert.equal(visitor.pageData.contactPhone, '');
+  assert.deepEqual(visitor.pageData.links.map(link => link.url), ['mailto:public@example.com', 'tel:+966501111111']);
+  const owner = await service.getPageDataByUserId('owner');
+  assert.equal(owner.contactEmail, 'private-login@example.com');
+  assert.equal(owner.contactPhone, '0501234567');
 });

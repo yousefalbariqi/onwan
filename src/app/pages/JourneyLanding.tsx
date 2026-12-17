@@ -97,20 +97,27 @@ export default function JourneyLanding({ kind = 'standard' }: { kind?: JourneyKi
   const signedIn = Boolean(getSessionToken());
   return (
     <div dir="rtl" className="flex min-h-[100svh] flex-col bg-[#F8F8F6] text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6 sm:py-6">
-        <a href="#" aria-label={"عنوان — الرئيسية"} className="flex items-center gap-3"><OnwanLogo /></a>
-        {/* Note 23: a signed-in association comes back here, still signed in. */}
-        {signedIn ? (
-          <button type="button" onClick={() => { clearSessionToken(); clearLocalAccountData(); window.location.assign(path()); }} className="min-h-11 rounded-full border border-[#E7E7E7] bg-white px-4 text-sm transition hover:border-[#111111]">تسجيل الخروج</button>
-        ) : (
-          <Link to={path('login')} className="inline-flex min-h-11 items-center rounded-full border border-[#E7E7E7] bg-white px-4 text-sm transition hover:border-[#111111] focus-visible:outline-2 focus-visible:outline-offset-4">تسجيل الدخول</Link>
-        )}
+      {/* Note 68: one floating white pill holds the logo and both actions. */}
+      <header className="sticky top-0 z-30 mx-auto w-full max-w-6xl px-3 pt-3 sm:px-6 sm:pt-5">
+        <div className="flex items-center justify-between gap-2 rounded-full border border-[#E7E7E7] bg-white/95 py-1.5 pe-1.5 ps-3 shadow-sm sm:py-2 sm:pe-2 sm:ps-4 backdrop-blur">
+          <a href="#" aria-label={"عنوان — الرئيسية"} className="flex items-center gap-3"><OnwanLogo /></a>
+          <div className="flex shrink-0 items-center gap-1">
+            {/* Note 23: a signed-in association comes back here, still signed in. */}
+            {signedIn ? (
+              <button type="button" onClick={() => { clearSessionToken(); clearLocalAccountData(); window.location.assign(path()); }} className="min-h-11 whitespace-nowrap rounded-full bg-[#F1F1EF] px-3 text-[13px] sm:px-4 sm:text-sm transition hover:bg-[#E7E7E5]">تسجيل الخروج</button>
+            ) : (
+              <Link to={path('login')} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-[#F1F1EF] px-3 text-[13px] sm:px-4 sm:text-sm transition hover:bg-[#E7E7E5] focus-visible:outline-2 focus-visible:outline-offset-4">تسجيل الدخول</Link>
+            )}
+            <Link to={path(signedIn ? (onboardingPending(kind) ? 'onboarding' : 'builder') : 'signup')} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-[#111111] px-3 text-[13px] sm:px-4 sm:text-sm font-bold text-white transition hover:bg-[#333333] focus-visible:outline-2 focus-visible:outline-offset-4">{signedIn ? 'صفحتي' : 'أنشئ صفحتك'}</Link>
+          </div>
+        </div>
       </header>
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-7 px-4 pb-6 sm:px-6 lg:grid-cols-2 lg:gap-12">
-        <div>
-          <h1 className="font-brand text-[2rem] font-bold tracking-[-0.02em] leading-[1.45] sm:text-5xl sm:leading-[1.5]">{'كل ما يعرّف بك.'}<br /><span className="text-[#FF6B2C]">{'في رابط يحمل عنوانك.'}</span></h1>
-          <p className="mt-3 max-w-lg text-base leading-8 text-[#737373] sm:mt-5 sm:text-lg sm:leading-9"><span className="block font-bold text-[#111111]">حضور يليق بك</span>{'اجمع تعريفك وروابطك وصورك وملفاتك في صفحة تحمل هويتك.'}</p>
-          <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 sm:mt-8">
+      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-7 px-4 pb-6 pt-8 sm:px-6 sm:pt-12 lg:grid-cols-2 lg:gap-12">
+        {/* Note 67: one short headline and one clear paragraph, centred. */}
+        <div className="text-center">
+          <h1 style={{ WebkitTextStroke: '1.6px currentColor', paintOrder: 'stroke fill' }} className="font-brand text-[2.5rem] font-black tracking-[-0.02em] leading-[1.45] sm:text-5xl sm:leading-[1.5]">{'رابط واحد'}<br /><span className="text-[#FF6B2C]">{'يعرّف بك.'}</span></h1>
+          <p className="mx-auto mt-4 max-w-lg text-lg leading-9 text-[#444444] sm:mt-6 sm:text-xl sm:leading-10">{'كل حساباتك وروابطك في صفحة واحدة باسمك.'}</p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:mt-8">
             {/* Note 30: one large filled start button for a new association. */}
             <Link to={path(signedIn ? (onboardingPending(kind) ? 'onboarding' : 'builder') : 'signup')} className="inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-full bg-[#FF6B2C] px-8 py-3.5 text-base font-bold text-white shadow-md shadow-[#FF6B2C]/25 transition hover:bg-[#F25A18] active:scale-[0.98] focus-visible:outline-[#FF6B2C] focus-visible:outline-2 focus-visible:outline-offset-4 sm:w-auto sm:text-lg">{signedIn ? ('متابعة تصميم صفحتك') : ('أنشئ صفحتك')} <ArrowLeft size={19} aria-hidden="true" /></Link>
             {SUPPORT_WHATSAPP && <a href={`https://wa.me/${SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center px-2 text-sm font-bold underline underline-offset-4">تواصلوا معنا</a>}

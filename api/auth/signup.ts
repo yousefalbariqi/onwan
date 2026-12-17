@@ -30,10 +30,13 @@ export default async function handler(req: any, res: any) {
     if (creation && email !== creation.email) throw new HttpError(400, 'استخدم البريد الموثق المرتبط بمسودتك.');
     if (creation && body.termsAccepted !== true && !(creation.terms_accepted_at && creation.terms_version === 'account-v1')) throw new HttpError(400, 'وافق على الشروط وسياسة الخصوصية أولًا.');
     // Note 07: a Saudi mobile, stored as 05XXXXXXXX.
-    const phone = normalizeSaudiMobile(String(body.phone ?? ''));
-    const password = String(body.password ?? '');
+    // Owner, 11 Dec 2026: a chat signup (verified email) gives no phone or
+    // password; both are set on the first sign-in after an email code.
+    const passwordless = Boolean(creation) && body.passwordless === true;
+    const phone = passwordless ? null : normalizeSaudiMobile(String(body.phone ?? ''));
+    const password = passwordless ? '' : String(body.password ?? '');
 
-    if (!phone) {
+    if (!passwordless && !phone) {
       throw new HttpError(400, PHONE_HINT);
     }
 
@@ -41,7 +44,7 @@ export default async function handler(req: any, res: any) {
       throw new HttpError(400, EMAIL_HINT);
     }
 
-    const passwordError = validatePassword(password);
+    const passwordError = passwordless ? null : validatePassword(password);
 
     if (passwordError) {
       throw new HttpError(400, passwordError);
@@ -69,7 +72,10 @@ export default async function handler(req: any, res: any) {
           // become a reusable login credential after account completion.
           await assertNotLocked('creation_complete', email);
           const owner = (await client.query('select password_hash from users where id=$1', [lockedCreation.account_user_id])).rows[0];
-          if (!owner || !verifyPassword(password, owner.password_hash)) { await recordFailure('creation_complete', email); throw new HttpError(409, 'تم إنشاء الحساب. سجّل الدخول للمتابعة.', 'account_exists'); }
+          // A passwordless account retried from the same chat (lost response) gets
+          // back in once more, but only while it still has no password.
+          const retry = passwordless && owner && !owner.password_hash;
+          if (!owner || (!retry && !verifyPassword(password, owner.password_hash))) { await recordFailure('creation_complete', email); throw new HttpError(409, 'تم إنشاء الحساب. سجّل الدخول للمتابعة.', 'account_exists'); }
           await clearFailures('creation_complete', email);
           userId = lockedCreation.account_user_id;
           await client.query('commit');
@@ -79,7 +85,7 @@ export default async function handler(req: any, res: any) {
         }
         if (!lockedCreation.page_json) throw new HttpError(400, 'احفظ التصميم قبل إكمال الحساب.');
       }
-      const passwordHash = timing.sync('password_hash', () => hashPassword(password));
+      const passwordHash = passwordless ? null : timing.sync('password_hash', () => hashPassword(password));
       const userResult = await timing.measure('user_insert', () => client.query<{ id: string }>(
         'insert into users (email, phone, password_hash) values ($1, $2, $3) returning id',
         [email, phone, passwordHash],

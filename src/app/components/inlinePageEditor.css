@@ -471,3 +471,130 @@ body:has(.inline-editor.has-panel) { overflow: hidden; }
 .inline-editor__dialog .identity-editor__layouts.image-families .image-families__shapes button { display: flex; flex: 1 0 auto; align-items: center; justify-content: center; min-height: 40px; padding: 4px 12px; border-radius: 100px; font-size: 12px; }
 .inline-editor__dialog .image-families .identity-editor__layout-preview { justify-content: center; }
 .inline-editor__dialog .image-families .identity-editor__layout-preview > * { margin-inline: auto; }
+
+/* Note 99: published with nothing new — plain text, no button background. */
+.inline-editor__published { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; font-weight: 600; color: #3f6b55; }
+.inline-editor__assistant { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 6px 10px; border-radius: 100px; background: #fff0e8; color: #c2410c; font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inline-editor__assistant svg { flex-shrink: 0; fill: currentColor; }
+.inline-editor__toolbar .inline-editor__assistant { min-height: 34px; padding: 6px 10px; background: #fff0e8; color: #c2410c; }
+.creation-chat.editor-assistant { z-index: 60; animation: editor-assistant-fade .22s ease both; }
+/* A full-screen cover behind the chat, so the page never peeks through while the keyboard moves. */
+.creation-chat.editor-assistant { overflow: visible; }
+.creation-chat.editor-assistant::before { content: ""; position: fixed; inset: -50vh 0; background: #f3f2ee; z-index: -1; }
+.creation-chat.editor-assistant .creation-chat__sheet { overflow: hidden; }
+.editor-assistant .creation-chat__sheet { animation: editor-assistant-up .32s cubic-bezier(.32, .72, 0, 1) both; }
+.editor-assistant__close { position: absolute; z-index: 3; top: 10px; inset-inline-end: 12px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: #f3f2ee; color: #3d3d3d; cursor: pointer; }
+.editor-assistant .creation-chat__messages { padding-top: 48px; }
+.editor-assistant .creation-chat__bubble p { margin: 0; }
+.editor-assistant__name { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 2px; font-size: 12px; font-weight: 800; color: #c2410c; }
+.editor-assistant__name svg { fill: currentColor; }
+.editor-assistant__undo { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 3px 12px; border: 1px solid #fdba74; border-radius: 100px; background: #fff; color: #c2410c; font-size: 13px; font-weight: 700; cursor: pointer; }
+@keyframes editor-assistant-fade { from { opacity: 0; } }
+@keyframes editor-assistant-up { from { transform: translateY(60%); } }
+.editor-assistant__peek { position: fixed; z-index: 36; inset-inline: 0; bottom: calc(var(--inline-dock) + env(safe-area-inset-bottom)); max-width: 680px; margin: 0 auto; display: flex; align-items: center; gap: 6px; padding: 0 10px 6px; animation: editor-assistant-peek .28s cubic-bezier(.32, .72, 0, 1) both; }
+.editor-assistant__peek-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 14px 10px; border: 0; border-radius: 22px 22px 18px 18px; background: #fff; box-shadow: 0 -4px 18px rgba(25, 22, 15, .12); font-family: 'Cairo', sans-serif; cursor: pointer; }
+.editor-assistant__peek-grip { width: 36px; height: 4px; border-radius: 4px; background: #d6d3cc; }
+.editor-assistant__peek-row { width: 100%; display: flex; align-items: center; gap: 8px; color: #c2410c; }
+.editor-assistant__peek-row svg:first-child { fill: currentColor; flex-shrink: 0; }
+.editor-assistant__peek-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: start; color: #1b1a17; font-size: 14px; font-weight: 600; }
+.editor-assistant__peek-end { flex-shrink: 0; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: #fff; color: #525252; box-shadow: 0 2px 8px rgba(25, 22, 15, .12); cursor: pointer; }
+.inline-editor.has-assistant-peek .inline-editor__page { margin-bottom: 70px; }
+@keyframes editor-assistant-peek { from { opacity: 0; transform: translateY(20px); } }
+
+html.is-assistant-open, html.is-assistant-open body { height: 100%; overflow: hidden; }
+/* WhatsApp style: a short conversation sits at the bottom, next to the writing box. */
+.creation-chat.editor-assistant .creation-chat__messages > :first-child { margin-top: auto; }
+/* WhatsApp-like density (owner, 13 Dec 2026): same 16px text, tighter lines
+   and bubbles so more of the conversation fits, especially over the keyboard. */
+.editor-assistant .creation-chat__messages { gap: 4px; padding: 14px 14px 8px; }
+.editor-assistant .creation-chat__bubble { padding: 7px 12px; line-height: 1.35; border-radius: 18px; }
+.editor-assistant .creation-chat__bubble.is-bot { font-weight: 400; }
+/* A little more space only where the speaker changes. */
+.editor-assistant .creation-chat__bubble.is-me + .is-bot, .editor-assistant .creation-chat__bubble.is-bot + .is-me { margin-top: 6px; }
+/* Over the keyboard the sheet reaches the top, so it needs room for the clock. */
+.creation-chat.editor-assistant.is-keyboard .creation-chat__sheet { border-radius: 0; box-shadow: none; }
+.editor-assistant .creation-chat__stage { cursor: pointer; }
+/* «سوبر عنوان» bubble, WhatsApp colours (owner, 13 Dec 2026). */
+.inline-editor__toolbar .inline-editor__assistant { position: relative; min-height: 34px; padding: 7px 12px; border-radius: 16px 16px 16px 4px; background: #d9fdd3; color: #075e54; font-size: 12px; font-weight: 700; box-shadow: 0 1px 1.5px rgba(11, 20, 26, .13); overflow: visible; }
+.inline-editor__toolbar .inline-editor__assistant svg { color: #25d366; }
+.inline-editor__assistant-line { display: block; overflow: hidden; text-overflow: ellipsis; animation: assistant-line-in .35s ease both; }
+@keyframes assistant-line-in { from { opacity: 0; transform: translateY(5px); } }
+.inline-editor__toolbar .inline-editor__assistant.is-compact { padding: 7px 10px; }
+.inline-editor__assistant-dots { display: inline-flex; gap: 3px; }
+.inline-editor__assistant-dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; animation: assistant-dot 1.2s infinite ease-in-out; }
+.inline-editor__assistant-dots i:nth-child(2) { animation-delay: .15s; }
+.inline-editor__assistant-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes assistant-dot { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
+/* The assistant speaks in WhatsApp green; the owner's own messages stay Onwan orange (owner, 13 Dec 2026). */
+.editor-assistant .creation-chat__bubble.is-bot { background: #d9fdd3; color: #111b21; }
+.editor-assistant .editor-assistant__name { color: #075e54; }
+.editor-assistant .editor-assistant__name svg { color: #25d366; fill: currentColor; }
+.editor-assistant .creation-chat__dots { background: #d9fdd3; }
+.editor-assistant .creation-chat__dots span { background: #075e54; }
+.editor-assistant .editor-assistant__undo { border-color: #25d366; color: #075e54; background: #fff; }
+/* One clean orange line around the writing box, no second ring (owner, 13 Dec 2026). */
+.editor-assistant .creation-chat__input input, .editor-assistant .creation-chat__input input:focus { animation: none; box-shadow: none; outline: none; border: 2px solid #ff6b2c; }
+/* The minimised chat looks like the assistant's last WhatsApp message (owner, 13 Dec 2026). */
+.editor-assistant__peek .editor-assistant__peek-open { background: #d9fdd3; color: #111b21; border-radius: 18px 18px 18px 6px; }
+.editor-assistant__peek .editor-assistant__peek-open svg { color: #075e54; }
+.editor-assistant__peek .editor-assistant__peek-grip { background: rgba(7, 94, 84, .25); }
+/* A real WhatsApp bubble: rounded, with the little tail at the bottom corner on the speaker's side. */
+.editor-assistant__peek .editor-assistant__peek-open { position: relative; overflow: visible; border-radius: 18px; border-end-start-radius: 4px; }
+.editor-assistant__peek .editor-assistant__peek-open::after { content: ''; position: absolute; bottom: 0; inset-inline-start: -8px; width: 10px; height: 13px; background: #d9fdd3; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+[dir="ltr"] .editor-assistant__peek .editor-assistant__peek-open::after { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.editor-assistant__peek { padding-inline-start: 16px; }
+/* Same tail on the chat's own bubbles: the assistant on its side, the owner on the other. */
+.editor-assistant .creation-chat__bubble { position: relative; }
+.editor-assistant .creation-chat__bubble.is-bot { border-radius: 18px; border-end-start-radius: 4px; }
+.editor-assistant .creation-chat__bubble.is-me { border-radius: 18px; border-end-end-radius: 4px; }
+.editor-assistant .creation-chat__bubble.is-bot::after, .editor-assistant .creation-chat__bubble.is-me::after { content: ''; position: absolute; bottom: 0; width: 9px; height: 12px; }
+.editor-assistant .creation-chat__bubble.is-bot::after { inset-inline-start: -7px; background: #d9fdd3; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.editor-assistant .creation-chat__bubble.is-me::after { inset-inline-end: -7px; background: #ff6b2c; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.editor-assistant .creation-chat__dots::after { display: none; }
+
+/* Usage ring beside the input (owner, 13 Dec 2026): light, never alarming. */
+.editor-assistant__usage{flex:0 0 auto;width:18px;height:18px;border-radius:50%;align-self:center;
+  background:conic-gradient(#25d366 var(--used),#e3e7e5 0);
+  -webkit-mask:radial-gradient(circle,transparent 5px,#000 5.5px);mask:radial-gradient(circle,transparent 5px,#000 5.5px)}
+.editor-assistant__usage.is-low{background:conic-gradient(#ff6b2c var(--used),#e3e7e5 0)}
+
+/* Choice lists inside a reply (owner, 13 Dec 2026): one slim scrolling row, a tap applies it. */
+.editor-assistant__choices{display:flex;gap:6px;overflow-x:auto;margin:6px -4px 0;padding:2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.editor-assistant__choices::-webkit-scrollbar{display:none}
+.editor-assistant__choice{flex:0 0 auto;min-width:40px;height:34px;padding:0 10px;border-radius:17px;border:1.5px solid transparent;background:#fff;color:#111b21;font-size:15px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.editor-assistant__choice.is-picked{border-color:#25d366;box-shadow:0 0 0 2px #25d36633}
+.editor-assistant__swatch{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.editor-assistant__choice.is-button_color,.editor-assistant__choice.is-background{padding:0 7px}
+.editor-assistant__shape{width:30px;height:14px;background:#075e54}
+
+/* Arrival (owner, 13 Dec 2026): the bubble pops in first and the shield flies in
+   like a hero, so it is the first thing that moves; each new line nudges the shield. */
+.inline-editor__toolbar .inline-editor__assistant { animation: assistant-pop .55s cubic-bezier(.34,1.56,.64,1) .15s both; }
+.inline-editor__toolbar .inline-editor__assistant .super-onwan-icon { animation: assistant-hero .8s cubic-bezier(.34,1.56,.64,1) .3s both; }
+.inline-editor__assistant-line { animation: assistant-line-in .35s ease both; }
+.inline-editor__assistant:has(.inline-editor__assistant-line) .super-onwan-icon { transform-origin: 50% 60%; }
+@keyframes assistant-pop { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes assistant-hero { 0% { transform: translate(14px, 10px) rotate(-35deg) scale(.3); } 60% { transform: translate(0, -3px) rotate(12deg) scale(1.25); } 80% { transform: rotate(-6deg) scale(.95); } 100% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .inline-editor__toolbar .inline-editor__assistant, .inline-editor__toolbar .inline-editor__assistant .super-onwan-icon { animation: none; } }
+.inline-editor__toolbar .inline-editor__assistant.is-compact .inline-editor__assistant-line { min-width: 46px; text-align: center; }
+.inline-editor__toolbar .inline-editor__assistant.is-compact .inline-editor__assistant-line { overflow: visible; text-overflow: clip; min-width: 52px; }
+/* The empty white chat felt bare (owner, 13 Dec 2026): WhatsApp's warm beige
+   with a faint dot pattern; the input row stays white like WhatsApp's bar. */
+.editor-assistant .creation-chat__sheet {
+  background-color: #efeae2;
+  background-image: radial-gradient(rgba(7, 94, 84, .07) 1.2px, transparent 1.4px), radial-gradient(rgba(7, 94, 84, .05) 1px, transparent 1.2px);
+  background-size: 22px 22px, 22px 22px; background-position: 0 0, 11px 11px;
+}
+.editor-assistant .creation-chat__input input { background: #fff; }
+.editor-assistant .creation-chat__bubble.is-bot { box-shadow: 0 1px .5px rgba(11, 20, 26, .13); }
+
+/* Choices drawn, not written (owner, 13 Dec 2026): each option shows its shape with a small name under it. */
+.editor-assistant__choice.is-button_shape,.editor-assistant__choice.is-button_size,.editor-assistant__choice.is-profile_shape{height:auto;min-height:52px;flex-direction:column;gap:4px;padding:6px 10px;border-radius:12px}
+.editor-assistant__choice small{font-size:11px;color:#54656f;line-height:1}
+.editor-assistant__size{width:36px;background:#075e54;border-radius:4px}
+.editor-assistant__size.is-small{height:8px}.editor-assistant__size.is-medium{height:13px}.editor-assistant__size.is-large{height:18px}
+.editor-assistant__pic{width:24px;height:24px;background:linear-gradient(#9fd8b5 55%,#075e54 55%)}
+.editor-assistant__pic.is-circle{border-radius:50%}.editor-assistant__pic.is-rounded{border-radius:7px}.editor-assistant__pic.is-square{border-radius:2px}
+.editor-assistant__pic.is-hero{width:38px;height:22px;border-radius:4px}
+.editor-assistant__pic.is-premium{border-radius:50%;box-shadow:0 0 0 2px #fff,0 0 0 3.5px #25d366}
+.editor-assistant__swatch{width:24px;height:24px}

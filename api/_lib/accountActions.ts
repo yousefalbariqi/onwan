@@ -2,12 +2,11 @@ import { publishWithManualPayment } from './manualPublication.js';
 import { checkFreeCode, redeemFreeCode } from './freeCode.js';
 import { startPaddleCheckout, paddleCheckoutStatus } from './paddleCheckout.js';
 import { startGeideaCheckout, geideaCheckoutStatus, geideaEnabled } from './geidea.js';
-import { subscriptionCheckoutPolicy } from '../../shared/subscriptionCheckout.js';
+import { subscriptionCheckoutPolicy, subscriptionPlanTotal } from '../../shared/subscriptionCheckout.js';
 import { attachReferral, getReferralOffer } from './partnerReferral.js';
-import { completeDemoPayment } from './demoPayment.js';
 import { getEnv } from './runtime.js';
 import { demoPricesOn } from './demoPrices.js';
-import { getAccountSummary, getPlans, isPlan, pricePlan, isValidEmail, isValidPhone, normalizeEmail, normalizePhone, requestSubscription } from './account.js';
+import { getAccountSummary, getPlans, isPlan, pricePlan, isValidEmail, isValidPhone, normalizeEmail, normalizePhone, requestSubscription, startFreeTrial } from './account.js';
 import { pool } from './db.js';
 import { sendAdminEmail } from './email.js';
 import { HttpError } from './http.js';
@@ -64,10 +63,14 @@ function text(value: unknown, message: string, min: number, max: number) {
 const handlers: Record<string, Handler> = {
   'paddle.checkout.start': startPaddleCheckout,
   'paddle.checkout.status': paddleCheckoutStatus,
-  'payment.demo.confirm': completeDemoPayment,
   // Fail closed until a real provider adapter exists. Never send this action
   // to demo activation or create a cart that looks like a payable checkout.
   'checkout.publish': publishWithManualPayment,
+  // Free 30-day trial, chosen at the end of the chat (owner, 11 Dec 2026).
+  'trial.start': async (_params, user) => {
+    await startFreeTrial(user.id);
+    return { account: await getAccountSummary(user.id) };
+  },
   'checkout.start': async (params, user) => {
     if (!geideaEnabled()) throw new HttpError(503, 'الدفع الإلكتروني غير مفعّل حاليًا. تصميمك وحسابك محفوظان.', 'payment_not_configured');
     return startGeideaCheckout(params, user);
@@ -296,6 +299,7 @@ const handlers: Record<string, Handler> = {
 
     return {
       plans,
+      checkoutPrices: { annual: subscriptionPlanTotal(plans, 'annual'), monthly: referral ? null : subscriptionPlanTotal(plans, 'monthly') },
       checkout: geideaEnabled() && account?.kind !== 'nonprofit'
         ? { ...subscriptionCheckoutPolicy(plans), manualPublication: false, paymentConfigured: true, methods: [{ id: 'card', label: 'مدى · فيزا · ماستركارد' }] }
         : { ...subscriptionCheckoutPolicy(plans), manualPublication: account?.kind !== 'nonprofit' && !referral },

@@ -7,6 +7,7 @@ import { codeFailure, consumeCode, issueCode } from '../_lib/otp.js';
 import { ensurePageForUser, getPageDataByUserId } from '../_lib/page.js';
 import { hashPassword, validatePassword } from '../_lib/password.js';
 import { getBannedMessage } from '../_lib/session.js';
+import { PHONE_HINT, normalizeSaudiMobile } from '../../shared/accountRules.js';
 
 // ACCT-06: one-time code to the registered email, then a new password.
 //   { action: 'request', email }
@@ -24,8 +25,8 @@ export default async function handler(req: any, res: any) {
       throw new HttpError(400, 'البريد الإلكتروني مطلوب.');
     }
 
-    const userResult = await pool.query<{ id: string; status: string }>(
-      'select id, status from users where email = $1 limit 1',
+    const userResult = await pool.query<{ id: string; status: string; phone: string | null }>(
+      'select id, status, phone from users where email = $1 limit 1',
       [email],
     );
 
@@ -61,6 +62,11 @@ export default async function handler(req: any, res: any) {
       throw new HttpError(400, passwordError);
     }
 
+    // The first sign-in of a chat account also sets its backup phone.
+    const phone = body.phone ? normalizeSaudiMobile(String(body.phone)) : null;
+    if (body.phone && !phone) throw new HttpError(400, PHONE_HINT);
+    if (user && !user.phone && !phone) throw new HttpError(400, 'أدخل رقم جوال احتياطي.', 'phone_required');
+
     if (!user || !(await consumeCode(email, 'reset_password', String(body.code ?? '')))) {
       throw await codeFailure(email, 'reset_password');
     }
@@ -72,10 +78,13 @@ export default async function handler(req: any, res: any) {
     // Receiving the code proves ownership of the mailbox as well.
     const updated = await pool.query<{ session_version: number }>(
       `update users
-       set password_hash = $2, session_version = session_version + 1, email_verified_at = coalesce(email_verified_at, now()), updated_at = now()
+       set password_hash = $2, phone = coalesce($3, phone), session_version = session_version + 1, email_verified_at = coalesce(email_verified_at, now()), updated_at = now()
        where id = $1 returning session_version`,
-      [user.id, hashPassword(password)],
-    );
+      [user.id, hashPassword(password), phone],
+    ).catch((error: any) => {
+      if (error?.code === '23505') throw new HttpError(409, 'رقم الجوال مسجل بحساب آخر.', 'phone_taken');
+      throw error;
+    });
 
     await ensurePageForUser(user.id);
 

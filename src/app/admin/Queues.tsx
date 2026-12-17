@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ROOT_DOMAIN } from '../lib/site';
 import { adminCall } from './adminApi';
+import { Actions, Section, SectionHeader } from './DataView';
 import {
   Badge,
   Button,
@@ -40,7 +41,7 @@ export function Reviews({ onOpen }: { onOpen: OpenCustomer }) {
   const [reasons, setReasons] = useState<Record<string, string>>({});
 
   return (
-    <Card
+    <Section count={data?.reviews.length}
       title="مراجعة المحتوى"
       actions={
         <Tabs
@@ -84,7 +85,7 @@ export function Reviews({ onOpen }: { onOpen: OpenCustomer }) {
               </div>
 
               {status === 'pending' ? (
-                <div className="mt-3 flex flex-wrap gap-2">
+                <Actions label="قرار المراجعة"><div className="flex flex-wrap gap-2">
                   <Button tone="good" disabled={action.busy} onClick={() => action.run(() => adminCall('reviews.decide', { id: review.id, decision: 'accepted' }))}>
                     مقبول
                   </Button>
@@ -101,7 +102,7 @@ export function Reviews({ onOpen }: { onOpen: OpenCustomer }) {
                   >
                     مرفوض
                   </Button>
-                </div>
+                </div></Actions>
               ) : (
                 <div className="mt-3 text-xs text-gray-500">
                   {review.reviewed_by} · {formatDate(review.reviewed_at, true)}
@@ -118,7 +119,7 @@ export function Reviews({ onOpen }: { onOpen: OpenCustomer }) {
           الرفض يسجّل القرار ويبلّغ العميل بالسبب بالبريد ولا يحذف شيئًا. لإزالة المحتوى المخالف افتح صفحة العميل واحذفه يدويًا.
         </p>
       )}
-    </Card>
+    </Section>
   );
 }
 
@@ -130,7 +131,7 @@ export function Reports({ onOpen }: { onOpen: OpenCustomer }) {
   const action = useAction(reload);
 
   return (
-    <Card
+    <Section count={data?.reports.length}
       title="بلاغات الجمهور"
       actions={
         <label className="flex items-center gap-2 text-xs text-gray-600">
@@ -161,7 +162,7 @@ export function Reports({ onOpen }: { onOpen: OpenCustomer }) {
           </li>
         ))}
       </ul>
-    </Card>
+    </Section>
   );
 }
 
@@ -189,7 +190,7 @@ function RequestRow({ request, onOpen, onSaved }: { request: any; onOpen: OpenCu
         {[request.email, request.phone].filter(Boolean).join(' · ')}
       </div>
 
-      <div className="mt-3 grid gap-2 sm:grid-cols-[140px_160px_minmax(0,1fr)_auto]">
+      <Actions label="تحديث الطلب"><div className="mt-3 grid gap-2 sm:grid-cols-[140px_160px_minmax(0,1fr)_auto]">
         <select value={status} onChange={(e) => setStatus(e.target.value)} className={inputClass}>
           {Object.entries(REQUEST_STATUS).map(([id, label]) => (
             <option key={id} value={id}>{label}</option>
@@ -205,6 +206,7 @@ function RequestRow({ request, onOpen, onSaved }: { request: any; onOpen: OpenCu
           حفظ
         </Button>
       </div>
+      </Actions>
       <ErrorNote message={action.error} />
       {request.handled_by && <div className="mt-2 text-xs text-gray-500">آخر تحديث: {request.handled_by}</div>}
     </li>
@@ -222,7 +224,7 @@ export function Requests({ onOpen }: { onOpen: OpenCustomer }) {
   const requests = data?.requests.filter((request) => status !== 'open' || request.status !== 'completed') ?? [];
 
   return (
-    <Card
+    <Section count={data ? requests.length : null}
       title="طلبات ورسائل العملاء"
       actions={
         <Tabs
@@ -244,7 +246,7 @@ export function Requests({ onOpen }: { onOpen: OpenCustomer }) {
           <RequestRow key={`${request.id}-${request.status}`} request={request} onOpen={onOpen} onSaved={reload} />
         ))}
       </ul>
-    </Card>
+    </Section>
   );
 }
 
@@ -258,7 +260,7 @@ export function PaymentAttention({ onOpen }: { onOpen: OpenCustomer }) {
   const load = useCallback(() => adminCall<{ orders: any[] }>('payments.attention'), []);
   const { data, error } = useLoad(load);
   return (
-    <Card title="مدفوعات تحتاج متابعة">
+    <Section count={data?.orders.length} title="مدفوعات تحتاج متابعة">
       <ErrorNote message={error} />
       {data?.orders.length === 0 && <Empty>لا توجد مدفوعات تحتاج متابعة.</Empty>}
       <ul className="divide-y divide-gray-100">
@@ -279,6 +281,6 @@ export function PaymentAttention({ onOpen }: { onOpen: OpenCustomer }) {
           );
         })}
       </ul>
-    </Card>
+    </Section>
   );
 }

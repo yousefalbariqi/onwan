@@ -8,7 +8,7 @@ import { OnwanLogo } from '../components/OnwanLogo';
 import { PhonePreview } from '../components/PhonePreview';
 import { mergeWithDefaults } from '../context/PageContext';
 import { readCreationCategory } from '../lib/creationStart';
-import { creationSample, creationTemplates, readCreationDraft, readTemplateChoice, saveTemplateChoice, templateGroup, templatePreviewData, withoutSampleLinks, type TemplateGroup } from '../lib/creationTemplates';
+import { creationSample, creationTemplates, readCreationDraft, readTemplateChoice, saveTemplateChoice, templateGroup, templatePreviewData, withoutSampleLinks, swatchBackground, type TemplateGroup } from '../lib/creationTemplates';
 import '../../styles/creation-templates.css';
 
 export default function CreationTemplates() {
@@ -63,7 +63,8 @@ export default function CreationTemplates() {
     // Note 6: picking a result closes the keyboard so the page is seen in that design.
     if (searchOpen) { searchInput.current?.blur(); setExpanded(false); }
   };
-  return <div ref={screen} className={`creation-themes${expanded ? ' is-expanded' : ''}${keyboardOpen ? ' is-keyboard' : ''}`} dir="rtl">
+  return <div ref={screen} className={`creation-themes${expanded ? ' is-expanded' : ''}${keyboardOpen ? ' is-keyboard' : ''}`} dir="rtl" style={{ '--theme-tint': active.tint } as React.CSSProperties}>
+    {/* Note 70: back, progress and logo in one row over the design's own colour. */}
     <header className="creation-themes__header">
       <Link to="/signup?step=profile" className="creation-themes__back" aria-label="العودة لبياناتك"><ArrowRight size={22} aria-hidden="true" /></Link>
       <div className="creation-themes__progress" role="progressbar" aria-label="الخطوة 3 من 4: اختر التصميم" aria-valuemin={0} aria-valuemax={4} aria-valuenow={3}><span /></div>
@@ -90,8 +91,9 @@ export default function CreationTemplates() {
             onPointerCancel={() => { drag.current = null; }}
             onClick={() => { if (!drag.current?.moved) toggleSheet(); drag.current = null; }}><span aria-hidden="true" /></button>
           <div className="creation-themes__heading-row">
-            <h1 id="creation-themes-title" className="sr-only">اختر تصميمك</h1>
-            <div className="creation-themes__search" role="search" aria-label="البحث في التصاميم">
+            {!searchOpen && <h1 id="creation-themes-title">اختر شكل صفحتك</h1>}
+            {!searchOpen && <button type="button" className="creation-themes__search-toggle" aria-label="البحث في التصاميم" onClick={() => { openSearch(); requestAnimationFrame(() => searchInput.current?.focus()); }}><Search size={19} aria-hidden="true" /></button>}
+            <div hidden={!searchOpen} className="creation-themes__search" role="search" aria-label="البحث في التصاميم">
               <Search size={18} aria-hidden="true" />
               <input ref={searchInput} type="search" aria-label="ابحث عن مجال أو اسم تصميم" placeholder="ابحث بمجالك: محامي، مصور، مطعم…" value={query}
                 onFocus={openSearch} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closeSearch(); } if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
@@ -100,8 +102,8 @@ export default function CreationTemplates() {
             </div>
           </div>
           {searchOpen && !query.trim() && <div className="creation-themes__suggestions" aria-label="مجالات مقترحة">{suggestions.map(value => <button type="button" key={value} onClick={() => { setQuery(value); searchInput.current?.focus(); }}>{value}</button>)}</div>}
-          <p id="creation-search-status" className="creation-themes__search-status" role="status" aria-live="polite">
-            {query.trim() ? `${resultLabel} لـ «${query.trim()}»` : groupLabel} <span aria-hidden="true">·</span> <Link to="/signup" aria-label="تغيير تصنيف الصفحة">تغيير التصنيف</Link>
+          <p id="creation-search-status" hidden={!searchOpen} className="creation-themes__search-status" role="status" aria-live="polite">
+            {query.trim() ? `${resultLabel} لـ «${query.trim()}»` : groupLabel} <span aria-hidden="true">·</span> <Link to="/signup?step=start" aria-label="تغيير تصنيف الصفحة">تغيير التصنيف</Link>
           </p>
         </div>
         <div id="creation-template-options" className="creation-themes__options" role="radiogroup" aria-label="التصاميم المتاحة" onScroll={event => { if (event.currentTarget.scrollTop > 12 && !expanded) setExpanded(true); }}>
@@ -113,7 +115,7 @@ export default function CreationTemplates() {
             const next = event.key === 'Home' ? 0 : event.key === 'End' ? results.length - 1 : (index + delta + results.length) % results.length;
             choose(results[next].id); buttons.current[next]?.focus();
           }}><span className="creation-themes__thumbnail"><span className="creation-themes__swatch is-mini" aria-hidden="true" style={{
-              background: template.design.wallpaper.value,
+              background: swatchBackground(template.design),
               color: template.design.theme.textColor,
             }}>
               {/* Note 41: a tiny page (photo, name, two buttons) instead of a colour square. */}
@@ -131,8 +133,7 @@ export default function CreationTemplates() {
         <footer className="creation-themes__footer">
           {error && <p role="alert" className="creation-themes__error">{error}</p>}
           <div className="creation-themes__footer-row">
-          <div className="creation-themes__footer-step"><span className="creation-themes__footer-label">الخطوة 3 من 4</span><div className="creation-themes__footer-progress" role="progressbar" aria-label="الخطوة 3 من 4: اختر التصميم" aria-valuemin={0} aria-valuemax={4} aria-valuenow={3}><span /></div></div>
-          <button type="button" className="creation-themes__continue" disabled={!canContinue || continuing} onClick={async () => {
+                    <button type="button" className="creation-themes__continue" disabled={!canContinue || continuing} onClick={async () => {
             if (!canContinue || continuePending.current) return;
             continuePending.current = true; setContinuing(true); setError('');
             try {

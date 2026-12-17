@@ -10,7 +10,7 @@ export function formatDate(value: string | null | undefined, withTime = false) {
 }
 
 export const PAGE_STATUS: Record<string, string> = { draft: 'غير منشورة', published: 'منشورة', suspended: 'موقوفة' };
-export const PLAN_NAMES: Record<string, string> = { monthly: 'شهري', annual: 'سنوي' };
+export const PLAN_NAMES: Record<string, string> = { monthly: 'شهري', annual: 'سنوي', trial: 'تجربة مجانية' };
 export const REQUEST_STATUS: Record<string, string> = { in_progress: 'قيد المعالجة', completed: 'مكتمل', stalled: 'متعثر' };
 export const REVIEW_STATUS: Record<string, string> = { pending: 'بانتظار المراجعة', accepted: 'مقبول', rejected: 'مرفوض' };
 export const REQUEST_TYPES: Record<string, string> = {
@@ -106,8 +106,8 @@ export function Tabs<T extends string>({
         <button
           key={option.id}
           onClick={() => onChange(option.id)}
-          className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-            value === option.id ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+          className={`h-10 rounded-lg border px-3 text-sm font-medium ${
+            value === option.id ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-600 hover:border-gray-400'
           }`}
         >
           {option.label}

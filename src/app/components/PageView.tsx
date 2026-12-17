@@ -10,7 +10,7 @@ import { VideoBlock } from './VideoBlock';
 import { ITEM_SPACING, pageDesign } from '../lib/pageDesign';
 import { VideoBackground } from './VideoBackground';
 import { WallpaperImage } from './WallpaperImage';
-import { ProfileImageDisplay } from './ProfileImageDisplay';
+import { ProfileImageDisplay, useLogoDisplay } from './ProfileImageDisplay';
 import { SocialIcon, brandColor } from './SocialIcons';
 import { FONT_WEIGHTS, buttonMetrics } from '../lib/buttonSizes';
 import { OFFICIAL_DOCUMENT_ICON } from '../lib/officialDocuments';
@@ -101,8 +101,24 @@ export function PageView({ data, variant, lang = 'ar', children, showIncomplete 
   const name = english?.name || data.name;
   const bio = english?.bio || data.bio;
   const isPublic = variant === 'public';
-  const isHeroLayout = data.profileStyle.type === 'hero' || data.profileStyle.type === 'hero_safe';
-  const isBannerLayout = data.profileStyle.type === 'banner';
+  // Owner decision (13 Dec 2026): a big photo or a cover shows only when there
+  // is a picture for it; otherwise the page falls back to the round logo, so
+  // no empty frame is ever drawn.
+  // «مميزة» and «صورة كاملة آمنة» were retired (owner, 13 Dec 2026): pages
+  // still holding them are drawn as a plain circle / the full-width photo.
+  const retired = data.profileStyle.type === 'premium' ? 'circle' : data.profileStyle.type === 'hero_safe' ? 'hero' : null;
+  const baseStyle = retired ? { ...data.profileStyle, type: retired as 'circle' | 'hero' } : data.profileStyle;
+  const wantsHero = baseStyle.type === 'hero';
+  // The sign-up gallery's placeholder mark is not a real photo either.
+  // A logo is not a photo: an image with see-through pixels (a logo) never
+  // fills the page width; it keeps its normal logo size (owner, 13 Dec 2026).
+  const { transparent: isLogo } = useLogoDisplay(data.profileImage || '');
+  const hasPhoto = Boolean(data.profileImage) && data.profileImage !== '/template-samples/mark.svg' && !isLogo;
+  const shownProfileStyle = (wantsHero && !hasPhoto) || (data.profileStyle.type === 'banner' && !data.profileStyle.bannerImage)
+    ? { ...baseStyle, type: 'circle' as const }
+    : baseStyle;
+  const isHeroLayout = shownProfileStyle.type === 'hero' || shownProfileStyle.type === 'hero_safe';
+  const isBannerLayout = shownProfileStyle.type === 'banner';
   const builtInFamily = (FONT_OPTIONS.find((font) => font.id === data.typography?.font) ?? FONT_OPTIONS[0]).family;
   // Note (9): an uploaded font, with the chosen built-in one as its fallback.
   const customFont = customFontActive(data.typography) ? data.typography?.customFont?.url : undefined;
@@ -155,7 +171,7 @@ export function PageView({ data, variant, lang = 'ar', children, showIncomplete 
     <ProfileImageDisplay
       profileImage={data.profileImage}
       name={data.name}
-      profileStyle={data.profileStyle}
+      profileStyle={shownProfileStyle}
       textColor={theme.textColor}
       size="large"
       backgroundColor={isHeroLayout && (wallpaper.type === 'color' || wallpaper.type === 'gradient') ? wallpaper.value : undefined}

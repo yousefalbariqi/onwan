@@ -8,7 +8,7 @@ export type SitePage = 'terms' | 'privacy' | 'refund' | 'contact' | 'reports';
 
 const contact = <>الجوال: <a href={`tel:${COMPANY_PHONE}`} dir="ltr" className="font-bold text-[#111111] underline underline-offset-4">{COMPANY_PHONE}</a> · البريد: <a href={`mailto:${COMPANY_EMAIL}`} dir="ltr" className="font-bold text-[#111111] underline underline-offset-4">{COMPANY_EMAIL}</a></>;
 
-const PAGES: Record<SitePage, { title: string; sections: { heading?: string; body: React.ReactNode }[] }> = {
+export const LEGAL_PAGES: Record<SitePage, { title: string; sections: { heading?: string; body: React.ReactNode }[] }> = {
   terms: {
     title: 'الشروط والأحكام',
     sections: [
@@ -51,5 +51,5 @@ const PAGES: Record<SitePage, { title: string; sections: { heading?: string; bod
 };
 
 export default function SiteLegal({ page }: { page: SitePage }) {
-  return <LegalLayout {...PAGES[page]} kind="standard" />;
+  return <LegalLayout {...LEGAL_PAGES[page]} kind="standard" />;
 }

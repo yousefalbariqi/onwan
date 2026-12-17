@@ -19,12 +19,14 @@ function frameFor(type: string) {
 
 const clampPercent = (value: number) => Math.round(Math.min(100, Math.max(0, value)) * 10) / 10;
 
-export function ProfileImageSheet({ uploadId, startAtCrop, minZoom, onClose, onRemove }: {
+export function ProfileImageSheet({ uploadId, startAtCrop, minZoom, onClose, onRemove, onRemoveInCrop }: {
   uploadId: string;
   startAtCrop: boolean;
   minZoom: number;
   onClose: () => void;
   onRemove: () => void;
+  // When given, the editor offers «إزالة الصورة» under «تم» (the signup chat).
+  onRemoveInCrop?: () => void;
 }) {
   const { pageData, updateProfileStyle } = usePageContext();
   const style = pageData.profileStyle;
@@ -115,6 +117,7 @@ export function ProfileImageSheet({ uploadId, startAtCrop, minZoom, onClose, onR
             <p>اسحب لتحريك الصورة، وصغّرها لإظهارها كاملة</p>
             <input type="range" dir="ltr" min={minZoom} max={3} step={0.01} value={zoom} aria-label="تكبير الصورة" onChange={(event) => updateProfileStyle({ zoom: Number(event.target.value) })} />
             <button type="button" className="image-sheet__done" onClick={onClose}>تم</button>
+            {onRemoveInCrop && <button type="button" className="image-sheet__remove" onClick={onRemoveInCrop}>إزالة الصورة</button>}
           </div>
         )}
       </div>

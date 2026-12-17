@@ -54,8 +54,7 @@ export default function Renewal() {
         return;
       }
 
-      // Local journey review only. It deliberately never marks the invoice paid.
-      navigate(`/payment/demo?${new URLSearchParams({ invoice: String(response.invoiceNumber), total: String(response.total), type: 'renewal' }).toString()}`);
+      setError('فاتورة التجديد محفوظة وبانتظار الدفع. تواصل مع الدعم لإتمامها.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر إصدار فاتورة التجديد.');
     } finally {

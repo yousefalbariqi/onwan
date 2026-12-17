@@ -33,7 +33,7 @@ export interface Link {
   id: string;
   title: string;
   url: string;
-  platform?: 'instagram' | 'twitter' | 'tiktok' | 'youtube' | 'linkedin' | 'github' | 'facebook' | 'snapchat' | 'whatsapp' | 'telegram' | 'website' | 'email' | 'custom' | 'file';
+  platform?: 'instagram' | 'twitter' | 'tiktok' | 'youtube' | 'linkedin' | 'github' | 'facebook' | 'snapchat' | 'whatsapp' | 'telegram' | 'website' | 'email' | 'phone' | 'location' | 'custom' | 'file';
   linkType?: 'url' | 'file';
   fileCategory?: 'cv' | 'menu' | 'other';
   fileName?: string;

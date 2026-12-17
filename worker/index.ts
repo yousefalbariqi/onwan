@@ -11,13 +11,16 @@ import pageMe from '../api/page/me.js';
 import publicPage from '../api/public-page.js';
 import usernameCheck from '../api/username/check.js';
 import report from '../api/report.js';
+import aiBio from '../api/ai/bio.js';
+import aiEditor from '../api/ai/editor.js';
 import account from '../api/account.js';
 import paddleWebhook from '../api/paddle/webhook.js';
 import { retryPaddleFulfillment } from '../api/_lib/paddleFulfillment.js';
-import templates from '../api/templates.js';
 import geideaCallback from '../api/geidea/callback.js';
 import { retryGeideaFulfillment } from '../api/_lib/geidea.js';
+import { alertOwner } from '../api/_lib/alerts.js';
 import admin from '../api/admin.js';
+import gift from '../api/gift.js';
 import partner from '../api/partner.js';
 import videoUpload from '../api/video-upload.js';
 import mediaUpload from '../api/media-upload.js';
@@ -44,11 +47,13 @@ export const routes: Record<string, (req: any, res: any) => Promise<void>> = {
   '/api/public-page': publicPage,
   '/api/username/check': usernameCheck,
   '/api/report': report,
+  '/api/ai/bio': aiBio,
+  '/api/ai/editor': aiEditor,
   '/api/account': account,
   '/api/paddle/webhook': paddleWebhook,
   '/api/geidea/callback': geideaCallback,
-  '/api/templates': templates,
   '/api/admin': admin,
+  '/api/gift': gift,
   '/api/partner': partner,
   '/api/wallet-pass': walletPass,
   '/api/google-wallet': googleWallet,
@@ -111,6 +116,10 @@ export async function serveMedia(request: Request, env: RuntimeEnv, key: string)
     if (hit) return hit;
   }
   const object = await media.get(key, { range: request.headers, onlyIf: request.headers });
+  // Local development only (scripts/dev-local.sh sets the var): the local bucket is
+  // empty, so a missing file is fetched from the live site (owner, 13 Dec 2026).
+  const fallback = (env as { MEDIA_FALLBACK_ORIGIN?: string }).MEDIA_FALLBACK_ORIGIN;
+  if (!object && fallback) return fetch(`${fallback}/media/${key}`, { headers: request.headers.has('range') ? { range: request.headers.get('range')! } : {} });
   if (!object) return new Response('Not found', { status: 404 });
   const headers = new Headers();
   object.writeHttpMetadata(headers);
@@ -216,6 +225,7 @@ export default {
     await withRuntime(scope, async () => {
       if(_event?.cron==='* * * * *') {
         try { if(env.PADDLE_ENABLED==='true') await retryPaddleFulfillment(); if(env.GEIDEA_PUBLIC_KEY) await retryGeideaFulfillment(); }
+        catch (error) { console.error('[payment-retry] failed', error); await alertOwner('cron.payment', 'فحص الدفعات التلقائي فشل (قاعدة البيانات أو Geidea)', error); }
         finally { await scope.pool?.end(); }
         return;
       }
@@ -224,22 +234,22 @@ export default {
         const result = await runMediaCleanup(env.MEDIA as MediaStore);
         console.log('[media-cleanup]', JSON.stringify(result));
       } catch (error) {
-        console.error('[media-cleanup] failed', error);
+        console.error('[media-cleanup] failed', error); await alertOwner('cron.media-cleanup', 'تنظيف الملفات فشل', error);
       }
       try {
         console.log('[visit-rollup]', JSON.stringify(await rollUpOldVisits()));
       } catch (error) {
-        console.error('[visit-rollup] failed', error);
+        console.error('[visit-rollup] failed', error); await alertOwner('cron.visit-rollup', 'تجميع الزيارات فشل', error);
       }
       try {
         console.log('[stream-cleanup]', JSON.stringify(await runStreamCleanup()));
       } catch (error) {
-        console.error('[stream-cleanup] failed', error);
+        console.error('[stream-cleanup] failed', error); await alertOwner('cron.stream-cleanup', 'تنظيف الفيديوهات فشل', error);
       }
       try {
         console.log('[retention]', JSON.stringify(await applyRetention()));
       } catch (error) {
-        console.error('[retention] failed', error);
+        console.error('[retention] failed', error); await alertOwner('cron.retention', 'حذف السجلات القديمة فشل', error);
       } finally {
         await scope.pool?.end();
       }

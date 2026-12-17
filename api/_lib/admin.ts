@@ -1,4 +1,4 @@
-import { templateAdminHandlers } from './pageTemplates.js';
+import { giftAdminHandlers } from './gifts.js';
 import { getReferralOffer } from './partnerReferral.js';
 import { getEnv } from './runtime.js';
 import crypto from 'node:crypto';
@@ -15,6 +15,7 @@ import { partnerAdminHandlers, recordPartnerRenewal } from './adminPartners.js';
 import { serviceAdminHandlers } from './adminServices.js';
 import { archiveLinks } from './page.js';
 import { recordPayment } from './services.js';
+import { purgePublicPage } from './publicCache.js';
 
 export type Staff = {
   id: string;
@@ -49,6 +50,9 @@ function publicStaff(staff: Staff) {
     role: staff.role,
     permissions: staff.permissions ?? [],
     isActive: staff.is_active,
+    // Note 95: own job title and welcome line (phase45), null until set.
+    title: (staff as Staff & { title?: string | null }).title ?? null,
+    welcome: (staff as Staff & { welcome?: string | null }).welcome ?? null,
   };
 }
 
@@ -67,8 +71,9 @@ export async function audit(
   action: string,
   target: { type: string; id: string; label?: string } | null,
   details: Record<string, unknown> = {},
+  db: Pick<typeof pool, 'query'> = pool,
 ) {
-  await pool.query(
+  await db.query(
     `insert into audit_log (staff_id, staff_name, action, target_type, target_id, target_label, details)
      values ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
     [staff.id, staff.name, action, target?.type ?? null, target?.id ?? null, target?.label ?? null, JSON.stringify(details)],
@@ -178,6 +183,8 @@ const handlers: Record<string, Handler> = {
 
   'customers.list': {
     access: 'staff',
+    // Admin design system (11 Dec 2026): search, status, plan and period filters,
+    // 25 per page, with the total and the counts for the summary cards.
     run: async (params) => {
       const q = String(params.q ?? '').trim();
       const filter = String(params.filter ?? 'all');
@@ -188,32 +195,131 @@ const handlers: Record<string, Handler> = {
         suspended: "p.status = 'suspended'",
         banned: "u.status = 'banned'",
         draft: "p.status = 'draft'",
+        published: "p.status = 'published'",
         // NEW-04: registration carts waiting for their payment to be confirmed.
         cart: "exists (select 1 from registration_carts c where c.user_id = u.id and c.status = 'pending_payment')",
       };
-
-      const result = await pool.query(
-        `
-          select
-            u.id, u.email, u.phone, u.status as account_status, u.created_at,
-            un.username, un.is_fixed as name_fixed, p.display_name, p.status as page_status, p.suspended_at,
-            exists (select 1 from registration_carts c where c.user_id = u.id and c.status = 'pending_payment') as has_cart,
-            s.plan, s.status as subscription_status, s.expires_at,
-            case when s.expires_at < now()
-              then floor(extract(epoch from now() - s.expires_at) / 86400)::int end as overdue_days
-          from users u
+      const plans: Record<string, string> = { all: 'true', trial: "s.plan = 'trial'", monthly: "s.plan = 'monthly'", annual: "s.plan = 'annual'", none: 's.plan is null' };
+      const periods: Record<string, string> = { all: 'true', today: "u.created_at >= date_trunc('day', now())", '7': "u.created_at >= now() - interval '7 days'", '30': "u.created_at >= now() - interval '30 days'" };
+      const pageSize = 25;
+      const page = Math.max(1, Math.min(1000, Number(params.page) || 1));
+      const where = `(${filters[filter] ?? 'true'}) and (${plans[String(params.plan ?? 'all')] ?? 'true'}) and (${periods[String(params.period ?? 'all')] ?? 'true'})
+            and ($1 = '' or un.username ilike $2 or u.email ilike $2 or u.phone ilike $2 or p.display_name ilike $2)`;
+      const from = `from users u
           left join customer_names un on un.user_id = u.id
           left join pages p on p.user_id = u.id
-          left join subscriptions s on s.user_id = u.id
-          where (${filters[filter] ?? 'true'})
-            and ($1 = '' or un.username ilike $2 or u.email ilike $2 or u.phone ilike $2 or p.display_name ilike $2)
-          order by u.created_at desc
-          limit 200
+          left join subscriptions s on s.user_id = u.id`;
+      // One round trip: rows, total and the summary counts together (the database is far away).
+      const result = await pool.query(
+        `
+          with matched as (
+            select
+              u.id, u.email, u.phone, u.status as account_status, u.created_at,
+              un.username, un.is_fixed as name_fixed, p.display_name, p.status as page_status, p.suspended_at,
+              exists (select 1 from registration_carts c where c.user_id = u.id and c.status = 'pending_payment') as has_cart,
+              s.plan, s.status as subscription_status, s.expires_at,
+              case when s.expires_at < now()
+                then floor(extract(epoch from now() - s.expires_at) / 86400)::int end as overdue_days
+            ${from}
+            where ${where}
+          )
+          select
+            (select coalesce(json_agg(m order by m.created_at desc), '[]') from (select * from matched order by created_at desc limit ${pageSize} offset $3) m) as customers,
+            (select count(*)::int from matched) as total,
+            (select json_build_object(
+              'all', count(*)::int,
+              'paid', count(*) filter (where s.plan in ('monthly','annual') and s.status = 'active' and s.expires_at > now())::int,
+              'trial', count(*) filter (where s.plan = 'trial' and s.expires_at > now())::int,
+              'expired', count(*) filter (where s.expires_at < now())::int,
+              'new7', count(*) filter (where u.created_at >= now() - interval '7 days')::int
+            ) ${from}) as stats
         `,
-        [q, `%${q}%`],
+        [q, `%${q}%`, (page - 1) * pageSize],
       );
+      const row = result.rows[0];
+      return { customers: row.customers, total: row.total, page, pageSize, stats: row.stats };
+    },
+  },
 
-      return { customers: result.rows };
+  // «الرئيسية» (note 94, 11 Dec 2026): today's numbers and what needs a person, in one query.
+  'dashboard.today': {
+    access: 'staff',
+    run: async () => {
+      const result = await pool.query(`
+        select
+          (select count(*)::int from users where created_at >= date_trunc('day', now())) as signups,
+          (select count(*)::int from subscriptions where plan = 'trial' and coalesce(starts_at, created_at) >= date_trunc('day', now())) as trials,
+          (select count(*)::int from payments where kind in ('subscription','partner_subscription') and created_at >= date_trunc('day', now())) as paid,
+          (select coalesce(sum(amount), 0)::float from payments where created_at >= date_trunc('day', now())) as revenue,
+          (select count(*)::int from content_reviews where status = 'pending') as reviews,
+          (select count(*)::int from page_reports where handled_at is null) as reports,
+          (select count(*)::int from support_requests where status <> 'completed') as requests,
+          (select count(*)::int from geidea_orders o where o.status in ('publication_failed','needs_refund') or (o.status = 'paid' and o.paid_at < now() - interval '10 minutes')) as payments,
+          (select coalesce(json_agg(t order by t.expires_at), '[]') from (
+            select u.id, u.email, u.phone, un.username, p.display_name, s.plan, s.expires_at,
+              ceil(extract(epoch from s.expires_at - now()) / 86400)::int as days_left
+            from subscriptions s join users u on u.id = s.user_id
+            left join customer_names un on un.user_id = u.id left join pages p on p.user_id = u.id
+            where s.expires_at > now() and s.expires_at <= now() + interval '7 days'
+            order by s.expires_at limit 20) t) as ending
+      `);
+      return result.rows[0];
+    },
+  },
+
+  // Subscriptions and collection (note 93, 11 Dec 2026): every subscriber with
+  // plan, start, end and days left, plus this month's money by plan.
+  'subscriptions.list': {
+    access: 'staff',
+    run: async (params) => {
+      const q = String(params.q ?? '').trim();
+      const plans: Record<string, string> = { all: 'true', trial: "s.plan = 'trial'", monthly: "s.plan = 'monthly'", annual: "s.plan = 'annual'" };
+      const states: Record<string, string> = {
+        all: 'true',
+        active: "s.status = 'active' and s.expires_at > now()",
+        soon: "s.expires_at > now() and s.expires_at <= now() + interval '7 days'",
+        expired: 's.expires_at <= now()',
+        pending: "s.status = 'pending_payment'",
+      };
+      const pageSize = 25;
+      const page = Math.max(1, Math.min(1000, Number(params.page) || 1));
+      const where = `(${plans[String(params.plan ?? 'all')] ?? 'true'}) and (${states[String(params.state ?? 'all')] ?? 'true'})
+            and ($1 = '' or un.username ilike $2 or u.email ilike $2 or u.phone ilike $2 or p.display_name ilike $2)`;
+      const from = `from subscriptions s
+          join users u on u.id = s.user_id
+          left join customer_names un on un.user_id = u.id
+          left join pages p on p.user_id = u.id`;
+      const result = await pool.query(
+        `
+          with matched as (
+            select u.id, u.email, u.phone, un.username, p.display_name,
+              s.plan, s.status, s.starts_at, s.expires_at, s.payment_reference, s.created_at,
+              case when s.expires_at is not null then ceil(extract(epoch from s.expires_at - now()) / 86400)::int end as days_left
+            ${from}
+            where ${where}
+          )
+          select
+            (select coalesce(json_agg(m order by m.expires_at asc nulls last), '[]') from (select * from matched order by expires_at asc nulls last limit ${pageSize} offset $3) m) as rows,
+            (select count(*)::int from matched) as total,
+            (select json_build_object(
+              'active', count(*) filter (where s.status = 'active' and s.expires_at > now())::int,
+              'trial', count(*) filter (where s.plan = 'trial' and s.expires_at > now())::int,
+              'monthly', count(*) filter (where s.plan = 'monthly' and s.status = 'active' and s.expires_at > now())::int,
+              'annual', count(*) filter (where s.plan = 'annual' and s.status = 'active' and s.expires_at > now())::int,
+              'soon', count(*) filter (where s.expires_at > now() and s.expires_at <= now() + interval '7 days')::int,
+              'expired', count(*) filter (where s.expires_at <= now())::int
+            ) from subscriptions s) as stats,
+            (select json_build_object(
+              'total', coalesce(sum(amount), 0)::float,
+              'count', count(*)::int,
+              'monthly', coalesce(sum(amount) filter (where label ilike '%شهري%'), 0)::float,
+              'annual', coalesce(sum(amount) filter (where label not ilike '%شهري%' or label is null), 0)::float
+            ) from payments where kind in ('subscription', 'partner_subscription') and created_at >= date_trunc('month', now())) as revenue
+        `,
+        [q, `%${q}%`, (page - 1) * pageSize],
+      );
+      const row = result.rows[0];
+      return { rows: row.rows, total: row.total, page, pageSize, stats: row.stats, revenue: row.revenue };
     },
   },
 
@@ -408,7 +514,7 @@ const handlers: Record<string, Handler> = {
     access: 'staff',
     run: async (params, staff) => {
       const target = await customerTarget(params.userId);
-      const reference = requireText(params.reference, 'اكتب مرجع الدفع أو ملاحظة عن السداد.');
+      const reference = requireText(params.reference, 'اكتب مرجعًا فريدًا لهذه الدفعة.');
 
       if (!isPlan(params.plan)) {
         throw new HttpError(400, 'اختر الاشتراك الشهري أو السنوي.');
@@ -420,20 +526,48 @@ const handlers: Record<string, Handler> = {
       if (params.amount === '' || params.amount === null || !Number.isFinite(amount) || amount < 0 || amount > 1000000) {
         throw new HttpError(400, 'أدخل المبلغ المحصّل بالريال.');
       }
+      // Owner, 12 Dec 2026: a free activation (0 SAR) is the manager's call only.
+      if (amount === 0 && staff.role !== 'manager') {
+        throw new HttpError(403, 'التفعيل بدون مبلغ للمدير فقط. اكتب المبلغ اللي استلمته.');
+      }
 
-      const firstReferral = await getReferralOffer(target.id);
-      await activateSubscription(target.id, params.plan, `يدوي: ${reference}`);
-      await recordPayment(pool, {
-        userId: target.id,
-        kind: 'subscription',
-        amount,
-        reference,
-        label: target.label,
-        recordedBy: staff.name,
-      });
-      const renewalRecorded = firstReferral ? false : await recordPartnerRenewal(target.id);
-      await audit(staff, 'subscription.activate', target, { plan: params.plan, amount, reference, partnerRenewal: renewalRecorded });
-      return { ok: true };
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        // Serialize confirmations for this customer, including simultaneous retries.
+        const owner = await client.query('select id from users where id=$1 for update', [target.id]);
+        if (!owner.rowCount) throw new HttpError(404, 'العميل غير موجود.');
+        // The financial audit record is retained permanently and commits with the
+        // activation. A retry of the same payment can never add another period.
+        const previous = (await client.query(
+          "select details from audit_log where action='subscription.activate' and target_id=$1 and details->>'reference'=$2 order by created_at desc limit 1",
+          [target.id, reference],
+        )).rows[0];
+        if (previous) {
+          if (previous.details.plan !== params.plan || Number(previous.details.amount) !== amount) {
+            throw new HttpError(409, 'مرجع الدفع مستخدم بمبلغ أو باقة مختلفة. راجع العملية السابقة.');
+          }
+          await client.query('commit');
+          return { ok: true, alreadyConfirmed: true };
+        }
+        // Older confirmations may have a payment but no final audit record.
+        const recorded = await client.query("select id from payments where user_id=$1 and kind in ('subscription','partner_subscription') and reference=$2 limit 1", [target.id, reference]);
+        if (recorded.rowCount) throw new HttpError(409, 'مرجع الدفع مسجل سابقًا. راجع العملية قبل تأكيدها مجددًا.');
+        const firstReferral = await getReferralOffer(target.id, client);
+        await activateSubscription(target.id, params.plan, `يدوي: ${reference}`, client);
+        await recordPayment(client, {
+          userId: target.id, kind: 'subscription', amount, reference,
+          label: target.label, recordedBy: staff.name,
+        });
+        const renewalRecorded = firstReferral ? false : await recordPartnerRenewal(target.id, client);
+        await audit(staff, 'subscription.activate', target, { plan: params.plan, amount, reference, partnerRenewal: renewalRecorded }, client);
+        await client.query('commit');
+        return { ok: true };
+      } catch (error) {
+        await client.query('rollback');
+        throw error;
+      } finally { client.release(); }
+
     },
   },
 
@@ -447,6 +581,31 @@ const handlers: Record<string, Handler> = {
 
       if (String(params.confirm ?? '') !== target.label) {
         throw new HttpError(400, 'اكتب اسم رابط العميل كما هو لتأكيد الحذف النهائي.');
+      }
+
+      // Owner, 12 Dec 2026: a customer with invoices is never deleted (the money
+      // records must stay). The account is closed for good and its content erased;
+      // only what the invoices need stays (email, phone, name, amounts, dates).
+      const paid = await pool.query(`select 1 from payments where user_id = $1
+        union all select 1 from geidea_orders where user_id = $1 and paid_at is not null limit 1`, [target.id]);
+      if (paid.rowCount) {
+        const client = await pool.connect();
+        try {
+          await client.query('begin');
+          await client.query("update users set status = 'banned', session_version = session_version + 1, updated_at = now() where id = $1", [target.id]);
+          await client.query(`update pages set status = 'suspended', suspended_at = now(), suspension_reason = $2,
+            suspension_message = 'هذه الصفحة لم تعد متاحة.', display_name = null, bio = null, profile_image_url = null,
+            theme_json = '{}', wallpaper_json = '{}', button_style_json = '{}', profile_style_json = '{}',
+            custom_colors_json = '{}', typography_json = '{}', extracted_colors_json = '[]', draft_json = null,
+            contact_phone = null, contact_email = null, updated_at = now() where user_id = $1`, [target.id, reason]);
+          await client.query('delete from page_links where page_id in (select id from pages where user_id = $1)', [target.id]);
+          await client.query('delete from deleted_links where page_id in (select id from pages where user_id = $1)', [target.id]);
+          await client.query("update geidea_orders set page_json = '{}' where user_id = $1", [target.id]);
+          await client.query('commit');
+        } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }
+        await purgePublicPage(target.label).catch(() => undefined);
+        await audit(staff, 'user.close', target, { reason });
+        return { ok: true, closed: true };
       }
 
       await pool.query('delete from users where id = $1', [target.id]);
@@ -946,6 +1105,16 @@ const handlers: Record<string, Handler> = {
         logged.permissions = permissions;
       }
 
+      // Note 96: the manager's own wording for an employee's title and welcome (phase45).
+      for (const key of ['title', 'welcome'] as const) {
+        if (typeof params[key] === 'string') {
+          const text = String(params[key]).trim().slice(0, key === 'title' ? 60 : 300);
+          values.push(text || null);
+          changes.push(`${key} = $${values.length}`);
+          logged[key] = text || null;
+        }
+      }
+
       if (params.password) {
         const passwordError = validatePassword(String(params.password));
         if (passwordError) throw new HttpError(400, passwordError);
@@ -1013,10 +1182,7 @@ async function loadStaff(req: any): Promise<Staff> {
 
 // The single place where the permissions matrix is enforced.
 export async function runAdminAction(req: any, action: string, params: any) {
-  // Template handlers are looked up here, not spread into `handlers`:
-  // pageTemplates.ts imports this module, so when it loads first (through
-  // another route) its handlers are not defined yet when `handlers` is built.
-  const all = { ...templateAdminHandlers, ...handlers };
+  const all = { ...giftAdminHandlers, ...handlers };
   const handler = Object.prototype.hasOwnProperty.call(all, action) ? all[action] : null;
   const context: AdminContext = { origin: getOrigin(req) };
 

@@ -34,12 +34,10 @@ export default function CreationStart() {
     <div className="creation-start__frame">
       <header className="creation-start__header">
         <Link to="/" className="creation-start__back" aria-label="العودة للرئيسية"><ArrowRight size={22} aria-hidden="true" /></Link>
+        {/* Note 69: back, progress and logo share one row. */}
+        <div className="creation-start__bar" role="progressbar" aria-label="الخطوة 1 من 4: نوع الصفحة" aria-valuemin={0} aria-valuemax={4} aria-valuenow={1}><span style={{ width: '25%' }} /></div>
         <Link to="/" aria-label="عنوان — الرئيسية"><OnwanLogo /></Link>
       </header>
-      <div className="creation-start__progress" aria-label="الخطوة 1 من 4: نوع الصفحة">
-        <div className="creation-start__step"><span>لنبدأ بصفحتك</span><span>الخطوة 1 من 4</span></div>
-        <div className="creation-start__segments" aria-hidden="true"><span className="is-current" /><span /><span /><span /></div>
-      </div>
       <main className="creation-start__main">
         <div className="creation-start__intro">
           <h1 id="creation-category-question">لمن تريد إنشاء الصفحة؟</h1>

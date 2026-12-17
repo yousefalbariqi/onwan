@@ -7,7 +7,7 @@ import { pageUrl, pageHost } from '../lib/site';
 import { downloadVCard } from '../lib/vcard';
 import { saveImage } from '../lib/saveImage';
 import { requestWalletPassLink, requestGoogleWalletLink } from '../lib/api';
-import { prepareWalletArtwork } from '../lib/walletArtwork';
+import { prepareWalletArtwork, prepareWalletLogo } from '../lib/walletArtwork';
 import { Group, SettingsRow } from './ios';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from './ui/dialog';
 
@@ -67,7 +67,8 @@ export function SharingPanel({ username }: { username: string }) {
     // Customization (rendered artwork + colour) is deferred for now: plain card only.
     const run = WALLET_CUSTOMIZATION
       ? prepareWalletArtwork(cardName, cardLogo || '', cardColor).then(artwork => requestWalletPassLink(cardColor, artwork))
-      : requestWalletPassLink();
+      // Plain card, but with the owner's own picture as its logo; «عنوان» only when there is none.
+      : cardLogo ? prepareWalletLogo(cardLogo).then(artwork => requestWalletPassLink(undefined, artwork), () => requestWalletPassLink()) : requestWalletPassLink();
     run.catch(() => { if (pending.current === run) pending.current = null; });
     pending.current = run;
     return run;

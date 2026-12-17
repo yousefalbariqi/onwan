@@ -6,6 +6,8 @@ export type StaffMember = {
   name: string;
   role: 'manager' | 'staff';
   permissions: string[];
+  title?: string | null;
+  welcome?: string | null;
   isActive: boolean;
 };
 

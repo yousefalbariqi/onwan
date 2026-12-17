@@ -215,6 +215,43 @@ export async function requestSubscription(userId: string, plan: Plan) {
 // from the administration's manual renewal (PERM-07) — never from the browser.
 // A suspended page stays suspended: reactivation is a manual administration
 // decision (SUB-08).
+// Free 30-day trial (owner decision, 11 Dec 2026; needs database/phase43-free-trial.sql).
+// One per account: only for a customer who never had a subscription. It fixes
+// the held name and publishes the page, like a payment, but records no money
+// and counts no referral. Expiry does not hide the page (SUB-06); the
+// administration handles trials that end.
+export async function startFreeTrial(userId: string, outer?: PoolClient) {
+  const client = outer ?? await pool.connect();
+  try {
+    if (!outer) await client.query('begin');
+    // A trial needs a confirmed mailbox (the chat verifies it; the older signup does not).
+    const verified = await client.query('select 1 from users where id = $1 and email_verified_at is not null', [userId]);
+    if (!verified.rowCount) throw new HttpError(403, 'أكّد بريدك الإلكتروني أولًا لتبدأ التجربة المجانية.', 'email_not_verified');
+    const had = await client.query('select 1 from subscriptions where user_id = $1 for update', [userId]);
+    if (had.rowCount) throw new HttpError(409, 'التجربة المجانية متاحة مرة وحدة لكل حساب.', 'trial_used');
+    await client.query(
+      `insert into usernames (user_id, username)
+       select r.user_id, r.username from username_reservations r
+       where r.user_id = $1
+         and not exists (select 1 from usernames un where un.user_id = r.user_id or un.username = r.username)`,
+      [userId],
+    );
+    const fixed = await client.query('select 1 from usernames where user_id = $1', [userId]);
+    if (!fixed.rowCount) throw new HttpError(409, 'اسم الرابط ما عاد متاح. اختر اسمًا جديدًا.', 'username_taken');
+    await client.query('delete from username_reservations where user_id = $1', [userId]);
+    await client.query(
+      `insert into subscriptions (user_id, plan, status, starts_at, expires_at, payment_reference)
+       values ($1, 'trial', 'active', now(), now() + interval '30 days', 'TRIAL')`,
+      [userId],
+    );
+    await client.query("update pages set status = 'published' where user_id = $1 and status = 'draft'", [userId]);
+    if (!outer) await client.query('commit');
+  } catch (error) {
+    if (!outer) await client.query('rollback');
+    throw error;
+  } finally { if (!outer) client.release(); }
+}
+
 export async function activateSubscription(
   userId: string,
   plan: Plan,

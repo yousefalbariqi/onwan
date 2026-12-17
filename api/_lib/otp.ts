@@ -4,7 +4,7 @@ import { pool } from './db.js';
 import { generateOtp, sendOtpEmail } from './email.js';
 import { HttpError } from './http.js';
 
-export type OtpPurpose = 'verify_email' | 'reset_password' | 'account_change' | 'new_email' | 'partner_login' | 'creation_draft' | 'creation_email_change';
+export type OtpPurpose = 'verify_email' | 'reset_password' | 'account_change' | 'new_email' | 'partner_login' | 'creation_draft' | 'creation_email_change' | 'gift_claim';
 
 const OTP_EXPIRY_MINUTES = 10;
 const OTP_COOLDOWN_SECONDS = 60;

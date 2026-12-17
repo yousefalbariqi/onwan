@@ -20,8 +20,8 @@ const MIN_LOGO_ZOOM = 0.3;
 // Audit E06: three plain choices first; the exact shape appears only inside the chosen one.
 type HeaderType = 'circle' | 'premium' | 'rounded' | 'square' | 'hero' | 'hero_safe' | 'banner';
 const IMAGE_FAMILIES: { id: string; label: string; hint: string; shapes: { id: HeaderType; label: string }[] }[] = [
-  { id: 'small', label: 'شعار أو صورة صغيرة', hint: 'فوق اسمك', shapes: [{ id: 'circle', label: 'دائرة' }, { id: 'premium', label: 'دائرة بإطار' }, { id: 'rounded', label: 'مربع ناعم' }, { id: 'square', label: 'مربع' }] },
-  { id: 'large', label: 'صورة كبيرة', hint: 'تملأ أعلى الصفحة', shapes: [{ id: 'hero', label: 'بعرض الصفحة' }, { id: 'hero_safe', label: 'بهوامش' }] },
+  { id: 'small', label: 'شعار أو صورة صغيرة', hint: 'فوق اسمك', shapes: [{ id: 'circle', label: 'دائرة' }, { id: 'rounded', label: 'مربع ناعم' }, { id: 'square', label: 'مربع' }] },
+  { id: 'large', label: 'صورة كبيرة', hint: 'تملأ أعلى الصفحة', shapes: [{ id: 'hero', label: 'بعرض الصفحة' }] },
   { id: 'cover', label: 'غلاف مع شعار', hint: 'صورة عريضة وشعارك فوقها', shapes: [{ id: 'banner', label: 'غلاف' }] },
 ];
 

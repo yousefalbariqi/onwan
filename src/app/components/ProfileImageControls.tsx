@@ -5,15 +5,15 @@ type ShapeId = PageData['profileStyle']['type'];
 // Note 29: the shapes. Note 33: shown in three families, each option drawn
 // as the top of the page with the owner's own photo. «صورة كاملة» is the
 // whole photo with no frame (stored as `hero_safe`, offered again here).
+// Owner decision (13 Dec 2026): «مميزة» (premium) and «بهامش» (hero_safe)
+// are no longer offered; pages that still carry them are drawn as circle / hero.
 export const PROFILE_SHAPES: { id: ShapeId; label: string }[] = [
   { id: 'circle', label: 'دائرة' },
-  { id: 'premium', label: 'دائرة بإطار' },
   { id: 'rounded', label: 'مربع ناعم' },
   { id: 'square', label: 'مربع' },
   // Note 41: named by what they do — edge to edge and fading («غلاف»), or
   // the whole photo inside a margin («بهامش»).
   { id: 'hero', label: 'غلاف' },
-  { id: 'hero_safe', label: 'بهامش' },
 ];
 
 const isShapeActive = (current: ShapeId, id: ShapeId) => current === id;

@@ -89,3 +89,20 @@ export async function prepareWalletArtwork(name: string, profileImage: string, c
   ]);
   return { logo, primaryLogo, strip, poster, displayName: name };
 }
+
+// The owner's own picture as the card's logo (owner request, 9 Dec 2026),
+// while the rest of the card stays plain. Apple shows logo.png at the card's
+// top-left, so the picture sits at the start of its box, not the middle.
+export async function prepareWalletLogo(profileImage: string) {
+  const image = new Image(); image.crossOrigin = 'anonymous'; image.src = profileImage;
+  await image.decode();
+  const fit = (width: number, height: number, centre: boolean) => {
+    const asset = canvas(width, height);
+    const ratio = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+    const w = image.naturalWidth * ratio, h = image.naturalHeight * ratio;
+    asset.context.drawImage(image, centre ? (width - w) / 2 : 0, (height - h) / 2, w, h);
+    return asset.element.toDataURL('image/png');
+  };
+  const [logo, primaryLogo] = await Promise.all([storeInlineMedia(fit(480, 150, false)), storeInlineMedia(fit(378, 90, true))]);
+  return { logo, primaryLogo };
+}

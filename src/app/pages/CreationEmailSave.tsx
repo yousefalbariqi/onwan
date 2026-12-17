@@ -66,16 +66,15 @@ export default function CreationEmailSave() {
   };
   const login = `/login?email=${encodeURIComponent(email.trim())}`;
   return <main className="creation-email" dir="rtl"><div className="creation-email__content">
-    <Link to="/" className="creation-email__logo" aria-label="عنوان — الرئيسية"><OnwanLogo /></Link>
-    {!verified.current && <button type="button" className="creation-email__back" disabled={busy} onClick={() => {
+    {/* Note 69: back, progress and logo share one row, as in steps 1–3. */}
+    <header className="creation-start__header creation-email__header">
+      {!verified.current && <button type="button" aria-label="رجوع" className="creation-start__back" disabled={busy} onClick={() => {
       if (stage === 'email') navigate('/signup?step=templates');
       else { setStage('email'); setCode(''); setError(''); clearCreationSession(); }
-    }}><ArrowRight size={20} aria-hidden="true" />رجوع</button>}
-    {/* Note 38: the last step keeps the same progress as steps 1–2. */}
-    <div className="creation-start__progress creation-email__progress" aria-label="الخطوة 4 من 4: حفظ صفحتك">
-      <div className="creation-start__step"><span>آخر خطوة</span><span>الخطوة 4 من 4</span></div>
-      <div className="creation-start__segments" aria-hidden="true"><span className="is-current" /><span className="is-current" /><span className="is-current" /><span className="is-current" /></div>
-    </div>
+    }}><ArrowRight size={22} aria-hidden="true" /></button>}
+      <div className="creation-start__bar" role="progressbar" aria-label="الخطوة 4 من 4: حفظ صفحتك" aria-valuemin={0} aria-valuemax={4} aria-valuenow={4}><span style={{ width: '100%' }} /></div>
+      <Link to="/" aria-label="عنوان — الرئيسية"><OnwanLogo /></Link>
+    </header>
     <h1>{stage === 'email' ? 'خلّنا نحفظ صفحتك!' : stage === 'existing' ? 'أهلًا بعودتك!' : 'تحقق من بريدك'}</h1>
     <p className="creation-email__description">{stage === 'email' ? 'أدخل بريدك عشان تقدر ترجع وتكمل تصميمك بأي وقت.' : stage === 'existing' ? 'بريدك مرتبط بحساب موجود. سجّل الدخول أو استعد الوصول لحسابك، وتصميمك المختار محفوظ على هذا الجهاز.' : <>أدخل الرمز المكوّن من ٤ أرقام المرسل إلى <bdi>{email}</bdi></>}</p>
     {stage === 'existing' ? <div className="creation-email__existing"><Link className="creation-email__button" to={login}>تسجيل الدخول</Link><Link to={`/reset-password?email=${encodeURIComponent(email.trim())}`}>استعادة الوصول للحساب</Link></div> : <form noValidate onSubmit={event => { event.preventDefault(); void (stage === 'email' ? send() : complete()); }}>

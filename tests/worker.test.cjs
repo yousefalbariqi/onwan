@@ -203,67 +203,12 @@ test('page and account endpoints read and write only the session user, never an 
   assert.equal(seen.filter(entry => /pages|page_links/.test(entry.sql)).length, 0);
 });
 
-test('demo activation requires the server switch', async () => {
-  const { completeDemoPayment } = load('api/_lib/demoPayment.ts');
-  await assert.rejects(withRuntime({ env }, () => completeDemoPayment({ cart: 'TEST', plan: 'annual' }, { id: 'test-id' })), error => error.status === 403);
+test('removed demo activation rejects even when old environment switches remain', async () => {
+  const { runAccountAction } = load('api/_lib/accountActions.ts');
+  await assert.rejects(withRuntime({ env: { ...env, DEMO_PAYMENT_ENABLED: 'true', TEST_ENTRY_KEY: 'old-test-key' } },
+    () => runAccountAction('payment.demo.confirm', { cart: 'TEST', plan: 'annual' }, { id: 'test-id', email: 'owner@onwan.test' })),
+    error => error.status === 400);
   assert.equal(pools.length, 0);
-});
-
-test('demo checkout activates the owned cart once and records zero collection', async () => {
-  const { completeDemoPayment } = load('api/_lib/demoPayment.ts');
-  const statements = [];
-  const cart = { id: 'cart-id', cart_number: 5001, user_id: 'test-id', plan: 'annual', plan_price: 290, design_price: null, nfc_quantity: 0, status: 'pending_payment' };
-  query = async (sql, values) => {
-    statements.push({ sql, values });
-    if (sql.includes('cart_number::text')) {
-      assert.deepEqual(values, ['5001', 'test-id']);
-      return { rows: [{ ...cart }], rowCount: 1 };
-    }
-    if (sql === 'select 1 from usernames where user_id = $1') return { rows: [{}], rowCount: 1 };
-    if (sql.includes("update registration_carts set status = 'paid'")) cart.status = 'paid';
-    return { rows: [], rowCount: 0 };
-  };
-  const settings = { ...env, DEMO_PAYMENT_ENABLED: 'true' };
-  await withRuntime({ env: settings }, () => completeDemoPayment({ cart: '5001' }, { id: 'test-id' }));
-  await withRuntime({ env: settings }, () => completeDemoPayment({ cart: '5001' }, { id: 'test-id' }));
-  assert.equal(statements.filter(x => x.sql.includes('insert into subscriptions')).length, 1);
-  assert.equal(statements.filter(x => x.sql.includes("update pages set status = 'published'")).length, 1);
-  const payments = statements.filter(x => x.sql.includes('insert into payments'));
-  assert.equal(payments.length, 1);
-  assert.equal(payments[0].values[2], 0);
-  assert.match(payments[0].values[3], /^DEMO:/);
-});
-
-test('demo checkout rolls back when a cart is missing or belongs to another user', async () => {
-  const { completeDemoPayment } = load('api/_lib/demoPayment.ts');
-  const statements = [];
-  query = async (sql, values) => { statements.push({ sql, values }); return { rows: [], rowCount: 0 }; };
-  await assert.rejects(withRuntime({ env: { ...env, DEMO_PAYMENT_ENABLED: 'true' } }, () => completeDemoPayment({ cart: '999' }, { id: 'test-id' })), error => error.status === 409);
-  assert.ok(statements.some(x => x.sql === 'rollback'));
-  assert.ok(!statements.some(x => x.sql.includes('insert into subscriptions')));
-});
-
-test('zero-price TEST checkout stores selected plan and renewal cannot be applied twice', async () => {
-  const { completeDemoPayment } = load('api/_lib/demoPayment.ts');
-  const statements = [];
-  const invoice = { id: 'renewal-id', plan: 'monthly', status: 'pending_payment' };
-  query = async (sql, values) => {
-    statements.push({ sql, values });
-    if (sql.includes('insert into registration_carts')) return { rows: [{ id: 'zero-cart', cart_number: 5002, user_id: 'test-id', plan: values[1], plan_price: 0, design_price: null, nfc_quantity: 0, status: 'pending_payment' }], rowCount: 1 };
-    if (sql === 'select 1 from usernames where user_id = $1') return { rows: [{}], rowCount: 1 };
-    if (sql.includes('invoice_number::text')) { assert.deepEqual(values, ['7001', 'test-id']); return { rows: [{ ...invoice }], rowCount: 1 }; }
-    if (sql.includes('update subscription_renewals')) invoice.status = 'paid';
-    return { rows: [], rowCount: 0 };
-  };
-  const settings = { ...env, DEMO_PAYMENT_ENABLED: 'true' };
-  const result = await withRuntime({ env: settings }, () => completeDemoPayment({ cart: 'TEST', plan: 'monthly' }, { id: 'test-id' }));
-  assert.equal(result.cartNumber, 5002);
-  assert.deepEqual(statements.find(x => x.sql.includes('insert into registration_carts')).values, ['test-id', 'monthly']);
-  statements.length = 0;
-  invoice.status = 'pending_payment';
-  await withRuntime({ env: settings }, () => completeDemoPayment({ invoice: '7001' }, { id: 'test-id' }));
-  await withRuntime({ env: settings }, () => completeDemoPayment({ invoice: '7001' }, { id: 'test-id' }));
-  assert.equal(statements.filter(x => x.sql.includes('insert into subscriptions')).length, 1);
 });
 
 test('public partner link exposes sale prices only and hides invalid below-floor plans', async () => {
@@ -478,4 +423,146 @@ test('background image fitting and automatic-poster metadata survive server norm
   }
   const result = validatePartnerPageDraft({ name: 'Test', links: [], wallpaper: { type: 'video', value: 'https://example.test/video.mp4', poster: 'https://example.test/poster.jpg', posterFromVideo: true } });
   assert.equal(result.wallpaper.posterFromVideo, true);
+});
+
+
+test('checkout pricing shares monthly and annual discounts, including unavailable plans', () => {
+  const { subscriptionPlanTotal, subscriptionCheckoutPolicy } = load('shared/subscriptionCheckout.ts');
+  const plans = [{ plan: 'annual', priceSar: 240, discountPercent: 15 }, { plan: 'monthly', priceSar: 25, discountPercent: 10 }];
+  assert.equal(subscriptionPlanTotal(plans, 'annual'), 204);
+  assert.equal(subscriptionPlanTotal(plans, 'monthly'), 22.5);
+  assert.equal(subscriptionCheckoutPolicy(plans).total, 204);
+  assert.equal(subscriptionPlanTotal([], 'monthly'), null);
+  assert.equal(subscriptionPlanTotal([{ plan: 'monthly', priceSar: NaN, discountPercent: null }], 'monthly'), null);
+  assert.equal(subscriptionPlanTotal([{ plan: 'annual', priceSar: 350, discountPercent: null }], 'annual'), 350);
+});
+
+test('Geidea refuses changed, missing or fabricated displayed totals before creating a payment order', async () => {
+  const { startGeideaCheckout } = load('api/_lib/geidea.ts');
+  const writes = [];
+  query = async (sql, values) => {
+    if (/insert|update geidea_orders/i.test(sql)) writes.push({ sql, values });
+    if (sql.includes('from plans')) return { rows: [{ plan: 'annual', price_sar: '240', discount_percent: '15' }, { plan: 'monthly', price_sar: '25', discount_percent: '10' }], rowCount: 2 };
+    if (sql.includes('from users u')) return { rows: [{ status: 'active', email_verified_at: '2026-01-01', account_kind: 'standard', active: false, paid: false, name: 'example', referred: false }], rowCount: 1 };
+    if (sql.includes('select status,draft_json')) return { rows: [{ status: 'draft', draft_json: { name: 'Example', links: [] } }], rowCount: 1 };
+    return { rows: [], rowCount: 0 };
+  };
+  const settings = { ...env, GEIDEA_PUBLIC_KEY: 'test-public-key', GEIDEA_API_PASSWORD: 'test-only-password' };
+  for (const params of [{ plan: 'annual', expectedTotal: 192.24 }, { plan: 'monthly', expectedTotal: 25 }, { plan: 'monthly', expectedTotal: 0 }, { plan: 'annual' }]) {
+    await assert.rejects(withRuntime({ env: settings }, () => startGeideaCheckout(params, { id: 'test-id' })), error => error.status === 409 && error.code === 'price_changed');
+  }
+  assert.equal(writes.length, 0);
+});
+
+
+test('Geidea sends the reviewed discounted plan amount to the gateway', async () => {
+  const { startGeideaCheckout } = load('api/_lib/geidea.ts');
+  const saved = [], sent = [];
+  query = async (sql, values) => {
+    if (sql.includes('from plans')) return { rows: [{ plan: 'annual', price_sar: '240', discount_percent: '15' }, { plan: 'monthly', price_sar: '25', discount_percent: '10' }], rowCount: 2 };
+    if (sql.includes('from users u')) return { rows: [{ status: 'active', email_verified_at: '2026-01-01', account_kind: 'standard', active: false, paid: false, name: 'example', referred: false }], rowCount: 1 };
+    if (sql.includes('select status,draft_json')) return { rows: [{ status: 'draft', draft_json: { name: 'Example', links: [] } }], rowCount: 1 };
+    if (sql.includes('insert into geidea_orders')) { saved.push(values[2]); return { rows: [{ id: '11111111-1111-4111-8111-111111111111' }], rowCount: 1 }; }
+    return { rows: [], rowCount: 0 };
+  };
+  const previousFetch = global.fetch;
+  global.fetch = async (_url, init) => {
+    sent.push(JSON.parse(init.body).amount);
+    return new Response(JSON.stringify({ responseCode: '000', session: { id: 'mock-session' } }), { status: 200 });
+  };
+  try {
+    const settings = { ...env, GEIDEA_PUBLIC_KEY: 'test-public-key', GEIDEA_API_PASSWORD: 'test-only-password' };
+    for (const [plan, expectedTotal] of [['annual', 204], ['monthly', 22.5]]) {
+      const result = await withRuntime({ env: settings }, () => startGeideaCheckout({ plan, expectedTotal }, { id: 'test-id' }));
+      assert.equal(result.sessionId, 'mock-session');
+    }
+    assert.deepEqual(saved, [204, 22.5]);
+    assert.deepEqual(sent, saved);
+  } finally { global.fetch = previousFetch; }
+});
+
+function manualConfirmationHarness() {
+  let state = { activations: 0, payments: [], audits: [], renewals: 0 };
+  let tail = Promise.resolve(), failure = null;
+  const transactions = new Map();
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const staff = { id: 'staff-id', name: 'Manager', role: 'manager', is_active: true, permissions: [] };
+  query = async (sql, values, connection) => {
+    const empty = { rows: [], rowCount: 0 };
+    if (sql.includes('select * from staff')) return { rows: [staff], rowCount: 1 };
+    if (sql.includes('as label')) return { rows: [{ label: 'example' }], rowCount: 1 };
+    if (sql === 'begin') return empty;
+    if (sql === 'select id from users where id=$1 for update') {
+      const previous = tail;
+      let unlock;
+      tail = new Promise(resolve => { unlock = resolve; });
+      await previous;
+      transactions.set(connection, { data: structuredClone(state), unlock });
+      return { rows: [{ id: userId }], rowCount: 1 };
+    }
+    const tx = transactions.get(connection);
+    const data = tx?.data ?? state;
+    if (sql === 'commit' || sql === 'rollback') {
+      if (tx) {
+        if (sql === 'commit') state = tx.data;
+        transactions.delete(connection); tx.unlock();
+      }
+      return empty;
+    }
+    if (sql.startsWith('select details from audit_log')) {
+      const row = data.audits.find(item => item.reference === values[1]);
+      return { rows: row ? [{ details: row }] : [], rowCount: row ? 1 : 0 };
+    }
+    if (sql.startsWith('select id from payments')) return { rows: [], rowCount: 0 };
+    if (sql.startsWith('select account_kind')) return { rows: [{ account_kind: 'standard', email_verified_at: '2026-01-01' }], rowCount: 1 };
+    if (sql === 'select 1 from usernames where user_id = $1') return { rows: [{}], rowCount: 1 };
+    if (sql.includes('insert into subscriptions')) data.activations++;
+    if (sql.includes('insert into payments')) {
+      if (failure === 'payment') throw Error('simulated payment ledger failure');
+      data.payments.push(values);
+    }
+    if (sql.includes('insert into partner_commissions')) data.renewals++;
+    if (sql.includes('insert into audit_log')) {
+      if (failure === 'audit') throw Error('simulated audit failure');
+      data.audits.push(JSON.parse(values[6]));
+    }
+    return empty;
+  };
+  const { runAdminAction } = load('api/_lib/admin.ts');
+  const token = withRuntime({ env }, () => createSessionToken(staff.id, 'staff@example.com', 'staff'));
+  return {
+    state: () => state,
+    fail: value => { failure = value; },
+    confirm: (overrides = {}) => withRuntime({ env }, () => runAdminAction({ headers: { authorization: `Bearer ${token}` } }, 'subscription.activate', {
+      userId, plan: 'annual', amount: 192.24, reference: 'BANK-unique-payment', ...overrides,
+    })),
+  };
+}
+
+test('manual payment confirmation serializes duplicate requests and rejects changed reuse', async () => {
+  const h = manualConfirmationHarness();
+  const results = await Promise.all([h.confirm(), h.confirm()]);
+  assert.equal(results.filter(result => result.alreadyConfirmed).length, 1);
+  assert.equal(h.state().activations, 1);
+  assert.equal(h.state().payments.length, 1);
+  assert.equal(h.state().audits.length, 1);
+  assert.equal(h.state().renewals, 1);
+  await assert.rejects(h.confirm({ amount: 200 }), error => error.status === 409);
+  await assert.rejects(h.confirm({ plan: 'monthly' }), error => error.status === 409);
+  await h.confirm({ reference: 'BANK-next-payment' });
+  assert.equal(h.state().activations, 2);
+});
+
+test('manual payment ledger or audit failure rolls back activation and permits a safe retry', async () => {
+  for (const failure of ['payment', 'audit']) {
+    const h = manualConfirmationHarness();
+    h.fail(failure);
+    await assert.rejects(h.confirm(), /simulated/);
+    assert.deepEqual(h.state(), { activations: 0, payments: [], audits: [], renewals: 0 });
+    h.fail(null);
+    await h.confirm();
+    assert.equal(h.state().activations, 1);
+    assert.equal(h.state().payments.length, 1);
+    assert.equal(h.state().audits.length, 1);
+  }
 });

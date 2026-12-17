@@ -9,7 +9,7 @@ import { PasswordInput } from '../components/PasswordInput';
 import { AccountBackdrop } from '../components/AccountEntry';
 import { confirmPasswordReset, requestPasswordReset } from '../lib/api';
 import { useAuthSuccess } from '../lib/useAuthSuccess';
-import { EMAIL_HINT, PASSWORD_HINT, isValidEmailAddress, passwordProblem } from '../../../shared/accountRules';
+import { EMAIL_HINT, PASSWORD_HINT, PHONE_HINT, isValidEmailAddress, normalizeSaudiMobile, passwordProblem } from '../../../shared/accountRules';
 
 // ACCT-06: a one-time code to the registered email, then a new password.
 function useResetFlow() {
@@ -19,6 +19,11 @@ function useResetFlow() {
   const [email, setEmail] = useState(params.get('email') || '');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
+  // First sign-in of an account made in the chat (owner, 11 Dec 2026): it has
+  // no password or phone yet, so both are set here, the password twice.
+  const first = params.get('first') === '1';
+  const [repeat, setRepeat] = useState('');
+  const [phone, setPhone] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -54,10 +59,12 @@ function useResetFlow() {
     // Note 07: the new password follows the same rules as at sign-up.
     const weak = passwordProblem(password);
     if (weak) { setError(weak); return; }
+    if (first && repeat !== password) { setError('كلمتا المرور غير متطابقتين.'); return; }
+    if (first && !normalizeSaudiMobile(phone)) { setError(PHONE_HINT); return; }
     try {
       setError('');
       setLoading(true);
-      onSuccess(await confirmPasswordReset(email, code, password));
+      onSuccess(await confirmPasswordReset(email, code, password, first ? normalizeSaudiMobile(phone)! : undefined));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تغيير كلمة المرور الآن.');
     } finally {
@@ -65,7 +72,7 @@ function useResetFlow() {
     }
   };
 
-  return { step, humanOk, email, setEmail, code, setCode, password, setPassword, loading, error, notice, request, confirm, changeEmail, resendSeconds };
+  return { first, repeat, setRepeat, phone, setPhone, step, humanOk, email, setEmail, code, setCode, password, setPassword, loading, error, notice, request, confirm, changeEmail, resendSeconds };
 }
 
 export default function ResetPassword() {
@@ -79,14 +86,17 @@ export default function ResetPassword() {
   );
   return (
     <AccountBackdrop>
+      {/* Centred like the sign-in box (note 85); it was falling to the page bottom. */}
+      <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/25 backdrop-blur-[2px]" role="presentation">
+      <div className="flex min-h-full items-center justify-center px-4 py-6">
       <section className={`relative w-full max-w-[400px] rounded-[28px] ${surface} px-5 pb-7 pt-6 shadow-2xl`} role="dialog" aria-modal="true" aria-labelledby="reset-title" dir="rtl" style={{ fontFamily: 'Tajawal, sans-serif' }}>
         {/* Note: its own row above the title, so it never overlaps on small screens. */}
         <button type="button" onClick={() => navigate('/login')} className={`mb-3 flex h-9 w-fit items-center gap-1 rounded-full px-2 text-[15px] ${accentText}`}>
           <ArrowRight className="h-4 w-4" />رجوع
         </button>
         <div className="mb-5 text-center">
-          <h1 id="reset-title" className="text-[26px] font-black leading-tight text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>استعادة كلمة المرور</h1>
-          <p className="mt-1 text-[15px] text-[#737373]">{flow.step === 'email' ? 'نرسل رمزًا مؤقتًا إلى بريدك المسجل' : 'أدخل الرمز الذي وصلك ثم كلمة المرور الجديدة'}</p>
+          <h1 id="reset-title" className="text-[26px] font-black leading-tight text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>{flow.first ? 'أول دخول لك 👋' : 'استعادة كلمة المرور'}</h1>
+          <p className="mt-1 text-[15px] text-[#737373]">{flow.first ? (flow.step === 'email' ? 'نرسل رمزًا إلى بريدك، ثم تختار كلمة مرورك' : 'أدخل الرمز، ثم اختر كلمة مرورك ورقم جوال احتياطي') : flow.step === 'email' ? 'نرسل رمزًا مؤقتًا إلى بريدك المسجل' : 'أدخل الرمز الذي وصلك ثم كلمة المرور الجديدة'}</p>
         </div>
         {flow.step === 'email' ? (
           <form onSubmit={flow.request} noValidate>
@@ -106,18 +116,28 @@ export default function ResetPassword() {
               <Row label="رمز الاستعادة">
                 <input type="text" inputMode="numeric" autoComplete="one-time-code" value={flow.code} onChange={(e) => flow.setCode(digitsOnly(e.target.value))} maxLength={4} placeholder="4 أرقام" autoFocus className={inputClass} dir="ltr" />
               </Row>
-              <Row label="كلمة المرور الجديدة" last>
+              <Row label="كلمة المرور الجديدة" last={!flow.first}>
                 <PasswordInput autoComplete="new-password" value={flow.password} onChange={(e) => flow.setPassword(e.target.value)} placeholder="••••••••" aria-describedby="password-rules" className={inputClass} dir="ltr" />
               </Row>
+              {flow.first && <>
+                <Row label="تأكيد كلمة المرور">
+                  <PasswordInput autoComplete="new-password" value={flow.repeat} onChange={(e) => flow.setRepeat(e.target.value)} placeholder="••••••••" className={inputClass} dir="ltr" />
+                </Row>
+                <Row label="جوال احتياطي" last>
+                  <input type="tel" inputMode="tel" autoComplete="tel" value={flow.phone} onChange={(e) => flow.setPhone(digitsOnly(e.target.value))} placeholder="05XXXXXXXX" maxLength={10} className={inputClass} dir="ltr" />
+                </Row>
+              </>}
             </div>
             <p className="mt-2 px-1 text-[13px] text-[#737373]">اكتب كلمة المرور الجديدة التي تريد استخدامها.</p>
             <PasswordRules password={flow.password} />
             {flow.error && <p role="alert" className="mt-3 px-1 text-[13px] text-[#DC2626]">{flow.error}</p>}
-            {button('حفظ كلمة المرور والدخول', flow.code.length !== 4 || Boolean(passwordProblem(flow.password)))}
+            {button('حفظ كلمة المرور والدخول', flow.code.length !== 4 || Boolean(passwordProblem(flow.password)) || (flow.first && (!flow.repeat || !flow.phone)))}
             <ResetRecovery flow={flow} />
           </form>
         )}
       </section>
+      </div>
+      </div>
     </AccountBackdrop>
   );
 }
