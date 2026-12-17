@@ -1,0 +1,113 @@
+{
+  "id": "ce6570b7-6cea-4d43-81cb-86622dfe5a9d",
+  "page_json": {
+    "bio": "نخبة من المحامين والمستشارين لتقديم حلول قانونية باحترافية وإتقان.",
+    "name": "مجموعة المسلّم للمحاماة والاستشارات القانونية",
+    "links": [
+      {
+        "id": "whatsapp-1797242461746",
+        "url": "https://wa.me/966503390232",
+        "title": "واتساب",
+        "hidden": false,
+        "display": {},
+        "titleEn": null,
+        "fileName": null,
+        "fileSize": null,
+        "linkType": "url",
+        "platform": "whatsapp",
+        "iconStyle": "color",
+        "customIcon": null,
+        "fileCategory": null,
+        "fileMimeType": null,
+        "textPosition": "center"
+      },
+      {
+        "id": "phone-1797242461746",
+        "url": "tel:0503390232",
+        "title": "اتصال",
+        "hidden": false,
+        "display": {},
+        "titleEn": null,
+        "fileName": null,
+        "fileSize": null,
+        "linkType": "url",
+        "platform": "phone",
+        "iconStyle": "color",
+        "customIcon": null,
+        "fileCategory": null,
+        "fileMimeType": null,
+        "textPosition": "center"
+      },
+      {
+        "id": "location-1797242461746",
+        "url": "https://maps.app.goo.gl/cr2w88EPbQuFrBuo7?g_st=ic",
+        "title": "الموقع",
+        "hidden": false,
+        "display": {},
+        "titleEn": null,
+        "fileName": null,
+        "fileSize": null,
+        "linkType": "url",
+        "platform": "location",
+        "iconStyle": "color",
+        "customIcon": null,
+        "fileCategory": null,
+        "fileMimeType": null,
+        "textPosition": "center"
+      }
+    ],
+    "theme": {
+      "id": "creation-marble",
+      "name": "رخام",
+      "textColor": "#efe6d6",
+      "background": "#1c1a18",
+      "buttonColor": "#efe6d6",
+      "buttonTextColor": "#1c1a18"
+    },
+    "username": "",
+    "wallpaper": {
+      "dim": 10,
+      "type": "image",
+      "zoom": 1,
+      "value": "/theme-photos/marble.webp",
+      "positionX": 50,
+      "positionY": 50
+    },
+    "typography": {
+      "font": "amiri",
+      "bioSize": "small",
+      "nameSize": "medium"
+    },
+    "buttonStyle": {
+      "shape": "rounded",
+      "border": false,
+      "shadow": false,
+      "spacing": "normal",
+      "heightPx": 56,
+      "iconColor": "custom",
+      "fontWeight": "bold",
+      "composition": {
+        "align": "center",
+        "inset": "compact",
+        "items": "plain",
+        "width": "balanced",
+        "pattern": "none",
+        "surface": "none"
+      },
+      "iconCustomColor": "#1c1a18"
+    },
+    "contactEmail": "",
+    "contactPhone": "",
+    "customColors": {},
+    "profileImage": "/media/files/5b2459b2-91e5-4f66-8928-d72bdb17ca7b/b2ddf08567e8ccb38543bf909903f851c96315cee6820f93f3e2e18de3d63ec8.png",
+    "profileStyle": {
+      "fit": "cover",
+      "type": "circle",
+      "zoom": 0.65,
+      "positionX": 50,
+      "positionY": 50
+    },
+    "translations": {},
+    "extractedColors": []
+  }
+}

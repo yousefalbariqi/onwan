@@ -1,0 +1,96 @@
+{
+  "id": "23b316c6-de05-4eea-b4e8-b00587bdfc0e",
+  "page_json": {
+    "bio": "أقدّم الاستشارات والحلول القانونية بخبرة في الأنظمة السعودية، وأعمل على حماية حقوقك وتلبية احتياجاتك باحترافية وإتقان.",
+    "name": "المحامي عبدالله العقيلي",
+    "links": [
+      {
+        "id": "whatsapp-1797244971811",
+        "url": "https://wa.me/966508333210",
+        "title": "واتساب",
+        "hidden": false,
+        "display": {},
+        "titleEn": null,
+        "fileName": null,
+        "fileSize": null,
+        "linkType": "url",
+        "platform": "whatsapp",
+        "iconStyle": "color",
+        "customIcon": null,
+        "fileCategory": null,
+        "fileMimeType": null,
+        "textPosition": "center"
+      },
+      {
+        "id": "phone-1797244971811",
+        "url": "tel:0508333210",
+        "title": "اتصال",
+        "hidden": false,
+        "display": {},
+        "titleEn": null,
+        "fileName": null,
+        "fileSize": null,
+        "linkType": "url",
+        "platform": "phone",
+        "iconStyle": "color",
+        "customIcon": null,
+        "fileCategory": null,
+        "fileMimeType": null,
+        "textPosition": "center"
+      }
+    ],
+    "theme": {
+      "id": "creation-mizan",
+      "name": "الميزان",
+      "textColor": "#efe6d6",
+      "background": "#1a1612",
+      "buttonColor": "#c9a45c",
+      "buttonTextColor": "#efe6d6"
+    },
+    "username": "",
+    "wallpaper": {
+      "dim": 0,
+      "type": "image",
+      "zoom": 1,
+      "value": "/theme-photos/mizan.webp",
+      "positionX": 50,
+      "positionY": 50
+    },
+    "typography": {
+      "font": "amiri",
+      "bioSize": "small",
+      "nameSize": "medium"
+    },
+    "buttonStyle": {
+      "shape": "rounded",
+      "border": true,
+      "shadow": false,
+      "spacing": "normal",
+      "heightPx": 56,
+      "iconColor": "custom",
+      "fontWeight": "bold",
+      "composition": {
+        "align": "center",
+        "inset": "compact",
+        "items": "plain",
+        "width": "balanced",
+        "pattern": "none",
+        "surface": "none"
+      },
+      "iconCustomColor": "#efe6d6"
+    },
+    "contactEmail": "",
+    "contactPhone": "",
+    "customColors": {},
+    "profileImage": "/media/files/5b2459b2-91e5-4f66-8928-d72bdb17ca7b/217bfb247a0d747ed64c0e8f9f1ce982bcbdf9209ff28a88dd6f7f2911cae31b.webp",
+    "profileStyle": {
+      "fit": "cover",
+      "type": "circle",
+      "zoom": 1,
+      "positionX": 50,
+      "positionY": 50
+    },
+    "translations": {},
+    "extractedColors": []
+  }
+}
