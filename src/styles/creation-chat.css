@@ -19,8 +19,8 @@
 .creation-chat__sheet { position: relative; z-index: 2; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: -18px; background: #fff; border-radius: 28px 28px 0 0; box-shadow: 0 -10px 30px rgba(25, 22, 15, .1); padding-bottom: env(safe-area-inset-bottom); }
 .creation-chat.is-keyboard .creation-chat__sheet { padding-bottom: 0; }
 .creation-chat__messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 22px 18px 10px; overscroll-behavior: contain; }
-.creation-chat__bubble { margin: 0; max-width: 82%; padding: 10px 14px; border-radius: 20px; font-size: 16px; line-height: 1.5; animation: creation-chat-in .28s var(--ease, ease) both; }
-.creation-chat__bubble.is-bot { align-self: flex-start; background: #f3f2ee; color: #1b1a17; border-start-start-radius: 6px; font-weight: 600; }
+.creation-chat__bubble { margin: 0; max-width: 82%; padding: 10px 14px; border-radius: 20px; font-size: 17px; line-height: 1.5; animation: creation-chat-in .28s var(--ease, ease) both; }
+.creation-chat__bubble.is-bot { align-self: flex-start; background: #f3f2ee; color: #1b1a17; border-start-start-radius: 6px; font-weight: 400; }
 .creation-chat__bubble.is-me { align-self: flex-end; background: #ff6b2c; color: #fff; border-start-end-radius: 6px; }
 @keyframes creation-chat-in { from { opacity: 0; transform: translateY(8px); } }
 
@@ -39,8 +39,8 @@
 
 /* Picture choices in the chat (owner sketch, 10 Dec 2026): wide rows, picture
    on the left, label on the right, and no keyboard until it is needed. */
-.creation-chat__cards { align-self: flex-start; width: min(82%, 300px); display: flex; flex-direction: column; gap: 8px; margin-top: 4px; animation: creation-chat-in .3s var(--ease) both; }
-.creation-chat__cards button { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; padding: 6px 16px 6px 6px; border-radius: 18px; border: 1.5px solid #e6e3dc; background: #fff; font-size: 16px; font-weight: 700; color: #1b1a17; text-align: start; transition: transform .15s, border-color .15s; }
+.creation-chat__cards { align-self: flex-start; width: min(82%, 300px); display: flex; flex-direction: column; gap: 10px; margin-top: 4px; animation: creation-chat-in .3s var(--ease) both; }
+.creation-chat__cards button { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 70px; padding: 6px 16px 6px 6px; border-radius: 18px; border: 1.5px solid #e6e3dc; background: #fff; font-size: 17px; font-weight: 500; color: #1b1a17; text-align: start; transition: transform .15s, border-color .15s; }
 .creation-chat__cards button:active { transform: scale(.98); border-color: #ff6b2c; background: #fff7f2; }
 .creation-chat__art { flex: 0 0 auto; width: 76px; height: 52px; border-radius: 13px; overflow: hidden; display: grid; }
 .creation-chat__art > * { width: 100%; height: 100%; }
@@ -357,3 +357,57 @@
    rubber-banded the whole document and the fixed screen slid down with it.
    The chat screens never scroll the document, so its bounce is switched off. */
 html:has(.creation-chat), html:has(.creation-chat) body { overscroll-behavior: none; }
+
+/* Owner (17 Dec 2026): calmer intro — the chat reads at 17px regular, bold only where a word is marked. */
+.creation-chat__bubble.is-bot :is(b, strong) { font-weight: 600; }
+/* Owner (17 Dec 2026): picture on the right, then the title, a small arrow on the left. */
+.creation-chat__cards button { justify-content: flex-start; padding: 6px 6px 6px 14px; }
+.creation-chat__art { width: 56px; height: 48px; border-radius: 12px; }
+.creation-chat__card-label { flex: 1; }
+.creation-chat__card-go { flex: 0 0 auto; color: #b3ada3; }
+/* A lighter frame around the preview: 2px, soft shadow. */
+.creation-chat__phone > div { padding: 2px; border: 0; box-shadow: 0 10px 28px -12px rgba(25, 22, 15, .22); }
+/* «عندك حساب؟» sits close under the choices. */
+/* 16px + the list's 8px gap = 24px from the choices. */
+.creation-chat__login { margin-top: 16px; padding: 0 10px; font-size: 14px; }
+/* The first screen's showcase: pages side by side that slide across (RTL: the next comes from the left). */
+.creation-chat__phone > div.creation-chat__reel { padding: 0 0 18px; margin-bottom: -18px; box-shadow: none; overflow: hidden; }
+.creation-chat__track { display: flex; gap: 16px; transition: transform .55s cubic-bezier(.22, .8, .25, 1); }
+.creation-chat__track.is-jump { transition: none; }
+.creation-chat__slide { flex: 0 0 100%; }
+.creation-chat__slide > div { padding: 2px; border: 0; box-shadow: 0 10px 28px -12px rgba(25, 22, 15, .22); }
+
+/* Note 110: older bubbles fade out under the chat's top edge instead of being cut by it. */
+.creation-chat__messages { -webkit-mask-image: linear-gradient(transparent 0 14px, #000 36px); mask-image: linear-gradient(transparent 0 14px, #000 36px); }
+/* Note 114: «تخطي» is a clear secondary choice. */
+.creation-chat__upload button { padding: 5px 12px; border: 1px solid #e6e3dc; border-radius: 999px; color: #1b1a17; }
+
+/* Owner's note (17 Dec 2026): each account says whether it is already on the page. */
+.creation-chat__platforms small { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: #9a958b; }
+.creation-chat__platforms small.is-added { color: #1f9d55; }
+
+/* The external link sheet (owner, 17 Dec 2026). */
+.chat-link-sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.chat-link-sheet__shade { position: absolute; inset: 0; border: 0; background: rgba(20, 18, 14, .38); animation: chat-link-fade .2s ease both; }
+.chat-link-sheet__panel { position: relative; width: 100%; max-width: 480px; max-height: 92dvh; overflow-y: auto; display: flex; flex-direction: column; padding: 8px 18px calc(18px + env(safe-area-inset-bottom)); border-radius: 26px 26px 0 0; background: #fff; box-shadow: 0 -12px 40px rgba(20, 18, 14, .18); animation: chat-link-up .32s cubic-bezier(.22, .8, .25, 1) both; }
+.chat-link-sheet__grip { align-self: center; width: 40px; height: 5px; margin-bottom: 6px; border-radius: 3px; background: #e2dfd8; }
+.chat-link-sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.chat-link-sheet header h3 { margin: 0; font-size: 18px; font-weight: 700; color: #1b1a17; }
+.chat-link-sheet header button { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #f3f2ee; color: #1b1a17; }
+.chat-link-sheet__label { margin: 12px 2px 6px; font-size: 13px; font-weight: 600; color: #6f6a61; }
+.chat-link-sheet__input { height: 50px; padding: 0 14px; border: 1.5px solid #e6e3dc; border-radius: 14px; font-size: 16px; color: #1b1a17; background: #fff; outline: none; }
+.chat-link-sheet__input:focus { border-color: #ff6b2c; }
+.chat-link-sheet__offer { margin-top: 6px; padding: 0 2px; border: 0; background: none; text-align: start; font-size: 13px; color: #ff6b2c; font-weight: 600; }
+.chat-link-sheet__error { margin: 6px 2px 0; font-size: 13px; color: #d23c2a; }
+.chat-link-sheet__icons { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+.chat-link-sheet__icons::-webkit-scrollbar { display: none; }
+.chat-link-sheet__icons button { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 1.5px solid #e6e3dc; border-radius: 12px; background: #fff; color: #3d3a34; }
+.chat-link-sheet__icons button.is-on { border-color: #ff6b2c; background: #fff3ec; color: #ff6b2c; }
+.chat-link-sheet__preview { position: relative; display: flex; align-items: center; justify-content: center; height: 52px; padding: 0 44px; border-radius: 14px; background: #1b1a17; color: #fff; font-size: 15px; font-weight: 600; }
+.chat-link-sheet__preview svg { position: absolute; right: 16px; }
+.chat-link-sheet__preview span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-link-sheet__go { margin-top: 18px; height: 52px; border: 0; border-radius: 999px; background: #ff6b2c; color: #fff; font-size: 16px; font-weight: 700; }
+.chat-link-sheet__go:disabled { background: #e6e3dc; color: #9a958b; }
+@keyframes chat-link-up { from { transform: translateY(100%); } }
+@keyframes chat-link-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .chat-link-sheet__panel, .chat-link-sheet__shade { animation: none; } }

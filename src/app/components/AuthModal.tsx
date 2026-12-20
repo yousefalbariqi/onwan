@@ -84,6 +84,8 @@ export default function AuthModal({ mode: initialMode, username, initialEmail = 
   const [password, setPassword] = useState('');
   // Note 84: the email comes first; the password field opens once it is known.
   const [askPassword, setAskPassword] = useState(false);
+  // The email the password step was opened for; a different one is checked again on submit.
+  const [checkedEmail, setCheckedEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<Field | 'form', string>>>({});
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
@@ -115,9 +117,10 @@ export default function AuthModal({ mode: initialMode, username, initialEmail = 
 
       if (isSignup) {
         onSuccess(await signup({ username: collectIdentity ? identityUsername : username || '', phone: normalizeSaudiMobile(phone) ?? phone, email, password, ...(collectIdentity ? { organizationName: organizationName.trim() } : {}) }), { keepDraft: inEditor, newStandard: true });
-      } else if (!askPassword) {
+      } else if (!askPassword || identifier.toLowerCase() !== checkedEmail) {
         const { next } = await checkLogin(identifier);
         if (next === 'code') { navigate(`/reset-password?first=1&email=${encodeURIComponent(identifier)}`); return; }
+        setCheckedEmail(identifier.toLowerCase());
         setAskPassword(true);
       } else {
         onSuccess(await login(identifier, password), { keepDraft: false });
@@ -230,10 +233,14 @@ export default function AuthModal({ mode: initialMode, username, initialEmail = 
               </>
             ) : (
               <>
+                {/* 17 Dec 2026: once open, the password field stays. Browser autofill
+                    rewrites the email (case or saved account) as it fills the password;
+                    closing on that sent the owner back to the email. A changed email
+                    is checked again when submitted. */}
                 {/* Note 08: sign-in is by email only. A failed sign-in concerns both
                     fields, so its error is shown under the box, not between them. */}
                 <Row label="البريد الإلكتروني" stacked last={!askPassword}>
-                  <input type="email" inputMode="email" autoComplete="email" value={identifier} onChange={(e) => { setIdentifier(e.target.value.trim()); setAskPassword(false); setPassword(''); clear('identifier'); }} onBlur={blur('identifier')} placeholder="name@example.com" autoFocus aria-invalid={Boolean(errors.identifier || loginEmailHint)} className={inputClassStacked} dir="ltr" />
+                  <input type="email" inputMode="email" autoComplete="email" value={identifier} onChange={(e) => { setIdentifier(e.target.value.trim()); clear('identifier'); }} onBlur={blur('identifier')} placeholder="name@example.com" autoFocus aria-invalid={Boolean(errors.identifier || loginEmailHint)} className={inputClassStacked} dir="ltr" />
                 </Row>
                 {askPassword && <Row label="كلمة المرور" last>
                   <PasswordInput autoFocus autoComplete="current-password" value={password} onChange={(e) => { setPassword(e.target.value); clear('password'); }} placeholder="••••••••" className={inputClass} dir="ltr" />

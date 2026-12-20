@@ -26,6 +26,9 @@ import {
   Plus,
   Search,
   Trash2,
+  Copy,
+  Pencil,
+  X,
   Type,
   Upload,
 } from 'lucide-react';
@@ -36,6 +39,7 @@ import { LinkAppearanceEditor } from './LinkAppearanceEditor';
 import { OFFICIAL_DOCUMENT_ICON } from '../lib/officialDocuments';
 import { LINK_ICONS } from '../lib/linkIcons';
 import { MAX_LINKS } from '../lib/site';
+import { guessLink } from '../lib/linkGuess';
 
 // «المحتوى»: a calm list with one «+ إضافة محتوى», then four kinds to choose
 // from (رابط، ملف، نص، مجموعة), then only the fields that kind needs; the rest
@@ -57,6 +61,8 @@ type FormState = {
   titleTouched: boolean;
   // Note B: the platform badge was chosen by hand, so editing the URL keeps it.
   platformTouched: boolean;
+  // The icon follows the link (lib/linkGuess) until the owner picks one by hand.
+  iconTouched?: boolean;
   titleEn: string;
   url: string;
   platform: string;
@@ -157,6 +163,19 @@ function detectPlatform(raw: string) {
 }
 
 // Social platforms offered under «تغيير المنصة» (WhatsApp and email are recognised from what is typed).
+// Owner (17 Dec 2026): typing an account's name («سناب شات», «snap») in the
+// search offers that account, since people search by name, not by link.
+const PLATFORM_ALIASES: Record<string, string> = {
+  instagram: 'instagram insta انستا انستقرام انستغرام', x: 'twitter x تويتر اكس', tiktok: 'tiktok تيك توك تيكتوك', youtube: 'youtube يوتيوب يوتوب',
+  linkedin: 'linkedin لينكدان لينكد ان', github: 'github جيت هب قيت هب', facebook: 'facebook فيس فيسبوك', snapchat: 'snapchat snap سناب سناب شات', telegram: 'telegram تيليجرام تلجرام تليجرام',
+};
+const foldName = (value: string) => value.toLowerCase().replace(/[\s/._-]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+function platformsFor(query: string) {
+  const needle = foldName(query);
+  if (needle.length < 2) return [];
+  return SOCIAL_PLATFORMS.filter(item => item.id in PLATFORM_ALIASES && foldName(`${item.name} ${PLATFORM_ALIASES[item.id]}`).includes(needle) || (item.id in PLATFORM_ALIASES && PLATFORM_ALIASES[item.id].split(' ').some(word => foldName(word).length > 1 && needle.includes(foldName(word)))));
+}
+
 const SOCIAL_IDS: string[] = SOCIAL_PLATFORMS.map((platform) => platform.id as string).filter((id) => !['file', 'email', 'whatsapp', 'custom', 'website'].includes(id));
 
 const platformName = (id: string) => (id === 'twitter' ? 'X' : SOCIAL_PLATFORMS.find((platform) => platform.id === id)?.name ?? '');
@@ -164,7 +183,7 @@ const platformName = (id: string) => (id === 'twitter' ? 'X' : SOCIAL_PLATFORMS.
 function suggestedTitle(form: FormState) {
   if (form.mode === 'whatsapp') return 'واتساب';
   if (form.mode === 'email') return 'راسلنا';
-  if (form.platform === 'website' || form.platform === 'custom') return hostOf(form.url);
+  if (form.platform === 'website' || form.platform === 'custom') return guessLink(form.url)?.title ?? hostOf(form.url);
   return platformName(form.platform);
 }
 
@@ -207,6 +226,7 @@ function formFromLink(link: Link, links: Link[]): FormState {
     title: link.title,
     titleTouched: true,
     platformTouched: false,
+    iconTouched: true,
     titleEn: link.titleEn || '',
     url: link.url,
     platform: link.platform || (kind === 'file' ? 'file' : 'custom'),
@@ -230,6 +250,8 @@ function isReady(form: FormState) {
   if (form.display.kind === 'video') return Boolean(parseYouTubeVideoSource(form.url));
   if (form.mode === 'email') return /^mailto:[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.url);
   if (form.mode === 'whatsapp') return /^https:\/\/wa\.me\/\d{8,15}$/.test(form.url);
+  // An account link still waiting for its username isn't ready yet.
+  if (SOCIAL_PLATFORMS.some(item => item.placeholder.replace(/(username|channel)$/, '') === form.url)) return false;
   return form.display.layout !== 'card' || Boolean(form.display.image);
 }
 
@@ -328,12 +350,12 @@ function LayoutArt({ id }: { id: 'list' | 'grid' | 'carousel' }) {
   );
 }
 
-function Advanced({ children }: { children: ReactNode }) {
+function Advanced({ children, label = 'خيارات إضافية' }: { children: ReactNode; label?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <section>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-11 w-full items-center justify-between rounded-2xl bg-white px-4 text-[15px] text-[#111111]">
-        خيارات إضافية
+        {label}
         <ChevronDown className={`h-4 w-4 text-[#737373] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && <div className="mt-4 space-y-6">{children}</div>}
@@ -344,7 +366,7 @@ function Advanced({ children }: { children: ReactNode }) {
 // `onPendingChange`: the editor window is told while a form holds unadded
 // input, so closing it never drops that input silently.
 // `focusId` (note 22): an item tapped in the preview opens here for completing.
-export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef, externalSave = false, draftSave = false, inline = false, mobileOverview = false, addRequest, onCommitted, onBusyChange }: { onBusyChange?: (busy: boolean) => void; mobileOverview?: boolean; inline?: boolean; addRequest?: { requestId: number; afterId: string | null }; onCommitted?: () => void; saveActionRef?: MutableRefObject<(() => Promise<void>) | null>; externalSave?: boolean; draftSave?: boolean; onPendingChange?: (pending: boolean) => void; focusId?: string | null; onFocused?: () => void } = {}) {
+export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef, externalSave = false, draftSave = false, inline = false, mobileOverview = false, addRequest, listRequest, onCommitted, onBusyChange }: { onBusyChange?: (busy: boolean) => void; mobileOverview?: boolean; inline?: boolean; addRequest?: { requestId: number; afterId: string | null }; listRequest?: number; onCommitted?: () => void; saveActionRef?: MutableRefObject<(() => Promise<void>) | null>; externalSave?: boolean; draftSave?: boolean; onPendingChange?: (pending: boolean) => void; focusId?: string | null; onFocused?: () => void } = {}) {
   const { pageData, saveDraft, saving, draftState, conflict, updatePageData, addLink, removeLink, updateLink, moveLink, reorderLink } = usePageContext();
   const links = pageData.links;
   const limitReached = links.length >= MAX_LINKS;
@@ -445,6 +467,9 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusId]);
 
+  // A plain open of the content panel goes back to the list from «choose»; an
+  // add request in the same open still wins (its effect runs after this one).
+  useEffect(() => { if (listRequest) setScreen(current => current.name === 'choose' ? { name: 'list' } : current); }, [listRequest]);
   useEffect(() => {
     if (!addRequest || addRequest.requestId === lastAddRequest.current) return;
     lastAddRequest.current = addRequest.requestId;
@@ -481,7 +506,11 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
   };
 
   const update = (changes: Partial<FormState>) => setForm((prev) => {
-    const next = { ...prev, ...changes };
+    const next = { ...prev, ...changes, ...('customIcon' in changes ? { iconTouched: true } : {}) };
+    if (!next.iconTouched && next.kind === 'link' && 'url' in changes) {
+      const guessed = next.platform === 'website' || next.platform === 'custom' ? guessLink(next.url)?.icon : undefined;
+      next.customIcon = guessed ? `icon:${guessed}` : '';
+    }
     return next.titleTouched || next.kind !== 'link' ? next : { ...next, title: suggestedTitle(next) };
   });
 
@@ -580,7 +609,13 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
     return () => { saveActionRef.current = null; };
   });
 
+  // Step 14 (owner, 17 Dec 2026): the drop box itself shows the file being
+  // prepared, with cancel, and a retry if it fails.
+  const lastFile = useRef<File | null>(null);
+  const [pendingName, setPendingName] = useState('');
+  const cancelFile = () => { fileRequest.current++; setReadingFile(false); setPendingName(''); onBusyChange?.(false); };
   const pickFile = async (file: File) => {
+    lastFile.current = null;
     if (!ALLOWED_FILE_TYPES.includes(file.type)) { setFileError('اختر صورة (PNG أو JPG أو WebP أو GIF) أو ملف PDF.'); return; }
     // An official document stays a PDF (the server checks it too).
     if (form.display.kind === 'document' && file.type !== 'application/pdf') { setFileError('الوثيقة الرسمية تُرفع بصيغة PDF.'); return; }
@@ -589,7 +624,8 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
     const isGif = file.type === 'image/gif';
     if (file.size > (isPdf ? MAX_PDF_SIZE : isGif ? MAX_FILE_SIZE : MAX_SOURCE_BYTES)) { setFileError(isPdf ? 'ملف PDF أكبر من 10 ميجا. اختر ملفًا أصغر.' : isGif ? 'الصورة المتحركة أكبر من 3 ميجا. اختر صورة أصغر.' : 'الصورة أكبر من 10 ميجا. اختر صورة أصغر.'); return; }
     setFileError('');
-    const request = ++fileRequest.current; setReadingFile(true); onBusyChange?.(true);
+    lastFile.current = file;
+    const request = ++fileRequest.current; setReadingFile(true); setPendingName(file.name); onBusyChange?.(true);
     try {
       const url = isPdf || isGif ? await readFileAsDataUrl(file) : await compressImage(file);
       if (request !== fileRequest.current) return;
@@ -609,7 +645,18 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
       }));
     } catch (problem) {
       if (request === fileRequest.current) setFileError(problem instanceof ImageProblem ? problem.message : 'تعذر قراءة الملف. حاول مرة أخرى.');
-    } finally { if (request === fileRequest.current) { setReadingFile(false); onBusyChange?.(false); } }
+    } finally { if (request === fileRequest.current) { setReadingFile(false); setPendingName(''); onBusyChange?.(false); } }
+  };
+
+  // Step 13 (owner, 17 Dec 2026): a copy with every setting sits right under
+  // the original and opens for editing. A group heading isn't copied (its
+  // members would need copying too).
+  const duplicateItem = (link: Link) => {
+    setActionsFor(null);
+    if (limitReached) return;
+    const { id: _id, ...copy } = link;
+    const id = addLink(copy, undefined, link.id);
+    openForm(formFromLink({ ...copy, id }, links), id);
   };
 
   const deleteItem = (link: Link) => {
@@ -646,7 +693,9 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
   });
 
   // ——— «الأيقونة» ———
-  const renderIconChooser = () => {
+  // Step 2 (owner, 17 Dec 2026): with a title field, the row is «العنوان والأيقونة» —
+  // the name to type and the icon beside it; a tap on the icon opens the chooser below.
+  const renderIconChooser = (titleField?: ReactNode, showIcon = true) => {
     const isFile = form.kind === 'file';
     const platform = isFile ? 'file' : form.platform;
     const canCustom = true;
@@ -670,15 +719,24 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
     const tile = (active: boolean) => `flex flex-col items-center justify-center gap-1 rounded-xl border-2 p-1.5 transition-colors ${active ? 'border-[#111111] bg-[#111111]/5' : 'border-transparent bg-[#F5F5F3]'}`;
 
     return (
-      <Group title="الأيقونة">
-        <button type="button" aria-expanded={iconsOpen} onClick={() => setIconsOpen(!iconsOpen)} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-right">
+      <Group title={titleField ? (showIcon ? 'العنوان والأيقونة' : 'العنوان') : 'الأيقونة'}>
+        {titleField ? (
+          <div className="flex items-center gap-2 py-1.5 pl-2 pr-4">
+            <div className="min-w-0 flex-1">{titleField}</div>
+            {showIcon && (
+              <button type="button" aria-expanded={iconsOpen} aria-label="تغيير الأيقونة" onClick={() => setIconsOpen(!iconsOpen)} className={`flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border ${iconsOpen ? 'border-[#111111]' : 'border-[#dddcd5]'} bg-[#F5F5F3]`}>
+                <SocialIcon platform={isFile && form.fileMimeType.startsWith('image/') ? 'image' : platform} iconStyle="color" customIcon={canCustom ? form.customIcon || undefined : undefined} color={form.customIcon.startsWith('icon:') ? '#262626' : undefined} className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+        ) : <button type="button" aria-expanded={iconsOpen} onClick={() => setIconsOpen(!iconsOpen)} className="flex min-h-[52px] w-full items-center gap-3 px-4 text-right">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#F5F5F3]">
             <SocialIcon platform={isFile && form.fileMimeType.startsWith('image/') ? 'image' : platform} iconStyle="color" customIcon={canCustom ? form.customIcon || undefined : undefined} color={form.customIcon.startsWith('icon:') ? '#262626' : undefined} className="h-5 w-5" />
           </span>
           <span className="min-w-0 flex-1 text-[15px] text-[#111111]">{form.customIcon && canCustom ? 'أيقونة مختارة' : !isFile && form.platform !== 'website' && form.platform !== 'custom' ? `${platformName(form.platform)} · تلقائيًا` : 'أيقونة تلقائية'}</span>
           <span className="text-sm font-bold text-[#C2410C]">{iconsOpen ? 'إخفاء' : 'تغيير'}</span>
-        </button>
-        {iconsOpen && (
+        </button>}
+        {iconsOpen && showIcon && (
           <div className="space-y-3 p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
@@ -828,34 +886,34 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
           )}
         </div>
 
-        {/* Then the title, suggested from what was recognised and free to change. */}
-        {/* Note 42: the suggested title shows as text; «تغيير العنوان» opens the field. */}
-        {!!form.url && (
-          <Group title="العنوان">
-            {editingTitle || !form.title.trim() ? (
-              <div className="px-4 py-1"><input aria-label="عنوان الزر" autoFocus={autoFocusFields && editingTitle} maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value, titleTouched: true })} placeholder="عنوان الزر" className="w-full bg-transparent py-3 text-[16px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} /></div>
-            ) : (
-              <div className="flex min-h-[48px] items-center justify-between gap-3 px-4">
-                <span className="min-w-0 truncate text-[16px] font-bold text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>{form.title}</span>
-                <button type="button" onClick={() => setEditingTitle(true)} className="shrink-0 text-xs font-bold text-[#C2410C]">تغيير العنوان</button>
-              </div>
-            )}
-          </Group>
+        {/* Step 2 (owner, 17 Dec 2026): what most people need — the link, then its
+            name and icon in one row; how it shows and the rest wait behind
+            «خيارات العرض المتقدمة». */}
+        {!!form.url && renderIconChooser(
+          <input aria-label="عنوان الزر" maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value, titleTouched: true })} placeholder="عنوان الزر" className="w-full bg-transparent py-2.5 text-[16px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} />,
+          form.display.kind !== 'video',
         )}
-
-
-        {/* Note 42: how it shows, and its group, in view; the rest stays folded. */}
-        {!!form.url && form.display.kind !== 'video' && <LinkAppearanceEditor display={form.display} onChange={(display) => update({ display })} />}
-        {!!form.url && groupSelect}
-        {form.display.kind !== 'video' && renderIconChooser()}
-        {englishTitle && <Advanced>{englishTitle}</Advanced>}
+        {!!form.url && (form.display.kind !== 'video' || groupSelect || englishTitle) && (
+          <Advanced label="خيارات العرض المتقدمة">
+            {form.display.kind !== 'video' && <LinkAppearanceEditor display={form.display} onChange={(display) => update({ display })} />}
+            {groupSelect}
+            {englishTitle}
+          </Advanced>
+        )}
       </>
     );
   };
 
   const renderFileFields = () => (
     <>
-      <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-[#D4D4D4] bg-white px-4 py-7 text-center focus-within:border-[#111111]">
+      {readingFile && pendingName ? (
+        <div role="status" className="file-progress">
+          <FileText className="h-5 w-5 shrink-0 text-[#c76a00]" aria-hidden="true" />
+          <span className="min-w-0 flex-1"><b dir="auto">{pendingName}</b><small>جارٍ تجهيز الملف…</small></span>
+          <button type="button" aria-label="إلغاء رفع الملف" onClick={cancelFile}><X className="h-5 w-5" /></button>
+          <i aria-hidden="true" />
+        </div>
+      ) : <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-[#D4D4D4] bg-white px-4 py-7 text-center focus-within:border-[#111111]">
         {form.url ? (
           <>
             <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-[#F5F5F3]">
@@ -879,8 +937,8 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
           event.target.value = '';
           if (file) void pickFile(file);
         }} />
-      </label>
-      {!!fileError && <p role="alert" className="flex items-center gap-1 px-4 text-xs text-[#DC2626]"><AlertCircle className="h-4 w-4" />{fileError}</p>}
+      </label>}
+      {!!fileError && <p role="alert" className="flex items-center gap-1 px-4 text-xs text-[#DC2626]"><AlertCircle className="h-4 w-4" />{fileError}{lastFile.current && ALLOWED_FILE_TYPES.includes(lastFile.current.type) && <button type="button" className="mr-auto font-bold underline" onClick={() => { if (lastFile.current) void pickFile(lastFile.current); }}>إعادة المحاولة</button>}</p>}
       <Group title="العنوان" footer="النص الذي يراه زوارك على الزر.">
         <div className="px-4 py-1"><input aria-label="عنوان الملف" maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value, titleTouched: true })} placeholder="مثل: الملف التعريفي" className="w-full bg-transparent py-3 text-[16px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} /></div>
       </Group>
@@ -1056,7 +1114,10 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
             if (parsed && !('error' in parsed)) openQuickLink(parsed); else { openForm(emptyForm(id)); setContentQuery(''); }
           }}><span className={tone}><Icon size={22} strokeWidth={1.9} /></span><b>{id === 'file' ? 'صورة أو ملف' : label}</b><small>{hint}</small></button>)}
         </div>
-        {contentQuery && !KINDS.some(item => `${item.label} ${item.hint}`.includes(contentQuery.trim())) && (() => { const parsed = parseLinkInput(contentQuery); return !parsed || 'error' in parsed; })() && <p role="status" className="mobile-content__hint">لا يوجد نوع مطابق. جرّب زر، ملف، نص أو مجموعة.</p>}
+        {!limitReached && platformsFor(contentQuery).length > 0 && <div className="mobile-content__platforms" aria-label="حسابات مطابقة">
+          {platformsFor(contentQuery).map(item => <button key={item.id} type="button" onClick={() => { openQuickLink({ url: item.placeholder.replace(/(username|channel)$/, ''), mode: 'social', platform: item.id }); setContentQuery(''); }}><SocialIcon platform={item.id} iconStyle="color" className="h-5 w-5" />أضف حساب {item.name}</button>)}
+        </div>}
+        {contentQuery && platformsFor(contentQuery).length === 0 && !KINDS.some(item => `${item.label} ${item.hint}`.includes(contentQuery.trim())) && (() => { const parsed = parseLinkInput(contentQuery); return !parsed || 'error' in parsed; })() && <p role="status" className="mobile-content__hint">لا يوجد نوع مطابق. جرّب زر، ملف، نص أو مجموعة.</p>}
         {/* Editor phase 4: «إضافة» shows only what can be added; the list stays in «المحتوى». */}
         {screen.name !== 'choose' && <>
         <header className="mobile-content__list-heading"><h3>المحتوى <span>{links.length}</span></h3><button type="button" aria-pressed={ordering} onClick={() => { setOrdering(!ordering); setActionsFor(null); }}>{ordering ? 'تم' : 'ترتيب بالأسهم'}</button></header>
@@ -1081,7 +1142,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
                 </>}
               </div>
               {group && !ordering && <button type="button" className="mobile-content__group" aria-expanded={expandedGroup} onClick={() => setOpenGroups(expandedGroup ? openGroups.filter(id => id !== section) : [...openGroups, section!])}>{expandedGroup ? 'إخفاء عناصر المجموعة' : 'عرض عناصر المجموعة'}<ChevronDown size={16} /></button>}
-              {actionsFor === link.id && !ordering && <div className="mobile-content__actions"><button type="button" onClick={() => openForm(formFromLink(link, links), link.id)}>تعديل</button><button type="button" onClick={() => deleteItem(link)}><Trash2 size={16} />حذف</button></div>}
+              {actionsFor === link.id && !ordering && <div className="mobile-content__actions"><button type="button" onClick={() => openForm(formFromLink(link, links), link.id)}><Pencil size={16} />تعديل</button>{!(link.display?.kind === 'heading' && link.display.sectionId) && !limitReached && <button type="button" onClick={() => duplicateItem(link)}><Copy size={16} />تكرار العنصر</button>}<button type="button" onClick={() => deleteItem(link)}><Trash2 size={16} />حذف</button></div>}
             </div>;
           })}
         </div>

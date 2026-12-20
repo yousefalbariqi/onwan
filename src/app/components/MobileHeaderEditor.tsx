@@ -20,9 +20,11 @@ const MIN_LOGO_ZOOM = 0.3;
 // Audit E06: three plain choices first; the exact shape appears only inside the chosen one.
 type HeaderType = 'circle' | 'premium' | 'rounded' | 'square' | 'hero' | 'hero_safe' | 'banner';
 const IMAGE_FAMILIES: { id: string; label: string; hint: string; shapes: { id: HeaderType; label: string }[] }[] = [
-  { id: 'small', label: 'شعار أو صورة صغيرة', hint: 'فوق اسمك', shapes: [{ id: 'circle', label: 'دائرة' }, { id: 'rounded', label: 'مربع ناعم' }, { id: 'square', label: 'مربع' }] },
-  { id: 'large', label: 'صورة كبيرة', hint: 'تملأ أعلى الصفحة', shapes: [{ id: 'hero', label: 'بعرض الصفحة' }] },
-  { id: 'cover', label: 'غلاف مع شعار', hint: 'صورة عريضة وشعارك فوقها', shapes: [{ id: 'banner', label: 'غلاف' }] },
+  // Owner (17 Dec 2026): three fixed looks — circle, full picture, cover. The old
+  // rounded/square pages still count as «صورة صغيرة», but aren't offered.
+  { id: 'small', label: 'صورة صغيرة', hint: '', shapes: [{ id: 'circle', label: 'دائرة' }, { id: 'rounded', label: 'مربع ناعم' }, { id: 'square', label: 'مربع' }] },
+  { id: 'large', label: 'صورة كبيرة', hint: '', shapes: [{ id: 'hero', label: 'بعرض الصفحة' }] },
+  { id: 'cover', label: 'غلاف وشعار', hint: '', shapes: [{ id: 'banner', label: 'غلاف' }] },
 ];
 
 
@@ -105,20 +107,14 @@ export function MobileHeaderEditor({ logoZoomOut = false, logoBanner = false, es
             const shown = active ? style.type : family.shapes[0].id;
             return <button type="button" key={family.id} role="radio" aria-checked={active} onClick={() => { if (!active) updateProfileStyle({ type: family.shapes[0].id }); }}>
               <span className="identity-editor__layout-preview" aria-hidden="true"><ProfileImageDisplay profileImage={pageData.profileImage} name={pageData.name} profileStyle={{ ...style, type: shown }} textColor="#111111" backgroundColor="#efefed" /></span>
-              <b>{family.label}</b><small>{family.hint}</small>
+              <b>{family.label}</b>
             </button>;
           })}
         </div>
-        {(() => {
-          const family = IMAGE_FAMILIES.find(item => item.shapes.some(shape => shape.id === style.type));
-          if (!family || family.shapes.length < 2) return null;
-          return <div className="image-families__shapes" role="radiogroup" aria-label="شكل الصورة">
-            {family.shapes.map(shape => <button type="button" key={shape.id} role="radio" aria-checked={style.type === shape.id} onClick={() => updateProfileStyle({ type: shape.id })}>{shape.label}</button>)}
-          </div>;
-        })()}
       </section>
       <section className="identity-editor__photo-card" aria-labelledby={`${uploadId}-title`}>
-        <div className="identity-editor__photo-top">
+        {/* The whole row opens the picture's options, not just the small pencil. */}
+        <div className="identity-editor__photo-top is-tappable" onClick={event => { if ((event.target as HTMLElement).closest('button, label')) return; if (preparing) return; if (pageData.profileImage) setImageSheet('menu'); else (document.getElementById(uploadId) as HTMLInputElement | null)?.click(); }}>
           <div><h3 id={`${uploadId}-title`}>{isBanner ? 'الشعار' : 'صورتك أو شعارك'}</h3><p>يفضّل صورة مربعة بنسبة ١:١</p></div>
           {pageData.profileImage
             ? <button type="button" className="identity-editor__photo-edit" disabled={preparing} aria-label="خيارات الصورة" onClick={() => setImageSheet('menu')}>

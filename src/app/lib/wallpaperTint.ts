@@ -5,7 +5,7 @@ import type { PageData } from '../context/PageContext';
 // can read, so the browser works out its average colour at save time and the
 // page stores it as `wallpaper.tint`. Colour and gradient backgrounds need none.
 
-function averageColour(src: string): Promise<string | undefined> {
+export function averageColour(src: string): Promise<string | undefined> {
   return new Promise(resolve => {
     const image = new Image();
     image.crossOrigin = 'anonymous';

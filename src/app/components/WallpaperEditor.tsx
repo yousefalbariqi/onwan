@@ -1,3 +1,4 @@
+import { averageColour } from '../lib/wallpaperTint';
 import { preloadMedia } from '../lib/mediaUpload';
 import { createWallpaperVariants } from '../lib/wallpaperVariants';
 import { PageData, themes, usePageContext } from '../context/PageContext';
@@ -198,11 +199,13 @@ export function WallpaperEditor({ initialSegment = 'themes', onThemeSelected, se
     reader.onerror = () => { setPreparing(false); setImageError('تعذّر قراءة الصورة. حاول مجددًا.'); };
     reader.onloadend = () => {
       createWallpaperVariants(String(reader.result || ''))
-        // A new photo starts centred; the dimming chosen before is kept.
-        .then((versions) => {
+        // A new photo starts centred and undimmed; its own average colour
+        // (tint) replaces the old theme's colour under and around it.
+        .then(async (versions) => {
+          const tint = await averageColour(versions.preview || versions.value);
           preloadMedia(versions.preview);
           preloadMedia(versions.value);
-          updateWallpaper({ type: 'image', ...versions, positionX: 50, positionY: 50, zoom: 1, dim: pageData.wallpaper.dim ?? 0 });
+          updateWallpaper({ type: 'image', ...versions, positionX: 50, positionY: 50, zoom: 1, dim: 0, ...(tint ? { tint } : {}) });
         })
         .catch((error: Error) => setImageError(error.message))
         .finally(() => setPreparing(false));

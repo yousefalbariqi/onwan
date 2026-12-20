@@ -79,7 +79,7 @@ interface ProfileImageDisplayProps {
   name: string;
   profileStyle: PageData['profileStyle'];
   textColor: string;
-  size?: 'small' | 'medium' | 'large';
+  size?: 'small' | 'medium' | 'large' | 'xl';
   backgroundColor?: string; // unused since note 52 (the hero fades by mask); kept for callers
 }
 
@@ -111,6 +111,7 @@ export function ProfileImageDisplay({
     small: 'w-24 h-24',
     medium: 'w-28 h-28',
     large: 'w-32 h-32',
+    xl: 'w-44 h-44',
   };
 
   const handleHeroImageLoad = (event: React.SyntheticEvent<HTMLImageElement>) => {
@@ -204,7 +205,7 @@ export function ProfileImageDisplay({
   // proportions — square, wide or tall — at about the same visual weight, so a
   // wide wordmark stays readable instead of shrinking inside a square.
   if ((profileStyle.type === 'circle' || profileStyle.type === 'rounded' || profileStyle.type === 'square') && transparent && profileImage) {
-    const base = { small: 96, medium: 112, large: 128 }[size];
+    const base = { small: 96, medium: 112, large: 128, xl: 176 }[size];
     const area = base * base * 0.85;
     let w = Math.sqrt(area * logoRatio), h = Math.sqrt(area / logoRatio);
     const maxW = base * 1.9, maxH = base * 1.1;
@@ -254,7 +255,7 @@ export function ProfileImageDisplay({
       : undefined;
 
     return (
-      <div className="relative w-full min-h-[340px] overflow-hidden sm:min-h-[400px]">
+      <div className={`relative w-full overflow-hidden ${size === 'small' ? 'min-h-[230px]' : 'min-h-[340px] sm:min-h-[400px]'}`}>
         {profileImage ? (
           <div className="absolute inset-0" style={fade}>
             {isHeroFillStyle && fit === 'cover' && !transparent && (

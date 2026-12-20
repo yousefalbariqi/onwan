@@ -30,7 +30,8 @@ const BASE: Record<Exclude<ChatPlatform, 'whatsapp' | 'phone' | 'email' | 'locat
 // The owner may type a name, @name or paste the whole link; all three work.
 // A wrong WhatsApp number gives null so the field can say so.
 export function buildAccount(platform: ChatPlatform, raw: string): Omit<Link, 'id'> | null {
-  const v = raw.trim();
+  // Arabic-Indic and Persian digits are read as Western digits (٠٥٥… = 055…).
+  const v = raw.trim().replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0));
   if (!v) return null;
   const title = platformLabel(platform);
   if (platform === 'whatsapp') return saudi(v).length === 12 ? { title, url: `https://wa.me/${saudi(v)}`, platform } : null;

@@ -339,17 +339,19 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
             </Group>
           )}
 
-          <Group title="صفحتك">
-            <SettingsRow icon={Link2} tone="bg-[#111111]" label="الصفحة" value={PAGE_STATUS[account.pageStatus]} onClick={() => go('page')} />
-            <SettingsRow icon={CreditCard} tone="bg-[#16A34A]" label="الاشتراك" value={subscriptionValue} onClick={() => go('subscription')} />
-            <SettingsRow icon={BarChart3} tone="bg-[#ff9500]" label="زيارات الصفحة" value={overview ? `${overview.stats.last30.toLocaleString('ar-u-nu-latn')} هذا الشهر` : undefined} onClick={() => go('visits')} />
+          {/* Owner (17 Dec 2026): calm grouped rows — the page, then the account. */}
+          <Group title="الصفحة">
+            <SettingsRow quiet icon={Globe} tone="" label="حالة الصفحة" value={PAGE_STATUS[account.pageStatus]} onClick={() => go('page')} />
+            <SettingsRow quiet icon={Link2} tone="" label="عنوان الرابط" value={<span dir="ltr">{pageData.username ? pageHost(pageData.username) : '—'}</span>} onClick={() => go('page')} />
+            <SettingsRow quiet icon={BarChart3} tone="" label="إحصائيات الزيارات" value={overview ? `${overview.stats.last30.toLocaleString('ar-u-nu-latn')} هذا الشهر` : undefined} onClick={() => go('visits')} />
           </Group>
 
           <Group title="الحساب">
-            <SettingsRow icon={UserRound} tone="bg-[#737373]" label="الحساب وتسجيل الدخول" value={<span dir="ltr">{account.email || account.phone}</span>} onClick={() => go('account')} />
+            <SettingsRow quiet icon={CreditCard} tone="" label="إدارة الاشتراك" value={subscriptionValue} onClick={() => go('subscription')} />
+            <SettingsRow quiet icon={UserRound} tone="" label="البريد وتسجيل الدخول" onClick={() => go('account')} />
           </Group>
 
-          {overview && (
+          {overview && (!LAUNCH_HIDDEN.designService || (account.nameFixed && !LAUNCH_HIDDEN.customDomain) || !LAUNCH_HIDDEN.nfc) && (
             <Group title="خدمات عنوان">
               {!LAUNCH_HIDDEN.designService && <SettingsRow icon={Sparkles} tone="bg-[#af52de]" label="صمّم لي" value={overview.design.package?.state === 'in_progress' ? 'قيد التنفيذ' : overview.design.package?.state === 'pending_payment' ? 'بانتظار الدفع' : overview.design.package?.state === 'done' ? 'مكتملة' : undefined} onClick={() => go('design')} />}
               {account.nameFixed && !LAUNCH_HIDDEN.customDomain && <SettingsRow icon={Globe} tone="bg-[#111111]" label="دومين خاص" value={overview.domain.current ? DOMAIN_STATUS[overview.domain.current.status] ?? '' : undefined} onClick={() => go('domain')} />}
@@ -358,11 +360,11 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
           )}
 
           <Group title="المساعدة">
-            <SettingsRow icon={MessageCircle} tone="bg-[#16A34A]" label="التواصل مع الإدارة" onClick={() => go('support')} />
+            <SettingsRow quiet icon={MessageCircle} tone="" label="التواصل مع الإدارة" onClick={() => go('support')} />
           </Group>
 
           <Group title="التصميم" footer="يعيد الثيم والخلفية والأزرار والخط إلى الشكل الافتراضي، ولا يمس الاسم أو الوصف أو الشعار أو المحتوى.">
-            <SettingsRow icon={Palette} tone="bg-[#ff2d55]" label="استعادة التصميم الافتراضي" onClick={() => setConfirm('reset')} />
+            <SettingsRow quiet icon={Palette} tone="" label="استعادة التصميم الافتراضي" onClick={() => setConfirm('reset')} />
           </Group>
 
           <button type="button" onClick={() => onLogout ? onLogout() : (isDirty ? setConfirm('logout') : doLogout())} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-white text-[15px] text-[#DC2626] active:bg-[#F5F5F3]" style={{ fontFamily: 'Cairo, sans-serif' }}>

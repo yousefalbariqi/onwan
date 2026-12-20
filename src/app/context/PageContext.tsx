@@ -142,6 +142,8 @@ export interface PageData {
   profileStyle: {
     type: 'circle' | 'rounded' | 'square' | 'hero' | 'hero_safe' | 'premium' | 'banner';
     fit?: 'cover' | 'contain';
+    // Preview only (signup chat, 17 Dec 2026): a smaller empty placeholder. Never saved.
+    previewSize?: 'small' | 'medium' | 'large' | 'xl';
     // Note 21 «شعار مع بنر»: a wide photo on top, the logo over its lower edge.
     // positionX places the logo across the banner; logoSize is its width in px.
     bannerImage?: string;

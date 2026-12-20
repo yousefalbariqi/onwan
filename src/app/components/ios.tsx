@@ -177,11 +177,12 @@ export function PrimaryButton({ children, onClick, disabled, busy, tone = 'blue'
 
 // A Settings row: coloured icon tile, label, value, and a chevron when it leads on.
 // Without onClick it is a plain information row (no chevron, not a button).
-export function SettingsRow({ icon: Icon, tone, label, value, badge, onClick, danger = false }: { icon: LucideIcon; tone: string; label: string; value?: ReactNode; badge?: string; onClick?: () => void; danger?: boolean }) {
+export function SettingsRow({ icon: Icon, tone, label, value, badge, onClick, danger = false, quiet = false }: { icon: LucideIcon; tone: string; label: string; value?: ReactNode; badge?: string; onClick?: () => void; danger?: boolean; quiet?: boolean }) {
   const Row = onClick ? 'button' : 'div';
   return (
     <Row {...(onClick ? { type: 'button' as const, onClick } : {})} className={`flex min-h-[52px] w-full items-center gap-3 px-4 py-2 text-right ${onClick ? 'active:bg-[#F5F5F3]' : ''}`}>
-      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white ${tone}`}><Icon className="h-[18px] w-[18px]" /></span>
+      {/* Quiet rows (owner, 17 Dec 2026): a plain line icon, no coloured tile. */}
+      {quiet ? <Icon className={`h-5 w-5 shrink-0 ${danger ? 'text-[#DC2626]' : 'text-[#3f3f3a]'}`} strokeWidth={1.7} /> : <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] text-white ${tone}`}><Icon className="h-[18px] w-[18px]" /></span>}
       <span className={`min-w-0 flex-1 truncate text-[15px] ${danger ? 'text-[#DC2626]' : 'text-[#111111]'}`}>{label}</span>
       {badge && <span className="shrink-0 rounded-full bg-[#DC2626] px-2 py-0.5 text-[11px] font-bold text-white">{badge}</span>}
       {value !== undefined && <span className="max-w-[45%] shrink-0 truncate text-[15px] text-[#737373]">{value}</span>}

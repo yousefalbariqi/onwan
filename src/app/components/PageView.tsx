@@ -143,7 +143,7 @@ export function PageView({ data, variant, lang = 'ar', children, showIncomplete 
   const backgroundStyle =
     wallpaper.type === 'gradient'
       ? { background: wallpaper.value }
-      : { backgroundColor: wallpaper.type === 'video' || wallpaper.type === 'image' ? theme.background : wallpaper.value };
+      : { backgroundColor: wallpaper.type === 'video' || wallpaper.type === 'image' ? (wallpaper.tint ?? theme.background) : wallpaper.value };
 
   const accentColor =
     buttonStyle.useCustomColor && buttonStyle.customColor ? buttonStyle.customColor : theme.buttonColor;
@@ -173,7 +173,7 @@ export function PageView({ data, variant, lang = 'ar', children, showIncomplete 
       name={data.name}
       profileStyle={shownProfileStyle}
       textColor={theme.textColor}
-      size="large"
+      size={data.profileStyle?.previewSize ?? 'large'}
       backgroundColor={isHeroLayout && (wallpaper.type === 'color' || wallpaper.type === 'gradient') ? wallpaper.value : undefined}
     />
   );
@@ -194,7 +194,7 @@ export function PageView({ data, variant, lang = 'ar', children, showIncomplete 
       : renderLink(link);
     const open = onItemClick && (() => onItemClick(link.id));
     return (
-      <div key={link.id} role={open ? 'button' : undefined} tabIndex={open ? 0 : undefined} title={open ? 'اضغط للتعديل' : undefined}
+      <div key={link.id} data-item-id={link.id} role={open ? 'button' : undefined} tabIndex={open ? 0 : undefined} title={open ? 'اضغط للتعديل' : undefined}
         className={`relative [&>a]:h-full ${incomplete ? 'opacity-55' : ''} ${open ? 'cursor-pointer rounded-xl outline-2 outline-offset-2 outline-transparent transition-[outline-color,opacity] hover:outline-[#0a84ff]/50 [outline-style:solid]' : ''} ${selectedItemId === link.id ? 'onwan-inline-target is-selected' : ''}`}
         onClickCapture={open || incomplete ? (event) => { event.preventDefault(); event.stopPropagation(); open?.(); } : undefined}
         onKeyDown={open ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } : undefined}>

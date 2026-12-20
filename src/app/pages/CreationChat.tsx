@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Search, CreditCard, Lock, Rocket, ShieldCheck, Crown, SlidersHorizontal, ArrowLeft, AtSign, Check, FileText, Images, ImagePlus, Link2, RefreshCw, SendHorizontal, Sparkles } from 'lucide-react';
+import { ChevronLeft, Search, CreditCard, Lock, Rocket, ShieldCheck, Crown, SlidersHorizontal, ArrowLeft, AtSign, Check, FileText, Images, ImagePlus, Link2, RefreshCw, SendHorizontal, Sparkles } from 'lucide-react';
 import { SocialIcon } from '../components/SocialIcons';
 import { CHAT_PLATFORMS, buildAccount, platformLabel, type ChatPlatform } from '../lib/chatAccounts';
 import { PhonePreview } from '../components/PhonePreview';
@@ -24,6 +24,7 @@ import { LEGAL_PAGES } from './SiteLegal';
 import { readableArabicSlug } from '../lib/arabicSlug';
 import { cleanLinkName, findAvailableLinks, linkCandidates, linkFromEmail } from '../lib/linkSuggestions';
 import { CreationCategoryArt } from '../components/CreationCategoryArt';
+import { ChatLinkSheet } from '../components/ChatLinkSheet';
 import type { CreationCategory } from '../lib/creationStart';
 import '../components/mobileHeaderEditor.css';
 import '../../styles/creation-chat.css';
@@ -35,11 +36,19 @@ import '../../styles/creation-chat.css';
 type Message = { from: 'bot' | 'me'; text: string; image?: string };
 // cards: big picture choices (no keyboard); other: «غير ذلك» opens the keyboard.
 type Step = { ask: string; chips: string[]; cards?: { id: CreationCategory; label: string }[]; other?: boolean; photo?: boolean; links?: boolean; field?: 'name' | 'bio'; placeholder: string };
+// The three looks the first screen fades between: warm photo, dark sea, plain ivory.
+const SHOWCASE = ['dunes', 'marble', 'editorial'];
+// Owner (17 Dec 2026): no small circle in the showcase: a wide photo, a full logo, a large portrait.
+const PERSONAS = [
+  { name: 'سعد يعقوب', bio: 'مصوّر طبيعة وصانع محتوى · رحلات البر والصحراء', image: '/showcase/person.jpg', style: { type: 'hero' as const, fit: 'cover' as const, previewSize: 'small' as const } },
+  { name: 'م. خالد محمد', bio: 'مستشار قانوني · عقود الشركات والتحكيم', image: '/showcase/formal.jpg', style: { type: 'rounded' as const, fit: 'cover' as const, previewSize: 'xl' as const } },
+  { name: 'شراع للرحلات البحرية', bio: 'رحلات بحرية خاصة وعائلية · احجز رحلتك اليوم', image: '/showcase/logo.png', style: { type: 'square' as const, fit: 'contain' as const, previewSize: 'xl' as const } },
+];
 const STEPS: Step[] = [
-  { ask: 'بنسألك كم سؤال بسيط عشان نجهّز لك أفضل صفحة.\n**لمن الصفحة؟**', chips: [], cards: [{ id: 'personal', label: 'صفحة شخصية' }, { id: 'business', label: 'نشاط تجاري' }, { id: 'creator', label: 'صانع محتوى' }], placeholder: 'اكتبها من عندك…' },
+  { ask: 'لمن نجهّز العنوان الرقمي؟', chips: [], cards: [{ id: 'personal', label: 'صفحة شخصية' }, { id: 'business', label: 'نشاط تجاري' }, { id: 'creator', label: 'صانع محتوى' }], placeholder: 'اكتبها من عندك…' },
   { ask: 'وش الاسم اللي يطلع في صفحتك؟', chips: [], field: 'name', placeholder: 'اسمك أو اسم نشاطك' },
   // The photo fills the circle above the name (owner order, 10 Dec 2026: type, name, photo, bio).
-  { ask: 'حط صورتك أو شعارك عشان تطلع في الدائرة فوق 📸', chips: [], photo: true, placeholder: '' },
+  { ask: 'وش الصورة اللي تمثّلك؟ 📸', chips: [], photo: true, placeholder: '' },
   { ask: 'اكتب نبذة قصيرة عنك أو عن نشاطك.', chips: [], field: 'bio', placeholder: 'اكتب نبذتك هنا' },
   { ask: 'وش تحب تضيف لصفحتك؟', chips: [], links: true, placeholder: '' },
 ];
@@ -84,7 +93,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // A card the owner just asked for by a tap comes at once, no dots (owner, 10 Dec 2026).
   const show = (text: string) => setMessages(items => [...items, { from: 'bot', text }]);
   const started = useRef(false);
-  useEffect(() => { if (started.current) return; started.current = true; say(onGift ? ['جهّز صفحة العميل 🎁\nكل شيء ما عدا اسم الرابط والبريد، هذولي يختارهم صاحب الصفحة.', STEPS[0].ask] : ['حياك الله يا طويل العمر 👋', STEPS[0].ask]); }, []);
+  useEffect(() => { if (started.current) return; started.current = true; say(onGift ? ['جهّز صفحة العميل 🎁\nكل شيء ما عدا اسم الرابط والبريد، هذولي يختارهم صاحب الصفحة.', STEPS[0].ask] : [`حياك الله 👋 ${STEPS[0].ask}`]); }, []);
   const [text, setText] = useState('');
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
@@ -234,7 +243,10 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       const mine = box.querySelectorAll<HTMLElement>('.is-me');
       // Looks step: the question itself rises to the top, so the tiles show in full (owner, 10 Dec 2026).
       const looksAsk = box.querySelector('.creation-chat__themes, .creation-chat__slug, .creation-chat__terms, .creation-chat__plans')?.previousElementSibling as HTMLElement | null;
-      const last = looksAsk ?? mine[mine.length - 1];
+      const reply = mine[mine.length - 1];
+      // Note 115: the question stays in view above the reply.
+      const asked = reply?.previousElementSibling as HTMLElement | null;
+      const last = looksAsk ?? (asked?.classList.contains('is-bot') ? asked : reply);
       if (!last) { room.style.height = '0px'; box.scrollTo({ top: 0, behavior: 'smooth' }); return; }
       const below = box.scrollHeight - room.offsetHeight - last.offsetTop + 14;
       room.style.height = `${Math.max(0, box.clientHeight - below)}px`;
@@ -310,6 +322,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     creator: ['أصنع محتوى قريب منكم، وتلقون هنا كل حساباتي في مكان واحد.', 'محتوى يومي يفيدكم ويسليكم، وكل حساباتي هنا.'],
   };
   const sampleFor = (index: number) => { const list = SAMPLES[kind ?? 'personal']; return list[index % list.length]; };
+  const bioContext = useRef('');
   const remember = () => setHistory(items => [...items, { text: draft, mode: bioMode }]);
   // «مساعدك الذكي»: the real writer; the samples stay as the fallback when it is down.
   const ai = async (task: 'idea' | 'improve' | 'rephrase' | 'shorten', source: string, fallback: string) => {
@@ -318,6 +331,10 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     try {
       const response = await fetch('/api/ai/bio', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ task, text: source, kind, name }) });
       const result = await response.json().catch(() => null);
+      // No clear field: the writer asks one short question instead of guessing.
+      if (response.ok && typeof result?.question === 'string' && result.question.trim()) {
+        bioContext.current = source; setBotTyping(false); setBioMode('idea'); say([result.question.trim()]); return;
+      }
       if (response.ok && typeof result?.bio === 'string' && result.bio.trim()) next = result.bio.trim();
     } catch { /* keep the fallback */ }
     setDraft(next.slice(0, 300)); setBioMode('suggest'); setBotTyping(false);
@@ -326,7 +343,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     const reply = value.trim(); if (!reply) return;
     setMessages(items => [...items, { from: 'me', text: reply }]);
     setText(''); input.current?.blur();
-    if (bioMode === 'idea') { setHistory([]); void ai('idea', reply, sampleFor(0)); return; }
+    if (bioMode === 'idea') { const before = bioContext.current; bioContext.current = ''; setHistory([]); void ai('idea', before ? `${before}\n${reply}` : reply, sampleFor(0)); return; }
     setHistory([]); setDraft(reply.slice(0, 300)); setBioMode('mine');
   };
   const askIdea = () => {
@@ -334,7 +351,6 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     setBioMode('idea'); say([IDEA_ASK[kind ?? 'personal']]);
   };
   const writeMine = () => { setBioMode('ask'); setText(''); };
-  const editDraft = () => { setText(draft); setBioMode('ask'); };
   const goBack = () => { const last = history[history.length - 1]; if (!last) return; setHistory(items => items.slice(0, -1)); setDraft(last.text); setBioMode(last.mode); };
   const finishBio = (final: string) => {
     setBio(final); setDraft(''); setHistory([]);
@@ -361,13 +377,18 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const openMenu = (label: string) => {
     setMessages(items => [...items, { from: 'me', text: label }]);
     if (label === 'تواصل اجتماعي') { setPicked([]); setLinkMode('social'); show('اختر حسابات التواصل اللي تبي تضيفها.'); return; }
-    if (label === 'رابط خارجي') {
-      // The question and the bar together; the keyboard opens on a tap of the bar.
-      setText(''); setLinkMode('url');
-      show('أرسل الرابط اللي تبي تضيفه.'); return;
-    }
+    // Owner (17 Dec 2026): the link, its name and icon in one sheet.
+    if (label === 'رابط خارجي') { setLinkSheet(true); return; }
     setLinkMode(label === 'ملف' ? 'file' : 'image');
     show(label === 'ملف' ? 'اختر الملف اللي تبي تضيفه.' : 'اختر الصورة اللي تبي تضيفها.');
+  };
+  const [linkSheet, setLinkSheet] = useState(false);
+  const closeLinkSheet = () => { setLinkSheet(false); setMessages(items => items.slice(0, -1)); };
+  const addFromSheet = (link: Omit<Link, 'id'>) => {
+    setLinkSheet(false);
+    setAdded(items => [...items, { ...link, id: `link-${Date.now()}` }]);
+    setMessages(items => [...items, { from: 'me', text: link.title }]);
+    say(['تمت إضافة الرابط ✓', 'تبي تضيف شيء ثاني؟']);
   };
   const again = () => say([added.length ? 'تبي تضيف شيء ثاني؟' : 'وش تحب تضيف لصفحتك؟']);
   const backToMenu = () => { setPending(null); (document.activeElement as HTMLElement | null)?.blur(); setText(''); setLinkMode('menu'); setMessages(items => [...items, { from: 'me', text: 'رجوع' }]); again(); };
@@ -375,17 +396,29 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // External link: a right link goes on to its button name; one we can mend
   // (no https, a space, «htps») is offered back as «هل تقصد هذا الرابط؟»; the
   // rest is asked again with an example. We mend the spelling only and say so.
+  const suggestTitle = (url: string) => {
+    let host = ''; try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; }
+    const known: [RegExp, string][] = [[/salla|zid|shopify|store|shop|matjar/, 'متجري'], [/calendly|cal\.com|booking/, 'احجز موعد'], [/maps|goo\.gl/, 'موقعنا'],
+      [/linktr|bio/, 'روابطي'], [/behance|dribbble|portfolio/, 'أعمالي'], [/youtube|youtu\.be/, 'يوتيوب'], [/docs\.google|forms/, 'النموذج'], [/drive\.google|dropbox/, 'الملفات']];
+    const hit = known.find(([pattern]) => pattern.test(url.toLowerCase()));
+    if (hit) return hit[1];
+    const word = host.split('.')[0] ?? '';
+    return word ? word[0].toUpperCase() + word.slice(1) : '';
+  };
   const urlSubmit = (raw: string) => {
     const value = raw.trim(); if (!value) return;
     setMessages(items => [...items, { from: 'me', text: value }]); setText('');
     if (isUrl(value)) { askTitle({ url: value, platform: 'website', linkType: 'url' }); return; }
     const mended = mendUrl(value);
+    // Note 118: only the https was missing, so the link is sound: no question.
+    if (mended && mended === `https://${value}`) { askTitle({ url: mended, platform: 'website', linkType: 'url' }); return; }
     if (mended) { input.current?.blur(); setFixed(mended); setLinkMode('urlFix'); return; }
     say(['الرابط غير صحيح، تأكد منه وأرسله مرة ثانية.\nمثال: https://example.com']);
   };
   const askTitle = (link: Omit<Link, 'id' | 'title'>) => {
-    setPending(link); setLinkMode('title'); setText('');
-    say(['وش تبي يكون اسم الزر؟']);
+    // Note 119: a name is suggested from the link and sits in the field, ready to edit.
+    setPending(link); setLinkMode('title'); setText(link.linkType === 'url' ? suggestTitle(link.url) : '');
+    say([link.linkType === 'url' ? 'وش تبي يكون اسم الزر؟ اقترحت لك اسم، عدّله لو تبي.' : 'وش تبي يكون اسم الزر؟']);
   };
   const titleSubmit = (raw: string) => {
     const title = raw.trim().slice(0, 80); if (!title || !pending) return;
@@ -410,10 +443,13 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     setMessages(items => [...items, kind === 'image' ? { from: 'me', text: file.name, image: url } : { from: 'me', text: `📄 ${file.name}` }]);
     askTitle({ url, platform: 'file', linkType: 'file', fileCategory: 'other', fileName: file.name, fileMimeType: file.type, fileSize: file.size });
   };
+  // Owner's note (17 Dec 2026): accounts remember what was added; picking one
+  // again opens it filled, and saving replaces it (an emptied field removes it).
+  const [saved, setSaved] = useState<Partial<Record<ChatPlatform, string>>>({});
   const startForm = () => {
     if (!picked.length) return;
     setMessages(items => [...items, { from: 'me', text: picked.map(platformLabel).join('، ') }]);
-    setValues({}); setWrong([]); setLinkMode('form');
+    setValues(Object.fromEntries(picked.map(id => [id, saved[id] ?? '']))); setWrong([]); setLinkMode('form');
   };
   const nextField = (id: ChatPlatform) => {
     const at = picked.indexOf(id);
@@ -424,9 +460,12 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     setWrong(bad);
     if (bad.length) { fields.current[bad[0]]?.focus(); return; }
     const fresh = picked.flatMap(id => { const link = buildAccount(id, values[id] ?? ''); return link ? [{ ...link, id: `${id}-${Date.now()}`, platform: id }] : []; });
-    if (!fresh.length) return;
+    const removed = picked.filter(id => saved[id] && !(values[id] ?? '').trim());
+    if (!fresh.length && !removed.length) return;
     (document.activeElement as HTMLElement | null)?.blur();
-    setAdded(items => [...items, ...fresh]);
+    setAdded(items => [...items.filter(link => link.linkType === 'file' || !picked.includes(link.platform as ChatPlatform) || !saved[link.platform as ChatPlatform]), ...fresh]);
+    setSaved(map => { const next = { ...map }; picked.forEach(id => { const value = (values[id] ?? '').trim(); if (value) next[id] = value; else delete next[id]; }); return next; });
+    if (!fresh.length) { setMessages(items => [...items, { from: 'me', text: removed.map(platformLabel).join('، ') }]); setLinkMode('menu'); say(['تم الحذف ✓', 'تبي تضيف شيء ثاني؟']); return; }
     setMessages(items => [...items, { from: 'me', text: fresh.map(link => `${link.title}: ${values[link.platform]!.trim()}`).join('\n') }]);
     setLinkMode('menu');
     const count = fresh.length === 1 ? 'حساب واحد' : fresh.length === 2 ? 'حسابين' : `${fresh.length} حسابات`;
@@ -449,6 +488,27 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const shownLooks = allLooks || wide ? looks : looks.slice(0, 7);
   const customizeLater = () => show('هذي بداية بس 🎨 بعد ما تخلص تقدر تخصص صفحتك كاملة: الألوان والخطوط والخلفية وشكل الأزرار.');
   const activeTheme = looks.find(look => look.id === themeId) ?? looks[0];
+  // Owner (17 Dec 2026): before the first answer the preview shows what a page
+  // can look like, fading between three very different looks every 5 s. It
+  // stops for good once a page type is chosen; reduced motion keeps the first.
+  // Owner (17 Dec 2026): the looks sit side by side like pages and slide
+  // across every 5 s; a copy of the first at the end lets the loop continue
+  // without sliding back, then the reel jumps home unseen.
+  const [showcase, setShowcase] = useState(0);
+  const [showcaseJump, setShowcaseJump] = useState(false);
+  const showcasing = kind === null && !themeId;
+  useEffect(() => {
+    if (!showcasing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // The first slide comes soon after the page opens, so quick visitors see it move.
+    const next = () => { setShowcaseJump(false); setShowcase(index => index + 1); };
+    let timer = 0;
+    const first = window.setTimeout(() => { next(); timer = window.setInterval(next, 5000); }, 1800);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); };
+  }, [showcasing]);
+  const showcaseEnd = () => { if (showcase >= SHOWCASE.length) { setShowcaseJump(true); setShowcase(0); } };
+  const previewTheme = showcasing ? looks.find(look => look.id.endsWith(`-${SHOWCASE[0]}`)) ?? activeTheme
+    // Owner (17 Dec 2026): after the type is chosen and before a look is picked, the page is plain white.
+    : themeId ? activeTheme : looks.find(look => look.id.endsWith('-paper')) ?? activeTheme;
   const approveTheme = () => {
     saveTemplateChoice(templateGroup(kind), activeTheme.id);
     setTheming(false);
@@ -657,13 +717,38 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // The bio gets the same «هنا» tag, under the name where it will show.
   // Note 71: the photo step points at the circle too, and the circle glows.
   const photoHintOn = Boolean(current.photo) && !photo && !botTyping && !cropping;
+  // Note 109: the ring is measured on the preview's photo, so it fits any size.
+  const glow = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!photoHintOn) return;
+    const place = () => {
+      const ring = glow.current, frame = root.current?.querySelector<HTMLIFrameElement>('.creation-chat__phone iframe');
+      const stage = ring?.parentElement, doc = frame?.contentDocument;
+      const pic = doc?.querySelector<HTMLElement>('.rounded-full.overflow-hidden');
+      if (!ring || !frame || !stage || !doc || !pic) return;
+      const box = frame.getBoundingClientRect(), base = stage.getBoundingClientRect(), scale = box.width / doc.documentElement.clientWidth;
+      const at = pic.getBoundingClientRect(), size = at.width * scale + 8;
+      Object.assign(ring.style, { width: `${size}px`, height: `${size}px`, marginLeft: '0', left: `${box.left - base.left + (at.left + at.width / 2) * scale - size / 2}px`, top: `${box.top - base.top + (at.top + at.height / 2) * scale - size / 2}px` });
+    };
+    place();
+    const timer = window.setInterval(place, 400);
+    return () => window.clearInterval(timer);
+  }, [photoHintOn]);
   const bioHintOn = current.field === 'bio' && (bioMode === 'pick' || bioMode === 'ask') && !text && !botTyping;
   const hint = useTypewriter(hintOn ? (kind === 'business' ? 'اسم نشاطك هنا' : 'اسمك يظهر هنا') : bioHintOn ? 'نبذتك تظهر هنا' : '', 3);
   const liveName = current.field === 'name' && text ? text : hintOn ? hint : name;
   const liveBio = current.field === 'bio' ? (text || draft || bio || (bioHintOn ? hint : '')) : bio;
   const sample = creationSample('personal');
   const pageToSave = () => templatePreviewData({ ...sample, profileImage: photo || '', profileStyle: photo ? pageData.profileStyle : sample.profileStyle, name: name || 'صفحتي', bio, links: added }, activeTheme);
-  const preview = mergeWithDefaults(templatePreviewData({ ...sample, profileImage: photo || '', profileStyle: photo ? pageData.profileStyle : sample.profileStyle, name: liveName || 'اسمك', bio: liveBio, links: theming && !added.length ? sample.links.map(link => ({ ...link, url: link.url || 'https://example.com' })) : [...added, ...[]] }, activeTheme));
+  const previewBase = mergeWithDefaults(templatePreviewData({ ...sample, profileImage: photo || '', profileStyle: photo ? pageData.profileStyle : sample.profileStyle, name: liveName || 'اسمك', bio: liveBio, links: theming && !added.length ? sample.links.map(link => ({ ...link, url: link.url || 'https://example.com' })) : [...added, ...[]] }, previewTheme));
+  // Owner (17 Dec 2026): the empty photo placeholder is small, so it does not dominate the preview.
+  const preview = photo ? previewBase : { ...previewBase, profileStyle: { ...previewBase.profileStyle, previewSize: 'small' as const } };
+  const showcasePage = (index: number) => {
+    const persona = PERSONAS[index % PERSONAS.length];
+    const look = looks.find(item => item.id.endsWith(`-${SHOWCASE[index % SHOWCASE.length]}`)) ?? activeTheme;
+    const base = mergeWithDefaults(templatePreviewData({ ...sample, profileImage: persona.image, name: persona.name, bio: persona.bio, links: [] }, look));
+    return { ...base, profileStyle: { ...base.profileStyle, ...persona.style } };
+  };
 
   return <div ref={root} className={`creation-chat${finale ? ' is-finale' : ''}${theming ? ' is-themes' : ''}${barFocus || keyboard || focused ? ` is-keyboard${barFocus || current.field || saveMode === 'email' || saveMode === 'code' || saveMode === 'link' ? ' is-bio' : ''}${tall ? ' is-tall' : ''}` : ''}`} dir="rtl">
     <section className="creation-chat__stage" aria-label="معاينة صفحتك">
@@ -673,16 +758,21 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           <span className="creation-chat__browser-row"><Search size={14} /><span>{slug || 'yourname'}.onwan.link</span></span>
           <span className="creation-chat__browser-bar"><span className={`creation-chat__browser-field${opening === 'go' ? ' is-going' : ''}`}><span>{slug || 'yourname'}.onwan.link</span><i className="creation-chat__browser-caret" /><b>✕</b></span><span className="creation-chat__browser-close">✕</span></span>
         </div>}
-        {saveMode !== 'link' && <PhonePreview data={preview} interactive={false} />}
+        {saveMode !== 'link' && (showcasing
+          ? <div className="creation-chat__reel"><div className={`creation-chat__track${showcaseJump ? ' is-jump' : ''}`} style={{ transform: `translateX(calc(${showcase} * (100% + 16px)))` }} onTransitionEnd={showcaseEnd}>
+            {[...SHOWCASE, SHOWCASE[0]].map((id, index) => <div key={`${id}-${index}`} className="creation-chat__slide" aria-hidden={index !== showcase}><PhonePreview data={showcasePage(index)} interactive={false} /></div>)}
+          </div></div>
+          : <PhonePreview data={preview} interactive={false} />)}
       </div>
       {(hintOn || bioHintOn || photoHintOn) && <span className={`creation-chat__pointer${bioHintOn ? ' is-bio' : ''}${photoHintOn ? ' is-photo' : ''}`} aria-hidden="true">هنا</span>}
-      {photoHintOn && <span className="creation-chat__photo-glow" aria-hidden="true" />}
+      {photoHintOn && <span ref={glow} className="creation-chat__photo-glow" aria-hidden="true" />}
     </section>
     <input id={uploadId} type="file" accept="image/*" hidden onChange={event => { void pickPhoto(event.target.files?.[0]); event.target.value = ''; }} />
     {cropping && photo && <ProfileImageSheet uploadId={uploadId} startAtCrop minZoom={0.3}
       onClose={() => { setCropping(false); answer('صورتي', photo); }}
       onRemoveInCrop={() => { setCropping(false); updatePageData({ profileImage: '' }); }}
       onRemove={() => updatePageData({ profileImage: '' })} />}
+    {linkSheet && <ChatLinkSheet mendUrl={mendUrl} onAdd={addFromSheet} onClose={closeLinkSheet} />}
     <section className="creation-chat__sheet" aria-label="المحادثة">
       <div ref={list} className="creation-chat__messages" role="log" aria-live="polite" onTouchStart={pullStart} onTouchMove={pullMove}>
         {messages.map((message, index) => message.image
@@ -693,8 +783,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           <label htmlFor={uploadId}>
             <span className="creation-chat__upload-icon" aria-hidden="true"><ImagePlus size={26} /></span>
             <b>أضف صورتك أو شعارك</b>
-            <small>أرسل الصورة بأي مقاس، وسنضبطها لتناسب صفحتك.</small>
-            <span className="creation-chat__upload-cta">اختر صورة</span>
+            <small>أي مقاس، وحنا نضبطها لصفحتك.</small>
           </label>
           <button type="button" onClick={() => answer('تخطي')}>تخطي</button>
         </div>}
@@ -718,7 +807,6 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
                 <button type="button" className="is-pill" onClick={() => { remember(); void ai('rephrase', draft, sampleFor(history.length + 1)); }}><RefreshCw size={16} />إعادة الصياغة</button>
                 <button type="button" className="is-pill" onClick={() => { remember(); void ai('shorten', draft, `${draft.split('،')[0].replace(/[.]$/, '')}.`); }}>اختصار</button>
               </>}
-            <button type="button" onClick={editDraft}>تعديل</button>
           </div>
           <button type="button" className="creation-chat__bio-go" onClick={() => finishBio(draft)}>{bioMode === 'mine' ? 'متابعة' : 'اعتماد ومتابعة'}</button>
           {bioMode === 'suggest' && history.length > 0 && <button type="button" className="creation-chat__bio-back" onClick={goBack}>العودة للسابق</button>}
@@ -835,13 +923,14 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
             <button type="button" onClick={() => openMenu('صورة')}><Images size={24} color="#5aa58a" />صورة</button>
             <button type="button" onClick={() => openMenu('ملف')}><FileText size={24} color="#9a76d1" />ملف</button>
           </div>
-          <button type="button" className="creation-chat__menu-skip" onClick={() => finishLinks(added.length ? 'لا' : 'تخطي')}>{added.length ? 'لا' : 'تخطي'}<ArrowLeft size={17} /></button>
+          <button type="button" className="creation-chat__menu-skip" onClick={() => finishLinks(added.length ? 'اكتفيت — التالي' : 'تخطي')}>{added.length ? 'اكتفيت — التالي' : 'تخطي'}<ArrowLeft size={17} /></button>
         </div>}
         {current.links && !done && !botTyping && linkMode === 'social' && <div className="creation-chat__menu">
           <div className="creation-chat__platforms">
             {CHAT_PLATFORMS.map(p => <button key={p.id} type="button" className={picked.includes(p.id) ? 'is-on' : ''} aria-pressed={picked.includes(p.id)}
               onClick={() => setPicked(list => list.includes(p.id) ? list.filter(id => id !== p.id) : [...list, p.id])}>
               <SocialIcon platform={p.id} size={26} />{p.label}
+              {saved[p.id] && <small className="is-added">مضاف ✓ · تعديل</small>}
             </button>)}
           </div>
           <button type="button" className="creation-chat__bio-go" disabled={!picked.length} onClick={startForm}>متابعة{picked.length ? ` (${picked.length})` : ''}</button>
@@ -890,7 +979,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
         </form>}
         {current.cards && !typing && !botTyping && <div className="creation-chat__cards">
           {current.cards.map(card => <button key={card.id} type="button" onClick={() => answer(card.label)}>
-            <span>{card.label}</span><span className="creation-chat__art" aria-hidden="true"><CreationCategoryArt category={card.id} /></span>
+            <span className="creation-chat__art" aria-hidden="true"><CreationCategoryArt category={card.id} /></span><span className="creation-chat__card-label">{card.label}</span><ChevronLeft className="creation-chat__card-go" size={18} aria-hidden="true" />
           </button>)}
         </div>}
         {/* 11 Dec 2026 (owner): someone who already has an account can leave from

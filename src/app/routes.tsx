@@ -9,6 +9,7 @@ import { PageProvider } from './context/PageContext';
 import Landing from './pages/Landing';
 import ThemePreview from './pages/ThemePreview';
 import HeaderLab from './pages/HeaderLab';
+import SceneLab from './pages/SceneLab';
 import Signup from './pages/Signup';
 import Lab from './pages/Lab';
 import Login from './pages/Login';
@@ -120,6 +121,7 @@ export const router = createBrowserRouter(isAdminHost() ? [
       { path: 'nonprofit', element: <Navigate to="/" replace />,
       }, { path: 'nonprofit/*', element: <Navigate to="/" replace />,
       }, { path: 'theme-preview', element: <ThemePreview />,
+      }, { path: 'scene-lab', element: isLocalHost() ? <SceneLab /> : <Navigate to="/" replace />,
       }, { path: 'header-lab', element: isLocalHost() ? <HeaderLab /> : <Navigate to="/" replace />,
       }, { path: 'terms', element: <SiteLegal page="terms" />,
       }, { path: 'privacy', element: <SiteLegal page="privacy" />,

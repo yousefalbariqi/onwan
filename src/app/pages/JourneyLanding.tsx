@@ -108,23 +108,27 @@ export default function JourneyLanding({ kind = 'standard' }: { kind?: JourneyKi
             ) : (
               <Link to={path('login')} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-[#F1F1EF] px-3 text-[13px] sm:px-4 sm:text-sm transition hover:bg-[#E7E7E5] focus-visible:outline-2 focus-visible:outline-offset-4">تسجيل الدخول</Link>
             )}
-            <Link to={path(signedIn ? (onboardingPending(kind) ? 'onboarding' : 'builder') : 'signup')} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-[#111111] px-3 text-[13px] sm:px-4 sm:text-sm font-bold text-white transition hover:bg-[#333333] focus-visible:outline-2 focus-visible:outline-offset-4">{signedIn ? 'صفحتي' : 'أنشئ صفحتك'}</Link>
+            <Link to={path(signedIn ? (onboardingPending(kind) ? 'onboarding' : 'builder') : 'signup')} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-[#FF6B2C] px-3 text-[13px] sm:px-4 sm:text-sm font-bold text-white transition hover:bg-[#F25A18] focus-visible:outline-2 focus-visible:outline-offset-4">{signedIn ? 'صفحتي' : 'أنشئ صفحتك'}</Link>
           </div>
         </div>
       </header>
-      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-7 px-4 pb-6 pt-8 sm:px-6 sm:pt-12 lg:grid-cols-2 lg:gap-12">
-        {/* Note 67: one short headline and one clear paragraph, centred. */}
-        <div className="text-center">
-          <h1 style={{ WebkitTextStroke: '1.6px currentColor', paintOrder: 'stroke fill' }} className="font-brand text-[2.5rem] font-black tracking-[-0.02em] leading-[1.45] sm:text-5xl sm:leading-[1.5]">{'رابط واحد'}<br /><span className="text-[#FF6B2C]">{'يعرّف بك.'}</span></h1>
-          <p className="mx-auto mt-4 max-w-lg text-lg leading-9 text-[#444444] sm:mt-6 sm:text-xl sm:leading-10">{'كل حساباتك وروابطك في صفحة واحدة باسمك.'}</p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:mt-8">
-            {/* Note 30: one large filled start button for a new association. */}
+      <main className="mx-auto grid w-full max-w-6xl flex-1 items-center gap-7 px-4 pb-6 pt-2 sm:px-6 sm:pt-6 lg:grid-cols-2 lg:gap-12">
+        {/* Owner (17 Dec 2026): the story animation opens the page in place of the
+            headline and the picture cards, with «أنشئ صفحتك» right under it. */}
+        <div className="flex min-w-0 flex-col items-center text-center">
+          {/* A soft sage stage behind the story (owner chose it, 17 Dec 2026): it
+              matches the story's green and lets the orange button below stand out. */}
+          <div className="relative w-full overflow-hidden rounded-[2rem] bg-[linear-gradient(180deg,#E9F1EC_0%,#DCE9E1_100%)]">
+          <h1 className="sr-only">عنوان — رابط واحد يعرّف بك، وطرق كثيرة لمشاركته</h1>
+          <iframe src="/home/onwan-story.html" title="كيف يعمل عنوان: صفحتك، بطاقة NFC، المحفظة، رمز QR، والرابط في النبذة" loading="eager" className="block w-full border-0 bg-transparent" style={{ height: 'min(calc(100svh - 220px), 700px)', minHeight: 420 }} />
+          </div>
+          <div className="mt-2 flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <Link to={path(signedIn ? (onboardingPending(kind) ? 'onboarding' : 'builder') : 'signup')} className="inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-full bg-[#FF6B2C] px-8 py-3.5 text-base font-bold text-white shadow-md shadow-[#FF6B2C]/25 transition hover:bg-[#F25A18] active:scale-[0.98] focus-visible:outline-[#FF6B2C] focus-visible:outline-2 focus-visible:outline-offset-4 sm:w-auto sm:text-lg">{signedIn ? ('متابعة تصميم صفحتك') : ('أنشئ صفحتك')} <ArrowLeft size={19} aria-hidden="true" /></Link>
             {SUPPORT_WHATSAPP && <a href={`https://wa.me/${SUPPORT_WHATSAPP}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 items-center px-2 text-sm font-bold underline underline-offset-4">تواصلوا معنا</a>}
           </div>
-
         </div>
         <div className="flex min-w-0 flex-col items-center gap-3 pb-4">
+          {/* Owner (17 Dec 2026): the picture cards stay, under the story; the annual plan comes last. */}
           <Scene />
           <div className="relative isolate mx-6 w-[calc(100%_-_3rem)] max-w-[25rem] py-3">
             <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 inset-y-1 -z-10 rounded-full bg-[#FF6B2C]/[0.08] blur-xl" />

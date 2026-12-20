@@ -1,3 +1,4 @@
+import { averageColour } from '../lib/wallpaperTint';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowLeft, ArrowLeftRight, Blend, Camera, Check, Image as ImageIcon, Minus, Palette, Plus, Trash2, Upload, Video } from 'lucide-react';
 import { usePageContext } from '../context/PageContext';
@@ -52,7 +53,8 @@ export function BackgroundSettings({ onBusyChange }: { onBusyChange?: (busy: boo
         const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('تعذّر قراءة الصورة.')); reader.readAsDataURL(file);
       });
       const versions = await createWallpaperVariants(source);
-      if (id === request.current) updateWallpaper({ type: 'image', ...versions, fit: 'cover', positionX: 50, positionY: 50, zoom: 1, dim: wallpaper.dim ?? 0, fileName: file.name, fileSize: file.size });
+      const tint = await averageColour(versions.preview || versions.value);
+      if (id === request.current) updateWallpaper({ type: 'image', ...versions, fit: 'cover', positionX: 50, positionY: 50, zoom: 1, dim: 0, ...(tint ? { tint } : {}), fileName: file.name, fileSize: file.size });
     } catch (problem) { if (id === request.current) setError(problem instanceof Error ? problem.message : 'تعذّر تجهيز الصورة.'); }
     finally { if (id === request.current) setBusy(false); }
   };

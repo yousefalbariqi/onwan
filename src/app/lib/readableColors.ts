@@ -30,6 +30,14 @@ export function pageSurfaces(data: Pick<PageData, 'wallpaper' | 'theme'>): strin
   const { wallpaper } = data;
   if (!wallpaper) return null;
   if (wallpaper.type === 'color') return channels(wallpaper.value) ? [wallpaper.value] : null;
+  // 17 Dec 2026: a photo or video counts as its own average colour (darkened by
+  // its dim), so text and buttons stay readable on the owner's photo instead of
+  // following the colours of the theme it replaced.
+  // Theme photos keep the colours they were designed with.
+  if ((wallpaper.type === 'image' || wallpaper.type === 'video') && wallpaper.tint && channels(wallpaper.tint) && !String(wallpaper.value).startsWith('/theme-photos/')) {
+    const dim = Math.min(wallpaper.dim ?? 0, 80) / 100;
+    return [toHex(channels(wallpaper.tint)!.map(c => c * (1 - dim)))];
+  }
   if (wallpaper.type !== 'gradient') return null;
   const stops = (wallpaper.value.match(/#[0-9a-f]{6}\b|rgba?\([^)]+\)/gi) ?? []).map(stop => {
     if (stop.startsWith('#')) return stop;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronLeft, ChevronRight, Crop, ImagePlus, Trash2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crop, Trash2, X } from 'lucide-react';
 import { usePageContext } from '../context/PageContext';
 import { hasTransparency } from '../lib/imageTransparency';
 
@@ -83,7 +83,7 @@ export function ProfileImageSheet({ uploadId, startAtCrop, minZoom, onClose, onR
         {step === 'menu' ? (
           <div className="image-sheet__menu">
             <button type="button" onClick={openCrop}><span><Crop size={22} /></span><b>اقتصاص وضبط</b><ChevronLeft size={19} aria-hidden="true" /></button>
-            <label htmlFor={uploadId} onClick={onClose}><span><ImagePlus size={22} /></span><b>استبدال الصورة</b><ChevronLeft size={19} aria-hidden="true" /></label>
+            {/* Owner (17 Dec 2026): only crop or remove; removing leaves room to add another. */}
             <button type="button" className="is-danger" onClick={() => { onRemove(); onClose(); }}><span><Trash2 size={22} /></span><b>إزالة الصورة</b></button>
           </div>
         ) : (
