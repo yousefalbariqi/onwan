@@ -33,18 +33,22 @@ test('sending the same response for existing and new emails does not probe accou
   const first = await a.run({ action: 'send', email: 'person@example.org' });
   const second = await b.run({ action: 'send', email: 'person@example.org' });
   assert.deepEqual(first, second);
+  assert.deepEqual(a.issues.map(args => args.slice(0, 3)), b.issues.map(args => args.slice(0, 3)));
   assert.equal(a.issues[0][1], 'creation_draft');
   assert.ok(a.calls.includes('human'));
   assert.ok(!a.calls.some(sql => sql.includes('from users')));
+  assert.ok(!b.calls.some(sql => sql.includes('from users')));
   assert.ok(a.calls.some(sql => sql.includes('pg_advisory_xact_lock')));
   const recent = auth({ cooldown: 45 });
   assert.equal((await recent.run({ action: 'send', email: 'person@example.org' })).body.retryAfter, 45);
   assert.equal(recent.issues.length, 0);
+  assert.ok(!recent.calls.some(sql => sql.includes('from users')));
 });
 test('incorrect email proof never creates a draft session; existing accounts receive only a safe login route', async () => {
   const bad = auth({ valid: false });
   assert.equal((await bad.run({ action: 'verify', email: 'person@example.org', code: '1234' })).status, 400);
   assert.equal(bad.tokens.length, 0);
+  assert.ok(!bad.calls.some(sql => sql.includes('from users')));
   assert.ok(!bad.calls.some(sql => sql.startsWith('insert into')));
   const existing = auth({ exists: true });
   const response = await existing.run({ action: 'verify', email: 'person@example.org', code: '1234' });
@@ -149,6 +153,7 @@ test('cloud transport reuses a lost-response operation and uploads with only the
     './mediaUpload': { moveInlineMedia: async (data, token) => { uploads.push(token); return data; } },
     './turnstile': { takeTurnstileToken: () => null },
   }, {
+    localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
     sessionStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
     fetch: async (url, options) => { calls.push({ url, ...options }); if (lost) { lost = false; throw Error('connection lost'); } return { ok: true, json: async () => ({ revision: 1 }) }; },
   });
@@ -171,9 +176,9 @@ test('failed verification retains the code for correction and back returns to em
   assert.equal(field.props.value, '1234'); assert.equal(field.props.invalid, true);
   field.props.onChange('0123');
   assert.equal(walk(h.render(), node => node.props?.role === 'alert').length, 0);
-  walk(h.render(), node => node.props?.className === 'creation-email__back')[0].props.onClick();
+  walk(h.render(), node => node.type === 'button' && node.props['aria-label'] === 'رجوع')[0].props.onClick();
   tree = h.render(); assert.equal(walk(tree, node => node.type === 'input')[0].props.value, 'person@example.org');
   assert.equal(walk(tree, node => node.type?.name === 'VerificationCodeInput').length, 0);
-  walk(tree, node => node.props?.className === 'creation-email__back')[0].props.onClick();
+  walk(tree, node => node.type === 'button' && node.props['aria-label'] === 'رجوع')[0].props.onClick();
   assert.equal(h.routes[0][0], '/signup?step=templates');
 });

@@ -2,6 +2,7 @@
 // customers at launch. Their code, admin screens and server actions are kept;
 // set a flag to false to bring the service back.
 export const LAUNCH_HIDDEN = {
+  templateSearch: true, // البحث في التصاميم مؤجل؛ الاختيار المباشر متاح.
   designService: true, // «صمّم لي»
   nfc: true,
   customDomain: true,

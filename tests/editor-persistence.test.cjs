@@ -184,7 +184,7 @@ test('an isolated source saves incomplete forms through its own draft path witho
   e.value.redo(); await e.flush();
   assert.equal(e.value.pageData.bio, 'my draft');
 });
-test('an isolated source cannot acknowledge newer edits or silently fall back to account storage', async () => {
+test('an isolated source keeps newer edits pending after a save and never falls back to account storage', async () => {
   const pending = deferred();
   const source = { load: async () => ({ pageData: { name: 'guest', links: [] } }), save: async data => ({ pageData: data }), saveDraft: async () => pending.promise };
   const e = await editor({ source });
@@ -192,8 +192,11 @@ test('an isolated source cannot acknowledge newer edits or silently fall back to
   const save = e.value.saveDraft();
   e.value.updatePageData({ bio: 'newest' }); await e.flush();
   pending.resolve();
-  await assert.rejects(save, /تغييرات أحدث/); await e.flush();
-  assert.equal(e.value.draftState, 'error');
+  // Note 56: a save that succeeded is never reported as an error; edits made
+  // during it stay on screen and stay pending (dirty) for the next save.
+  await save; await e.flush();
+  assert.equal(e.value.draftState, 'saved');
+  assert.equal(e.value.isDirty, true);
   assert.equal(e.value.pageData.bio, 'newest');
   assert.equal(e.value.savedDraftData.bio, 'first', 'cancel targets the version actually acknowledged, not newer local input');
   assert.equal(e.api.calls.length, 0);

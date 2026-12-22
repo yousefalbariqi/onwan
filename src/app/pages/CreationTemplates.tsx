@@ -1,3 +1,4 @@
+import { LAUNCH_HIDDEN } from '../lib/launchFlags';
 import { createGuestPageSource } from '../lib/creationDraftSource';
 import { searchCreationTemplates } from '../lib/creationTemplateSearch';
 import { useEffect, useRef, useState } from 'react';
@@ -41,12 +42,12 @@ export default function CreationTemplates() {
     return () => viewport.removeEventListener('resize', resize);
   }, []);
   // Note 7: the field is always there; focusing it is what starts a search.
-  const openSearch = () => { setExpanded(true); setSearchOpen(true); };
+  const openSearch = () => { if (LAUNCH_HIDDEN.templateSearch) return; setExpanded(true); setSearchOpen(true); };
   const closeSearch = () => { searchInput.current?.blur(); setQuery(''); setSearchOpen(false); setExpanded(false); };
   const toggleSheet = () => { if (searchOpen) closeSearch(); else setExpanded(value => !value); };
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const templates = creationTemplates(group);
-  const results = searchCreationTemplates(templates, query);
+  const results = LAUNCH_HIDDEN.templateSearch ? templates : searchCreationTemplates(templates, query);
   const active = templates.find(item => item.id === selected) || templates[0];
   const resultLabel = results.length === 0 ? 'لا توجد تصاميم مطابقة' : results.length === 1 ? 'تصميم واحد مطابق' : results.length === 2 ? 'تصميمان مطابقان' : `${results.length.toLocaleString('ar-SA')} تصاميم مطابقة`;
   const activeShown = results.some(item => item.id === active.id);
@@ -92,14 +93,14 @@ export default function CreationTemplates() {
             onClick={() => { if (!drag.current?.moved) toggleSheet(); drag.current = null; }}><span aria-hidden="true" /></button>
           <div className="creation-themes__heading-row">
             {!searchOpen && <h1 id="creation-themes-title">اختر شكل صفحتك</h1>}
-            {!searchOpen && <button type="button" className="creation-themes__search-toggle" aria-label="البحث في التصاميم" onClick={() => { openSearch(); requestAnimationFrame(() => searchInput.current?.focus()); }}><Search size={19} aria-hidden="true" /></button>}
-            <div hidden={!searchOpen} className="creation-themes__search" role="search" aria-label="البحث في التصاميم">
+            {!LAUNCH_HIDDEN.templateSearch && !searchOpen && <button type="button" className="creation-themes__search-toggle" aria-label="البحث في التصاميم" onClick={() => { openSearch(); requestAnimationFrame(() => searchInput.current?.focus()); }}><Search size={19} aria-hidden="true" /></button>}
+            {!LAUNCH_HIDDEN.templateSearch && <div hidden={!searchOpen} className="creation-themes__search" role="search" aria-label="البحث في التصاميم">
               <Search size={18} aria-hidden="true" />
               <input ref={searchInput} type="search" aria-label="ابحث عن مجال أو اسم تصميم" placeholder="ابحث بمجالك: محامي، مصور، مطعم…" value={query}
                 onFocus={openSearch} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); closeSearch(); } if (event.key === 'Enter') { event.preventDefault(); event.currentTarget.blur(); } }}
                 aria-describedby="creation-search-status" autoComplete="off" maxLength={120} />
               {searchOpen && <button type="button" onClick={closeSearch} aria-label="إغلاق البحث"><X size={17} aria-hidden="true" /></button>}
-            </div>
+            </div>}
           </div>
           {searchOpen && !query.trim() && <div className="creation-themes__suggestions" aria-label="مجالات مقترحة">{suggestions.map(value => <button type="button" key={value} onClick={() => { setQuery(value); searchInput.current?.focus(); }}>{value}</button>)}</div>}
           <p id="creation-search-status" hidden={!searchOpen} className="creation-themes__search-status" role="status" aria-live="polite">

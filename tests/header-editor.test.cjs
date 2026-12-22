@@ -55,15 +55,15 @@ test('the real page renderer applies a title-only font independently of body tex
 });
 
 
-test('three plain families still reach every stored photo shape by its original identifier', () => {
+test('photo layout offers only three choices and each updates the selected layout', () => {
   const h = harness();
-  const radio = key => nodes(h.render(), n => n.props?.role === 'radio' && n.key === key)[0];
-  assert.deepEqual(['small', 'large', 'cover'].map(key => Boolean(radio(key))), [true, true, true]);
-  for (const [family, shapes] of [['small', ['circle', 'rounded', 'square']], ['large', ['hero']], ['cover', ['banner']]]) {
-    radio(family).props.onClick();
-    assert.equal(h.data.profileStyle.type, shapes[0]);
-    for (const shape of shapes.slice(1)) { radio(shape).props.onClick(); assert.equal(h.data.profileStyle.type, shape); }
-    assert.equal(radio(family).props['aria-checked'], true);
+  const radios = () => nodes(h.render(), n => n.props?.role === 'radio');
+  assert.equal(radios().length, 3);
+  for (const [key, type] of [['small', 'circle'], ['large', 'hero'], ['cover', 'banner']]) {
+    radios().find(n => n.key === key).props.onClick();
+    assert.equal(h.data.profileStyle.type, type);
+    assert.equal(radios().filter(n => n.props['aria-checked']).length, 1);
+    assert.equal(radios().find(n => n.key === key).props['aria-checked'], true);
   }
 });
 test('desktop controls move and zoom the existing photo within bounds', () => {

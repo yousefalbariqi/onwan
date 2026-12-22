@@ -16,7 +16,7 @@ export function subscriptionCheckoutPolicy(plans: SubscriptionPlanPrice[]) {
     plan: 'annual' as const, currency: 'SAR' as const, months: 12,
     listPrice, total, monthlyEquivalent: total === null ? null : Math.round(total / 12 * 100) / 100,
     taxIncluded: true, renewal: 'automatic' as const, renewalEnabled: false,
-    manualPublication: true, paymentConfigured: false, methods: [] as { id: string; label: string }[],
+    manualPublication: false, paymentConfigured: false, methods: [] as { id: string; label: string }[],
     features: [
       'إنشاء صفحة عنوان وتخصيصها بالكامل', 'تعديل محتوى الصفحة في أي وقت',
       'إضافة الروابط والصور والملفات ومقاطع الفيديو', 'استخدام القوالب والتصاميم المتاحة',

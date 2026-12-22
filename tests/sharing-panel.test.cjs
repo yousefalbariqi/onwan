@@ -9,7 +9,7 @@ async function component(file, navigator = {}) {
     PageContext: 'export const usePageContext=()=>__state;',
     site: "export const isNonprofitHost=()=>true; export const pageUrl=name=>'https://'+name+'.example.test',pageHost=name=>name+'.example.test';",
     api: 'export const requestGoogleWalletLink=async()=>{throw Error("unexpected request")}; export const requestWalletPassLink=async()=>{throw Error("unexpected request")},accountCall=async()=>{},nonprofitCall=async()=>{},sendSupportRequest=async()=>{};',
-    walletArtwork: 'export const prepareWalletArtwork=async()=>{},renderWalletBanner=async()=>{};',
+    walletArtwork: 'export const prepareWalletLogo=async()=>{},prepareWalletArtwork=async()=>{},renderWalletBanner=async()=>{};',
     vcard: 'export const downloadVCard=async()=>{};',
     AccountServices: 'export const AccountSecurity=()=>null,VisitsPage=()=>null,CHANGE_LABELS={},useOverview=()=>({overview:null});',
     EmailVerifyChip: 'export const EmailVerifyChip=()=>null;',
@@ -23,11 +23,13 @@ async function component(file, navigator = {}) {
   new Function('require', 'module', 'exports', '__state', 'navigator', result.outputFiles[0].text)(require, module, module.exports, state, navigator);
   return module.exports;
 }
-test('sharing starts with useful actions and hides wallet design behind disclosure', async () => {
+test('sharing shows the main actions and QR customization while wallet customization stays hidden', async () => {
   const { SharingPanel } = await component('src/app/components/QRCodeDisplay.tsx');
   const html = renderToStaticMarkup(React.createElement(SharingPanel, { username: 'association' }));
   for (const label of ['نسخ الرابط', 'رمز QR', 'تحميل PNG', 'إضافة إلى Apple Wallet', 'حفظ جهة الاتصال']) assert.ok(html.includes(label));
-  assert.equal((html.match(/<details/g) || []).length, 2);
+  assert.equal((html.match(/<details/g) || []).length, 1);
+  assert.ok(html.includes('تخصيص رمز QR'));
+  assert.ok(!html.includes('تخصيص البطاقة'));
   assert.ok(!/<details[^>]*\sopen/.test(html));
   assert.ok(!html.includes('معاينة بطاقة المحفظة'));
   assert.ok(html.includes('Google Wallet'));

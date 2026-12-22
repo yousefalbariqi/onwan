@@ -1,5 +1,7 @@
 # عنوان (onwan)
 
+[فهرس الوثائق — ابدأ هنا](md/README.md)
+
 صفحة واحدة لكل جهة على `name.onwan.link` تجمع التعريف والشعار والروابط والصور وملفات PDF.
 
 المتطلبات المرجعية في المجلد الأعلى: `onwan_requirements_reference.docx` و `onwan_miro_cards.xlsx`.
@@ -17,7 +19,7 @@ npm run dev
 
 ## Cloudflare Workers
 
-دليل النشر والأسرار وDNS والاختبارات: [CLOUDFLARE_DEPLOY.md](./CLOUDFLARE_DEPLOY.md).
+حُذف دليل النشر بقرار المستخدم؛ إعدادات التشغيل والكود لم تُحذف.
 
 ```sh
 npm run dev:worker      # dist + محاكي Workers؛ الأسرار في .dev.vars
@@ -28,8 +30,8 @@ npm run test:worker
 npm run deploy:worker   # نشر Worker وStatic Assets
 ```
 
-خيارات تفعيل الدفع التجريبي وخطوات إيقافها عند الإطلاق: [PAYMENT_GO_LIVE.md](./PAYMENT_GO_LIVE.md).
+خيارات تفعيل الدفع التجريبي وخطوات إيقافها عند الإطلاق: [مرجع الدفع الحالي](md/payments-guide.md).
 
-ملاحظات أمنية مفتوحة قبل الإطلاق، ومنها آلية المصادقة الحالية: [SECURITY_NOTES.md](./SECURITY_NOTES.md).
+ملاحظات أمنية مفتوحة قبل الإطلاق، ومنها آلية المصادقة الحالية: [SECURITY_NOTES.md](md/SECURITY_NOTES.md).
 
-مسارا بيع الشريك والمحرر ورابط الأسعار الخاص: [PARTNER_SALES.md](./PARTNER_SALES.md).
+مسارا بيع الشريك والمحرر ورابط الأسعار الخاص: [PARTNER_SALES.md](md/PARTNER_SALES.md).

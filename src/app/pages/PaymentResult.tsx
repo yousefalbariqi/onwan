@@ -6,12 +6,12 @@ import { usePageContext } from '../context/PageContext';
 import { pageHost, pageUrl } from '../lib/site';
 import '../../styles/subscription-checkout.css';
 import '../../styles/pay-sheet.css';
-import PaddlePaymentResult from '../components/PaddlePaymentResult';
 
 type Result = { state: 'published' | 'published_pending_payment' | 'publication_pending' | 'failed' | 'pending'; demo: boolean; username: string | null; manualPaymentUrl?: string | null; manualInvoiceUrl?: string | null; amount?: number; reason?: string | null };
 export default function PaymentResult() {
   const [params]=useSearchParams();
-  return params.get('order') ? <PaddlePaymentResult order={params.get('order')!}/> : <LegacyPaymentResult/>;
+  if (params.has('order')) return <main className="pay-sheet" dir="rtl"><section className="pay-sheet__inner pay-sheet__result"><h1>رابط تجريبي قديم</h1><p>هذا الرابط لم يعد مدعومًا. راجع حسابك أو تواصل مع الدعم للتحقق من حالته؛ فتح الرابط لا يؤكد دفعًا.</p><Link to="/builder">الانتقال إلى لوحة التحكم</Link></section></main>;
+  return <LegacyPaymentResult/>;
 }
 function LegacyPaymentResult() {
   const [params] = useSearchParams();

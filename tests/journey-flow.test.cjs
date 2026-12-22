@@ -5,11 +5,11 @@ const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { MemoryRouter } = require('react-router');
 
-function load(entry, mocks = {}) {
+function load(entry, mocks = {}, globals = {}) {
   const { outputFiles } = buildSync({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', write: false, jsx: 'automatic',
     external: ['react', 'react-dom', 'react-router', ...Object.keys(mocks)], define: { 'import.meta.env': '{}' } });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', outputFiles[0].text)(name => mocks[name] ?? require(name), module, module.exports);
+  new Function('require', 'module', 'exports', ...Object.keys(globals), outputFiles[0].text)(name => mocks[name] ?? require(name), module, module.exports, ...Object.values(globals));
   return module.exports;
 }
 function markup(Component, props) {
@@ -42,7 +42,7 @@ function setup(kind, { step = 3, failSave = false } = {}) {
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test('standard entry uses the same landing with its own identity and policy links', () => {
-  const Landing = load('src/app/pages/JourneyLanding.tsx').default;
+  const Landing = load('src/app/pages/JourneyLanding.tsx', {}, { window: { matchMedia: () => ({ matches: true }) }, localStorage: { getItem: () => null }, sessionStorage: { getItem: () => null } }).default;
   const html = markup(Landing, { kind: 'standard' });
   assert.match(html, /أنشئ صفحتك/);
   assert.match(html, /href="\/signup"/);

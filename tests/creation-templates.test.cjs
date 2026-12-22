@@ -35,6 +35,8 @@ function walk(node, predicate, found = []) {
   React.Children.forEach(node.props?.children, child => walk(child, predicate, found));
   return found;
 }
+// Template search is hidden at launch (LAUNCH_HIDDEN.templateSearch, owner 26 Nov 2026); these run again once it returns.
+const searchHidden = /templateSearch:\s*true/.test(require('fs').readFileSync(require('path').join(__dirname, '../src/app/lib/launchFlags.ts'), 'utf8'));
 test('templates use different layout and button settings as well as palettes', async () => {
   const { api } = setup();
   for (const group of api.TEMPLATE_GROUPS) {
@@ -80,7 +82,7 @@ test('the prior category determines templates without repeated category tabs', (
   const tree = h.render();
   assert.equal(walk(tree, node => node.type === h.PhonePreview)[0].props.data.name, 'اسم جمعيتك');
   assert.equal(walk(tree, node => node.props?.['aria-pressed'] !== undefined).length, 0);
-  assert.equal(walk(tree, node => node.props?.['aria-label'] === 'تغيير تصنيف الصفحة')[0].props.to, '/signup');
+  assert.equal(walk(tree, node => node.props?.['aria-label'] === 'تغيير تصنيف الصفحة')[0].props.to, '/signup?step=start');
   assert.equal(walk(tree, node => node.props?.role === 'radio').length, 25);
 });
 
@@ -105,23 +107,20 @@ test('search normalization supports Arabic spelling variants, diacritics and pun
   const { normalizeTemplateSearch } = load('src/app/lib/creationTemplateSearch.ts');
   assert.equal(normalizeTemplateSearch('  إِستشاراتٌ ـ إدارية، LAWYER! '), 'استشارات اداريه lawyer');
 });
-test('search is inside the sheet, retains the current preview, and only continues after a matching result is chosen', async () => {
+test('template search is deferred while direct design selection remains available', async () => {
   const h = setup({ category: 'business' });
-  walk(h.render(), node => node.type === 'input' && node.props.type === 'search')[0].props.onFocus();
-  const original = walk(h.render(), node => node.type === h.PhonePreview)[0].props.data;
-  walk(h.render(), node => node.type === 'input' && node.props.type === 'search')[0].props.onChange({ target: { value: 'محامي' } });
   let tree = h.render();
-  assert.equal(walk(tree, node => node.props?.role === 'radio').length, 1);
-  assert.equal(walk(tree, node => node.props?.role === 'radio')[0].props['aria-label'], 'تصميم نخبة');
-  assert.deepEqual(walk(tree, node => node.type === h.PhonePreview)[0].props.data, original);
-  assert.equal(walk(tree, node => node.props?.className === 'creation-themes__continue')[0].props.disabled, true);
-  await walk(tree, node => node.props?.role === 'radio')[0].props.onClick();
+  assert.equal(walk(tree, node => node.type === 'input' && node.props.type === 'search').length, 0);
+  assert.equal(walk(tree, node => node.props?.['aria-label'] === 'البحث في التصاميم').length, 0);
+  const options = walk(tree, node => node.props?.role === 'radio');
+  assert.ok(options.length > 1);
+  const choice = options[1];
+  await choice.props.onClick();
   tree = h.render();
-  assert.equal(walk(tree, node => node.type === h.PhonePreview)[0].props.data.theme.name, 'نخبة');
+  assert.equal(walk(tree, node => node.props?.role === 'radio' && node.props['aria-label'] === choice.props['aria-label'])[0].props['aria-checked'], true);
   assert.equal(walk(tree, node => node.props?.className === 'creation-themes__continue')[0].props.disabled, false);
-  assert.deepEqual(h.routes, []);
 });
-test('empty results allow clearing search without changing the category or forgetting the selected design', async () => {
+test('empty results allow clearing search without changing the category or forgetting the selected design', { skip: searchHidden && 'template search hidden at launch' }, async () => {
   const h = setup();
   await walk(h.render(), node => node.props?.role === 'radio')[2].props.onClick();
   walk(h.render(), node => node.type === 'input' && node.props.type === 'search')[0].props.onFocus();
@@ -137,7 +136,7 @@ test('empty results allow clearing search without changing the category or forge
   assert.equal(walk(tree, node => node.props?.role === 'radio' && node.props['aria-checked'])[0].props['aria-label'], 'تصميم مدار');
 });
 
-test('search opens on demand and expands the sheet; Escape clears it and returns to preview', () => {
+test('search opens on demand and expands the sheet; Escape clears it and returns to preview', { skip: searchHidden && 'template search hidden at launch' }, () => {
   const h = setup();
   let tree = h.render();
   assert.equal(walk(tree, node => node.props?.['aria-label'] === 'إغلاق البحث').length, 0);

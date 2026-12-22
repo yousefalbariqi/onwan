@@ -11,7 +11,6 @@ import ThemePreview from './pages/ThemePreview';
 import HeaderLab from './pages/HeaderLab';
 import SceneLab from './pages/SceneLab';
 import Signup from './pages/Signup';
-import Lab from './pages/Lab';
 import Login from './pages/Login';
 import ResetPassword from './pages/ResetPassword';
 import PublicPage from './pages/PublicPage';
@@ -128,7 +127,6 @@ export const router = createBrowserRouter(isAdminHost() ? [
       }, { path: 'refund', element: <SiteLegal page="refund" />,
       }, { path: 'reports', element: <SiteLegal page="reports" />,
       }, { path: 'contact', element: <SiteLegal page="contact" />,
-      }, { path: 'x-lab', element: <Lab />,
       }, {
         path: 'signup',
         element: <Signup />,

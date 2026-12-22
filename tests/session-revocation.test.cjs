@@ -19,11 +19,12 @@ function setup() {
       assert.match(sql, /password_hash = \$2/);
       return { rows: [{ session_version: ++version }] };
     }
-    return { rows: [{ id: 'customer', email: 'test@example.invalid', status: 'active', session_version: version }] };
+    return { rows: [{ id: 'customer', email: 'test@example.invalid', phone: '0512345678', status: 'active', session_version: version }] };
   } };
   const http = load('api/_lib/http.ts', {});
   const sessions = load('api/_lib/session.ts', { './runtime.js': { getEnv: () => undefined }, './auth.js': auth, './db.js': { pool }, './http.js': http });
   const reset = load('api/auth/reset-password.ts', {
+    '../../shared/accountRules.js': load('shared/accountRules.ts', {}),
     '../_lib/turnstile.js': { assertHuman: async () => {} },
     '../_lib/account.js': { normalizeEmail: value => value, getAccountSummary: async () => ({}) },
     '../_lib/auth.js': auth, '../_lib/db.js': { pool }, '../_lib/http.js': http,

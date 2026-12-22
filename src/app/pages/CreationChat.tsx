@@ -12,7 +12,7 @@ import '../../styles/creation-templates.css';
 import { isValidEmailAddress } from '../../../shared/accountRules';
 import { VerificationCodeInput } from '../components/VerificationCodeInput';
 import { TurnstileBox, useHumanOk } from '../lib/turnstile';
-import { clearCreationSession, labCall, labKey, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
+import { clearCreationSession, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
 import { createGuestPageSource } from '../lib/creationDraftSource';
 import { ApiError, accountCall, checkUsername, signup } from '../lib/api';
 import { flushSync } from 'react-dom';
@@ -558,12 +558,12 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     if (fix) { input.current?.blur(); setFixedEmail(fix); setSaveMode('fix'); return; }
     say([value.includes('@') ? 'البريد ناقص شيء، تأكد منه وأرسله مرة ثانية.\nمثال: name@gmail.com' : 'البريد ناقص علامة @\nمثال: name@gmail.com']);
   };
-  const saveNow = async (typed: string, lab = false) => {
-    if (sending || (!lab && typed.length !== 4)) return;
+  const saveNow = async (typed: string) => {
+    if (sending || (!verified.current && typed.length !== 4)) return;
     setSending(true); setCodeError('');
     try {
       if (!verified.current) {
-        const result = lab ? await labCall<CreationSession & { existingAccount?: boolean }>('new', {}) : await verifyCreationCode(email, typed);
+        const result = await verifyCreationCode(email, typed);
         if (result.existingAccount) { setSaveMode('existing'); say(['بريدك مرتبط بحساب موجود 👋\nسجّل الدخول وتصميمك محفوظ على هذا الجهاز.']); return; }
         verified.current = result;
         setCodeOk(true);
@@ -823,12 +823,11 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           <p className="creation-chat__code-note">{saveMode === 'saving' ? 'تم التحقق ✓ جارٍ حفظ صفحتك…' : codeOk ? 'تم التحقق ✓' : <>أدخل الرمز المرسل إلى <bdi dir="ltr">{email}</bdi> 📩</>}</p>
           <VerificationCodeInput value={code} onChange={value => { setCode(value); setCodeError(''); if (value.length === 4 && value !== code) void saveNow(value); }} invalid={Boolean(codeError) && !codeOk} success={codeOk} disabled={sending || Boolean(verified.current)} />
           {codeError && <p role="alert" className="creation-chat__error">{codeError}</p>}
-          {saveMode === 'saving' ? null : verified.current ? <button type="button" className="creation-chat__bio-go" disabled={sending} onClick={() => void saveNow('', true)}>إعادة محاولة الحفظ</button> : <div className="creation-chat__code-row">
+          {saveMode === 'saving' ? null : verified.current ? <button type="button" className="creation-chat__bio-go" disabled={sending} onClick={() => void saveNow('')}>إعادة محاولة الحفظ</button> : <div className="creation-chat__code-row">
             <button type="button" disabled={sending || wait > 0} onClick={() => void sendCode(email)}>{wait > 0 ? `إعادة الإرسال بعد ${wait} ثانية` : 'إعادة إرسال الرمز'}</button>
             <button type="button" disabled={sending} onClick={changeEmail}>تغيير البريد</button>
           </div>}
         </div>}
-        {saveMode === 'email' && !botTyping && labKey() && <div className="creation-chat__bio-actions"><button type="button" onClick={() => void saveNow('', true)}>تخطّي البريد (تجربة)</button></div>}
         {saveMode === 'link' && !botTyping && <form className="creation-chat__bio-card creation-chat__slug" onSubmit={event => { event.preventDefault(); void chooseSlug(); }}>
           <label className="creation-chat__slug-box" dir="ltr" data-state={!slug ? '' : !slugFormatOk ? 'bad' : slugReady ? 'ok' : slugState.name === slug && slugState.status !== 'checking' ? 'bad' : ''}>
             <input value={slug} aria-label="رابط صفحتك" placeholder="yourname" maxLength={30} autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="url" enterKeyHint="next" onChange={event => setSlug(event.target.value.toLowerCase().replace(/\s+/g, ''))} />

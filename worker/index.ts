@@ -4,7 +4,6 @@ import googleWallet from '../api/google-wallet.js';
 import walletPass from '../api/wallet-pass.js';
 import signup from '../api/auth/signup.js';
 import login from '../api/auth/login.js';
-import testEntry from '../api/auth/test-entry.js';
 import resetPassword from '../api/auth/reset-password.js';
 import emailCode from '../api/auth/email-code.js';
 import pageMe from '../api/page/me.js';
@@ -14,8 +13,6 @@ import report from '../api/report.js';
 import aiBio from '../api/ai/bio.js';
 import aiEditor from '../api/ai/editor.js';
 import account from '../api/account.js';
-import paddleWebhook from '../api/paddle/webhook.js';
-import { retryPaddleFulfillment } from '../api/_lib/paddleFulfillment.js';
 import geideaCallback from '../api/geidea/callback.js';
 import { retryGeideaFulfillment } from '../api/_lib/geidea.js';
 import { alertOwner } from '../api/_lib/alerts.js';
@@ -40,7 +37,6 @@ export const routes: Record<string, (req: any, res: any) => Promise<void>> = {
   '/api/auth/creation-email': creationEmail,
   '/api/creation-draft': creationDraft,
   '/api/auth/login': login,
-  '/api/auth/test-entry': testEntry,
   '/api/auth/reset-password': resetPassword,
   '/api/auth/email-code': emailCode,
   '/api/page/me': pageMe,
@@ -50,7 +46,6 @@ export const routes: Record<string, (req: any, res: any) => Promise<void>> = {
   '/api/ai/bio': aiBio,
   '/api/ai/editor': aiEditor,
   '/api/account': account,
-  '/api/paddle/webhook': paddleWebhook,
   '/api/geidea/callback': geideaCallback,
   '/api/admin': admin,
   '/api/gift': gift,
@@ -224,7 +219,7 @@ export default {
     const scope: RequestRuntime = { env };
     await withRuntime(scope, async () => {
       if(_event?.cron==='* * * * *') {
-        try { if(env.PADDLE_ENABLED==='true') await retryPaddleFulfillment(); if(env.GEIDEA_PUBLIC_KEY) await retryGeideaFulfillment(); }
+        try { if(env.GEIDEA_PUBLIC_KEY) await retryGeideaFulfillment(); }
         catch (error) { console.error('[payment-retry] failed', error); await alertOwner('cron.payment', 'فحص الدفعات التلقائي فشل (قاعدة البيانات أو Geidea)', error); }
         finally { await scope.pool?.end(); }
         return;

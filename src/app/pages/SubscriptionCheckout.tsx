@@ -6,8 +6,6 @@ import { PaySheet } from '../components/PaySheet';
 import { usePageContext } from '../context/PageContext';
 import { ApiError, accountCall, type Account } from '../lib/api';
 import type { subscriptionCheckoutPolicy } from '../../../shared/subscriptionCheckout';
-import PaddleSandboxCheckout from '../components/PaddleSandboxCheckout';
-import { paddleSandboxRequested } from '../lib/paddleSandbox';
 
 type Quote = { checkout: ReturnType<typeof subscriptionCheckoutPolicy>; account: Account; demoPrices?: boolean; cart?: { cart_number: number; plan: string; total: number; design_price: number | null; nfc_quantity: number; custom_domain: string | null; discount_code?: string | null } | null };
 export const checkoutMoney = (value: number) => `${value.toLocaleString('en', { maximumFractionDigits: 2 })} ريال`;
@@ -88,15 +86,13 @@ export default function SubscriptionCheckout() {
   const active = quote?.account.subscription?.status === 'active' && Boolean(quote.account.subscription.expiresAt && new Date(quote.account.subscription.expiresAt) > new Date());
   const extras = Boolean(quote?.cart && (quote.cart.plan !== 'annual' || quote.cart.design_price !== null || quote.cart.nfc_quantity > 0 || quote.cart.custom_domain || quote.cart.discount_code || quote.cart.total !== policy?.total));
   const ready = Boolean(policy && policy.total !== null && !active && !extras && pageData.username);
-  const canPay = Boolean(ready && policy?.paymentConfigured && policy.methods.some(item => item.id === method));
-  const canPublish = Boolean(ready && policy?.manualPublication && !policy.paymentConfigured);
   async function pay(chosen = method) {
     const viaGateway = Boolean(ready && policy?.paymentConfigured && policy.methods.some(item => item.id === chosen));
-    if ((!viaGateway && !canPublish) || running.current || !policy) return;
+    if (!viaGateway || running.current || !policy) return;
     setMethod(chosen);
     running.current = true; setBusy(true); setError('');
     try {
-      const result = await accountCall<StartResult>(viaGateway ? 'checkout.start' : 'checkout.publish', { plan: 'annual', method: chosen, expectedTotal: policy.total });
+      const result = await accountCall<StartResult>('checkout.start', { plan: 'annual', method: chosen, expectedTotal: policy.total });
       if (result.checkoutUrl) {
         const target = new URL(result.checkoutUrl); if (target.protocol !== 'https:') throw new Error('تعذر فتح رابط دفع آمن.');
         window.location.assign(target.href); return;
@@ -127,17 +123,12 @@ export default function SubscriptionCheckout() {
   }
   const gateway = policy?.paymentConfigured ? policy.methods : [];
   const card = gateway[0];
-  if (paddleSandboxRequested(import.meta.env) && quote && !quote.checkout.paymentConfigured) {
-    return <PaddleSandboxCheckout ready={Boolean(quote && isAuthenticated && !loadingPage)} email={quote?.account.email}
-      features={policy?.features ?? []} loadError={error} retry={() => setAttempt(value => value + 1)} saveDraft={saveDraft}
-      prepareCheckout={currencyCode => accountCall('paddle.checkout.start',{currencyCode})} />;
-  }
   return <PaySheet title="فعّل صفحتك" onBack={() => navigate('/builder')} name={pageData.name} image={pageData.profileImage} username={pageData.username}
     loading={!policy} loadError={error} onRetry={() => setAttempt(value => value + 1)}
     status={active ? { text: 'اشتراكك فعّال بالفعل.' } : extras ? { text: 'لديك سلة سابقة فيها خيارات إضافية.' } : quote?.demoPrices ? { text: 'السعر المعروض تجريبي.' } : undefined}
     total={code ? 0 : policy?.total ?? null} was={code?.was} monthly={policy?.monthlyEquivalent} features={policy?.features}
     extra={ready && !embedded ? <CodeBox applied={code?.code ?? null} disabled={busy} onApplied={(value, was) => setCode({ code: value, was })} onRemove={() => setCode(null)} /> : undefined}
-    foot={code ? 'بدون دفع، وتنشر صفحتك فورًا' : policy?.paymentConfigured ? undefined : 'تنشر صفحتك الآن، ونرسل لك رابط الدفع'}>
+    foot={code ? 'بدون دفع، وتنشر صفحتك فورًا' : policy?.paymentConfigured ? undefined : 'الدفع الإلكتروني غير متاح حاليًا. حسابك وتصميمك محفوظان؛ حاول لاحقًا.'}>
     {embedded ? <div id="geidea-checkout" className="pay-sheet__gateway" />
       : active ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/builder">الانتقال إلى لوحة التحكم</Link>
       : extras ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/plan-selection?extras=1">مراجعة السلة</Link>
@@ -146,7 +137,8 @@ export default function SubscriptionCheckout() {
         <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!ready || busy} onClick={() => void pay(card.id)}>{busy ? 'جارٍ فتح صفحة الدفع…' : 'ادفع الآن'}</button>
         <p className="pay-sheet__methods">Apple Pay · مدى · فيزا · ماستركارد</p>
       </>
- : <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!canPublish || busy} onClick={() => void pay()}>{busy ? 'جارٍ نشر صفحتك…' : policy?.total === null ? 'النشر غير متاح حاليًا' : 'انشر صفحتي'}</button>}
+ : <p role="status" className="pay-sheet__notice">الدفع الإلكتروني غير متاح حاليًا. لا يمكن تفعيل الاشتراك المدفوع قبل تأكيد السداد.</p>}
+
     {error && policy && <p role="alert" className="pay-sheet__error">{error}</p>}
     <p className="pay-sheet__notice" style={{ fontSize: 11, color: '#8a8c81', margin: 0 }}>بالمتابعة توافق على <Link to="/terms">الشروط</Link> و<Link to="/privacy">الخصوصية</Link></p>
   </PaySheet>;

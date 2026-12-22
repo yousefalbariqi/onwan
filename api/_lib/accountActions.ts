@@ -1,6 +1,5 @@
 import { publishWithManualPayment } from './manualPublication.js';
 import { checkFreeCode, redeemFreeCode } from './freeCode.js';
-import { startPaddleCheckout, paddleCheckoutStatus } from './paddleCheckout.js';
 import { startGeideaCheckout, geideaCheckoutStatus, geideaEnabled } from './geidea.js';
 import { subscriptionCheckoutPolicy, subscriptionPlanTotal } from '../../shared/subscriptionCheckout.js';
 import { attachReferral, getReferralOffer } from './partnerReferral.js';
@@ -61,10 +60,7 @@ function text(value: unknown, message: string, min: number, max: number) {
 }
 
 const handlers: Record<string, Handler> = {
-  'paddle.checkout.start': startPaddleCheckout,
-  'paddle.checkout.status': paddleCheckoutStatus,
-  // Fail closed until a real provider adapter exists. Never send this action
-  // to demo activation or create a cart that looks like a payable checkout.
+  // Retired action: old clients receive 410 without publishing or touching data.
   'checkout.publish': publishWithManualPayment,
   // Free 30-day trial, chosen at the end of the chat (owner, 11 Dec 2026).
   'trial.start': async (_params, user) => {
@@ -302,7 +298,7 @@ const handlers: Record<string, Handler> = {
       checkoutPrices: { annual: subscriptionPlanTotal(plans, 'annual'), monthly: referral ? null : subscriptionPlanTotal(plans, 'monthly') },
       checkout: geideaEnabled() && account?.kind !== 'nonprofit'
         ? { ...subscriptionCheckoutPolicy(plans), manualPublication: false, paymentConfigured: true, methods: [{ id: 'card', label: 'مدى · فيزا · ماستركارد' }] }
-        : { ...subscriptionCheckoutPolicy(plans), manualPublication: account?.kind !== 'nonprofit' && !referral },
+        : { ...subscriptionCheckoutPolicy(plans), manualPublication: false },
       designPriceSar: getDesignPrice(),
       designAvailable: !isPackageOpen(pkg),
       nfcUnitPrice: settings.nfc_unit_price,

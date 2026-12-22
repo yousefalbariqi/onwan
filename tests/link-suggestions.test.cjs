@@ -33,6 +33,6 @@ test('only free names are offered and checking stops at three', async () => {
 });
 test('a name added to the reserved table is refused by the server', async () => {
   const { getUsernameAvailability } = load('api/_lib/username.ts', ['./db.js']);
-  const result = await getUsernameAvailability('protected', {}, { query: async sql => ({ rowCount: sql.includes('reserved_usernames') ? 1 : 0 }) });
+  const result = await getUsernameAvailability('protected', {}, { query: async (sql, values) => { assert.match(sql, /reserved_usernames/); assert.equal(values[0], 'protected'); return { rows: [{ reserved: true, taken: false }] }; } });
   assert.equal(result.available, false); assert.equal(result.status, 'reserved'); assert.equal(result.reason, 'هذا الاسم محجوز.');
 });

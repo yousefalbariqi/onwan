@@ -2,11 +2,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { buildSync } = require('esbuild');
 const React = require('react');
-function load(entry, mocks = {}) {
+function load(entry, mocks = {}, globals = {}) {
   const { outputFiles } = buildSync({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', write: false,
     jsx: 'automatic', loader: { '.css': 'empty' }, external: ['react', 'react-dom', 'react-router', ...Object.keys(mocks)], define: { 'import.meta.env': '{}' } });
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', outputFiles[0].text)(name => mocks[name] ?? require(name), module, module.exports);
+  new Function('require', 'module', 'exports', ...Object.keys(globals), outputFiles[0].text)(name => mocks[name] ?? require(name), module, module.exports, ...Object.values(globals));
   return module.exports;
 }
 function storageHarness(blocked = false) {
@@ -25,33 +25,35 @@ function walk(node, predicate, found = []) {
 }
 function screen() {
   const { api, values } = storageHarness();
-  const state = []; const navigations = []; let cursor = 0;
+  const state = []; const navigations = []; const timers = []; let cursor = 0;
   const hooks = { ...React, useEffect() {}, useRef: value => ({ current: value }), useState: initial => {
     const index = cursor++;
     if (!(index in state)) state[index] = typeof initial === 'function' ? initial() : initial;
     return [state[index], value => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
   } };
-  const CreationStart = load('src/app/pages/CreationStart.tsx', { react: hooks, 'react-router': { useNavigate: () => path => navigations.push(path), Link: () => null }, '../lib/creationStart': api }).default;
-  return { render: () => { cursor = 0; return CreationStart(); }, values, navigations };
+  const CreationStart = load('src/app/pages/CreationStart.tsx', { react: hooks, 'react-router': { useNavigate: () => path => navigations.push(path), Link: () => null }, '../lib/creationStart': api }, { window: { setTimeout: callback => timers.push(callback) } }).default;
+  return { render: () => { cursor = 0; return CreationStart(); }, values, navigations, finishTransition: () => timers.splice(0).forEach(callback => callback()) };
 }
-test('category screen is available without account fields and starts without a selected category', () => {
+test('category screen shows the three launch categories, keeps nonprofit deferred, and starts without account fields or selection', () => {
   const h = screen(), tree = h.render();
   const radios = walk(tree, node => node.props?.role === 'radio');
-  assert.equal(radios.length, 4);
-  assert.deepEqual(radios.map(radio => walk(radio, node => node.props?.className === 'creation-start__choice-label')[0].props.children), ['صفحة شخصية', 'نشاط تجاري', 'صانع محتوى', 'جمعية أو جهة غير ربحية']);
+  assert.equal(radios.length, 3);
+  const labels = radios.map(radio => walk(radio, node => node.props?.className === 'creation-start__choice-label')[0].props.children);
+  assert.deepEqual(labels, ['صفحة شخصية', 'نشاط تجاري', 'صانع محتوى']);
+  assert.ok(!labels.includes('جمعية أو جهة غير ربحية'));
   assert.ok(radios.every(node => !node.props['aria-checked']));
   assert.equal(walk(tree, node => node.type === 'input' || node.props?.role === 'dialog').length, 0);
   assert.equal(walk(tree, node => node.props?.className === 'creation-start__continue')[0].props.disabled, true);
   assert.equal(walk(tree, node => node.props?.role === 'radiogroup')[0].props.dir, 'rtl');
 });
-test('changing the category selects exactly one card and confirmation retains it without registration', () => {
+test('choosing a category retains one selection and automatically continues after the transition without registration', () => {
   const h = screen();
   walk(h.render(), node => node.props?.role === 'radio')[1].props.onClick();
   let tree = h.render(), radios = walk(tree, node => node.props?.role === 'radio');
   assert.equal(radios.filter(node => node.props['aria-checked']).length, 1);
   assert.ok(radios[1].props.className.includes('is-selected'));
-  assert.deepEqual(h.navigations, [], 'selection must not navigate automatically');
-  walk(tree, node => node.props?.className === 'creation-start__continue')[0].props.onClick();
+  assert.deepEqual(h.navigations, [], 'selection is shown before the transition completes');
+  h.finishTransition();
   assert.deepEqual(h.navigations, ['/signup?step=profile']);
   assert.equal([...h.values.values()][0], 'business');
   assert.match(walk(h.render(), node => node.props?.role === 'status')[0].props.children, /نشاط تجاري/);
@@ -75,13 +77,15 @@ test('stored categories are validated and blocked storage does not prevent selec
   assert.doesNotThrow(() => blocked.saveCreationCategory('personal'));
   assert.equal(blocked.readCreationCategory(), null);
 });
-test('the primary signup URL opens category selection, reserving account creation for its later explicit step', () => {
+test('the primary signup URL opens the chat (owner decision 11 Dec 2026); category selection stays on ?step=start', () => {
   const Entry = () => null;
   const params = new URLSearchParams();
   const Signup = load('src/app/pages/Signup.tsx', {
     'react-router': { useSearchParams: () => [params] },
     '../components/AccountEntry': { AccountEntry: Entry },
   }).default;
+  assert.equal(Signup().type.name, 'CreationChat');
+  params.set('step', 'start');
   assert.equal(Signup().type.name, 'CreationStart');
   params.set('step', 'account');
   assert.equal(Signup().type, Entry);
