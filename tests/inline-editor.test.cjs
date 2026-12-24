@@ -77,10 +77,11 @@ test('durable guest media wins over an older session copy and does not leak into
   await assert.rejects(h.create().load(), /اختر تصميمًا/);
 });
 
-function workspace({ failDraft = false, pending = false, dirtyPage = false, localOnly = true } = {}) {
+function workspace({ failDraft = false, pending = false, dirtyPage = false, localOnly = true, published = false } = {}) {
   let cursor = 0; const slots = [], actions = [];
   let data = { name: 'اسمي', bio: '', profileImage: '', theme: { background: '#fff', textColor: '#111' }, wallpaper: { type: 'color', value: '#ffffff' }, profileStyle: { type: 'circle' }, buttonStyle: { shape: 'pill' }, links: [{ id: 'first' }, { id: 'last' }] };
   let baseline = structuredClone(data);
+  const live = structuredClone(data);
   if (dirtyPage) data = { ...data, bio: 'تعديل محلي' };
   const PageView = () => null, LinkEditor = () => null;
   const noop = () => null;
@@ -91,7 +92,7 @@ function workspace({ failDraft = false, pending = false, dirtyPage = false, loca
   const Component = load('src/app/components/InlinePageEditor.tsx', {
     react: hooks,
     '../context/PageContext': { FONT_OPTIONS: [{ id: 'cairo', name: 'Cairo', family: 'Cairo, sans-serif' }], usePageContext: () => ({
-      pageData: data, savedDraftData: baseline, enableManualDraftSaving() {},
+      pageData: data, savedDraftData: baseline, savedPageData: live, account: published ? { pageStatus: 'published' } : undefined, enableManualDraftSaving() {},
       discardDraftChanges: async () => { actions.push('discard'); data = structuredClone(baseline); },
       loadingPage: false, saving: false, conflict: false, draftState: 'saved', canUndo: true, canRedo: true,
       saveDraft: async () => { actions.push('draft'); if (failDraft) throw Error('save failed'); baseline = structuredClone(data); },
@@ -115,22 +116,26 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 test('workspace has one add control, no repeated insertion slots, and appends through the existing content editor', () => {
   const h = workspace(); let tree = h.render();
   assert.equal(nodes(tree, n => n.type === h.PageView)[0].props.onAddAfter, undefined);
-  const add = nodes(tree, n => n.props?.className === 'inline-editor__add'); assert.equal(add.length, 1);
+  // Editor constitution step 5: the one add control is «+» in the middle of the dock, not inside the page.
+  const add = nodes(tree, n => n.props?.className === 'inline-editor__dock-add'); assert.equal(add.length, 1);
   const page = nodes(tree, n => n.type === h.PageView)[0];
-  assert.equal(nodes(page, n => n.props?.className === 'inline-editor__add').length, 1);
+  assert.equal(nodes(page, n => n.props?.className === 'inline-editor__dock-add').length, 0);
   assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__dock-actions').length, 0);
   assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__more-actions').length, 0);
+  // Step 12: «+» opens the kinds menu first; choosing «زر» goes straight to its form.
   add[0].props.onClick(); tree = h.render();
+  const menu = nodes(tree, n => n.props?.className === 'inline-editor__add-menu')[0]; assert.ok(menu);
+  nodes(menu, n => n.props?.role === 'menuitem')[0].props.onClick(); tree = h.render();
   const editor = nodes(tree, n => n.type === h.LinkEditor)[0];
-  assert.equal(editor.props.addRequest.afterId, 'last'); assert.equal(editor.props.focusId, null);
-  assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__design-tools')[0].props.children.length, 4);
+  assert.equal(editor.props.addRequest.afterId, 'last'); assert.equal(editor.props.addRequest.kind, 'link'); assert.equal(editor.props.focusId, null);
+  assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__design-tools')[0].props.children.length, 5);
 });
 test('preview and clean navigation do not send draft writes', async () => {
   const h = workspace(); let tree = h.render();
   nodes(tree, n => n.props?.className === 'inline-editor__preview-action')[0].props.onClick(); await settle();
   tree = h.render(); assert.ok(tree.props.className.includes('is-preview'));
   assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__dock').length, 0);
-  assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__add').length, 0);
+  assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__dock-add').length, 0);
   assert.equal(nodes(tree, n => n.type === h.PageView)[0].props.onIdentityClick, undefined);
   assert.deepEqual(h.actions, []);
   nodes(tree, n => n.props?.['aria-label'] === 'العودة')[0].props.onClick(); await settle();
@@ -139,16 +144,17 @@ test('preview and clean navigation do not send draft writes', async () => {
 test('header save retains completion checks and blocks navigation when newer changes remain', async () => {
   for (const pending of [false, true]) {
     const h = workspace({ pending, localOnly: false });
-    nodes(h.render(), n => n.props?.className === 'inline-editor__save')[0].props.onClick(); await settle();
+    nodes(h.render(), n => String(n.props?.className).split(' ').includes('inline-editor__save'))[0].props.onClick(); await settle();
     assert.equal(h.actions.includes('save'), true); assert.equal(h.actions.includes('continue'), !pending);
     if (pending) assert.ok(nodes(h.render(), n => n.props?.role === 'alert').length > 0);
   }
 });
 test('dirty navigation is blocked without silently saving; a failed explicit save keeps the changes', async () => {
   const h = workspace({ failDraft: true, dirtyPage: true });
-  nodes(h.render(), n => n.props?.['aria-label'] === 'العودة')[0].props.onClick(); await settle();
+  // Editor constitution step 1: back is hidden while there are unsaved edits.
+  assert.equal(nodes(h.render(), n => n.props?.['aria-label'] === 'العودة').length, 0);
   assert.deepEqual(h.actions, []);
-  nodes(h.render(), n => n.props?.className === 'inline-editor__save')[0].props.onClick(); await settle();
+  nodes(h.render(), n => String(n.props?.className).split(' ').includes('inline-editor__save'))[0].props.onClick(); await settle();
   assert.deepEqual(h.actions, ['draft']);
   assert.ok(nodes(h.render(), n => n.props?.role === 'alert').length > 0);
 });
@@ -161,11 +167,11 @@ test('identity panel leaves a clear inert live preview, expands and closes witho
   assert.ok(tree.props.className.includes('has-panel'));
   assert.equal(nodes(tree, n => n.type === 'main')[0].props.inert, true);
   assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__sheet-footer').length, 0);
-  assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__save')[0].props.disabled, false);
+  assert.equal(nodes(tree, n => String(n.props?.className).split(' ').includes('inline-editor__save'))[0].props.disabled, false);
   const handle = nodes(tree, n => n.props?.className === 'inline-editor__handle')[0];
   handle.props.onClick();
   assert.ok(h.render().props.className.includes('is-panel-expanded'));
-  nodes(tree, n => n.props?.['aria-label'] === 'إغلاق اللوحة')[0].props.onClick(); await settle();
+  nodes(tree, n => n.props?.className === 'inline-editor__done')[0].props.onClick(); await settle();
   assert.equal(h.render().props.className.includes('has-panel'), false);
   assert.deepEqual(h.actions, []);
 });
@@ -199,11 +205,11 @@ test('dirty header offers save/cancel; save restores next without navigating', a
   const h = workspace({ dirtyPage: true });
   let tree = h.render();
   assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__cancel').length, 1);
-  nodes(tree, n => n.props?.className === 'inline-editor__save')[0].props.onClick(); await settle();
+  nodes(tree, n => String(n.props?.className).split(' ').includes('inline-editor__save'))[0].props.onClick(); await settle();
   tree = h.render();
   assert.deepEqual(h.actions, ['draft']);
   assert.equal(nodes(tree, n => n.props?.className === 'inline-editor__cancel').length, 0);
-  nodes(tree, n => n.props?.className === 'inline-editor__save')[0].props.onClick(); await settle();
+  nodes(tree, n => String(n.props?.className).split(' ').includes('inline-editor__save'))[0].props.onClick(); await settle();
   assert.deepEqual(h.actions, ['draft', 'continue']);
 });
 test('confirmed cancel restores the saved snapshot without a draft write', async () => {
@@ -246,7 +252,7 @@ test('header contains only navigation when clean, and direct history/save/cancel
     assert.equal(nodes(header, n => n.props?.className === 'inline-editor__cancel').length, dirtyPage ? 1 : 0);
     assert.equal(nodes(header, n => n.props?.['aria-label'] === 'مشاركة الصفحة').length, dirtyPage ? 0 : 1);
     if (dirtyPage) {
-      assert.equal(nodes(header, n => n.props?.className === 'inline-editor__save')[0].props.disabled, false);
+      assert.equal(nodes(header, n => String(n.props?.className).split(' ').includes('inline-editor__save'))[0].props.disabled, false);
       nodes(header, n => n.props?.['aria-label'] === 'تراجع عن التعديل')[0].props.onClick();
       nodes(header, n => n.props?.['aria-label'] === 'إعادة التعديل')[0].props.onClick();
       assert.deepEqual(h.actions, ['undo', 'redo']);
@@ -254,7 +260,7 @@ test('header contains only navigation when clean, and direct history/save/cancel
     assert.equal(nodes(header, n => n.type === 'details').length, 0);
     assert.equal(nodes(header, n => n.props?.['aria-label'] === 'معاينة').length, 0);
     assert.equal(nodes(header, n => n.props?.className === 'inline-editor__history').length, dirtyPage ? 1 : 0);
-    assert.equal(nodes(header, n => n.props?.['aria-label'] === 'العودة')[0].props.disabled, dirtyPage);
+    assert.equal(nodes(header, n => n.props?.['aria-label'] === 'العودة').length, dirtyPage ? 0 : 1);
   }
 });
 
@@ -293,7 +299,7 @@ test('creation video uploads use the scoped creation credential instead of requi
 test('mobile dock matches the requested desktop section order', () => {
   const h = workspace();
   const nav = nodes(h.render(), n => n.props?.className === 'inline-editor__design-tools')[0];
-  assert.deepEqual(nav.props.children.map(button => button.props.children[1].props.children), ['المحتوى', 'الهوية', 'التصميم', 'الإعدادات']);
+  assert.deepEqual(nav.props.children.map(button => button.props['aria-label'] ?? button.props.children[1].props.children), ['المحتوى', 'الهوية', 'إضافة محتوى', 'التصميم', 'الإعدادات']);
 });
 
 
@@ -318,4 +324,16 @@ test('clean prelaunch settings continue without another draft write', async () =
   assert.equal(preview.props.needsSave, false);
   preview.props.onContinue(); await settle();
   assert.deepEqual(h.actions, ['continue']);
+});
+
+test('notes 126/127: «حفظ» never publishes; saved edits show a pulsing «انشر»', async () => {
+  const h = workspace({ dirtyPage: true, localOnly: false, published: true });
+  const keep = nodes(h.render(), n => String(n.props?.className).includes('inline-editor__save--keep'))[0];
+  assert.equal(nodes(h.render(), n => n.props?.className === 'inline-editor__cancel').length, 1);
+  keep.props.onClick(); await settle();
+  assert.deepEqual(h.actions, ['draft'], 'save keeps the edit for the owner without publishing');
+  const publish = nodes(h.render(), n => n.props?.className === 'inline-editor__publish-now')[0];
+  assert.ok(publish, 'saved but not live: «انشر» appears');
+  publish.props.onClick(); await settle();
+  assert.deepEqual(h.actions, ['draft', 'save']);
 });

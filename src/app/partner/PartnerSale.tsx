@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import { ArrowRight, Check, Copy, Palette, UserRound } from 'lucide-react';
 import { PartnerAccount, partnerCall } from './partnerApi';
 import { checkUsername } from '../lib/api';
-import { BRAND_NAME, ROOT_DOMAIN, USERNAME_PATTERN } from '../lib/site';
+import { BRAND_NAME, ROOT_DOMAIN, USERNAME_PATTERN, partnerLink } from '../lib/site';
 
 // Note 57: «بيع جديد» as one checkout-like page — the customer, the plan, how
 // the page is delivered, a summary, one button. «بدون تصميم» sends the offer at
@@ -68,7 +68,7 @@ export default function PartnerSale() {
         customerName: form.name.trim(), customerEmail: form.email, customerPhone: form.phone, username: form.username,
         plan: form.plan, termsAccepted: form.terms, withDesign: form.design,
       });
-      if (form.design) navigate(`/partner/edit/${response.id}`);
+      if (form.design) navigate(partnerLink(`edit/${response.id}`));
       else setSent(response);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر إنشاء الطلب.');
@@ -89,7 +89,7 @@ export default function PartnerSale() {
           <p className="text-[15px] leading-7 text-[#737373]">{sent.emailed ? 'وصل العميلَ بريدٌ فيه رابط آمن لمعاينة طلبه وإتمام الشراء.' : partner?.testMode ? 'وضع الاختبار: لم يُرسل أي بريد. افتح رابط العميل لتجربة المعاينة والدفع.' : 'حُفظ الطلب، لكن تعذر إرسال البريد. شارك الرابط مع العميل.'}</p>
           <a href={sent.payLink} target="_blank" rel="noopener noreferrer" className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#111111] text-[17px] font-bold text-white">فتح رابط الطلب</a>
           <button onClick={() => { void navigator.clipboard.writeText(sent.payLink).then(() => setCopied(true)); }} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-white text-[15px] font-bold text-[#C2410C]">{copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copied ? 'تم النسخ' : 'نسخ رابط العميل'}</button>
-          <Link to="/partner" className="block text-[15px] text-[#C2410C]">العودة إلى الطلبات</Link>
+          <Link to={partnerLink('portal')} className="block text-[15px] text-[#C2410C]">العودة إلى الطلبات</Link>
         </div>
       </main>
     );
@@ -99,7 +99,7 @@ export default function PartnerSale() {
     <main className="min-h-screen bg-[#F5F5F3]" dir="rtl" style={{ fontFamily: 'Tajawal, sans-serif' }}>
       <div className="sticky top-0 z-10 border-b border-black/5 bg-[#F5F5F3]/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-[480px] items-center justify-between">
-          <Link to="/partner" className="flex items-center gap-1 text-[15px] text-[#C2410C]"><ArrowRight className="h-4 w-4" />الطلبات</Link>
+          <Link to={partnerLink('portal')} className="flex items-center gap-1 text-[15px] text-[#C2410C]"><ArrowRight className="h-4 w-4" />الطلبات</Link>
           <h1 className="text-[17px] font-black text-[#111111]" style={{ fontFamily: 'Cairo, sans-serif' }}>بيع جديد</h1>
           <span className="w-16" />
         </div>
@@ -139,7 +139,7 @@ export default function PartnerSale() {
               );
             })}
           </div>
-          <p className="mt-1.5 px-4 text-[13px] text-[#737373]">السعر من <Link to="/partner" className="font-bold text-[#C2410C]">إعدادات التسعير</Link>{price === null ? ' — حدده أولًا.' : '.'}</p>
+          <p className="mt-1.5 px-4 text-[13px] text-[#737373]">السعر من <Link to={partnerLink('portal')} className="font-bold text-[#C2410C]">إعدادات التسعير</Link>{price === null ? ' — حدده أولًا.' : '.'}</p>
         </section>
 
         <section>

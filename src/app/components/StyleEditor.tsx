@@ -177,6 +177,7 @@ export function StyleEditor({ initialTab = 'buttons', embedded = false, single =
 
   // Page colours first: the ones drawn from the owner's own photo, then a short clear set.
   const colorChoices = [...new Set([...(pageData.extractedColors ?? []).filter((color) => /^#[0-9a-f]{6}$/i.test(color)).slice(0, 4).map((color) => color.toUpperCase()), ...COLOR_CHOICES])];
+  const applyAccent = (color: string) => { setPicking(null); updateButtonStyle({ useCustomColor: true, customColor: color, textColor: contrast(color, '#FFFFFF') >= 4.5 ? '#FFFFFF' : '#111111' }); };
   // Each colour opens in place, so the page stays visible while trying colours.
   const colorList = (rows: typeof colorRows) => <div className="text-sheet__card">
     {rows.map((row) => {
@@ -238,17 +239,22 @@ export function StyleEditor({ initialTab = 'buttons', embedded = false, single =
                     {SHAPE_NAMES[shape.id]}
                   </button>)}
                 </div>
-                <div className="text-sheet__card mt-2">
-                  <Choice label="التعبئة" value={!!buttonStyle.border} options={[{ id: false, label: 'ممتلئ' }, { id: true, label: 'إطار فقط' }]} onChange={(border) => updateButtonStyle({ border })} />
-                  <Choice label="الظل" value={!!buttonStyle.shadow} options={[{ id: false, label: 'بدون' }, { id: true, label: 'مع ظل' }]} onChange={(shadow) => updateButtonStyle({ shadow })} />
-                  {!buttonStyle.border && <label className="button-opacity"><span>الشفافية</span><input type="range" min="30" max="100" step="5" value={buttonStyle.opacity ?? 100} onChange={(e) => updateButtonStyle({ opacity: Number(e.target.value) })} aria-label="شفافية الزر" /><small dir="ltr">{buttonStyle.opacity ?? 100}%</small></label>}
-                </div>
               </section>
               <section>
                 <h3>ألوان الزر</h3>
                 {colorList(colorRows.filter((row) => BUTTON_ROWS.includes(row.id)))}
                 
               </section>
+              {/* Editor constitution step 56: shape and colour stay visible; the rest folds under «تفاصيل». */}
+              <details className="background-settings__more">
+                <summary>تفاصيل</summary>
+                <section>
+                <div className="text-sheet__card">
+                  <Choice label="التعبئة" value={!!buttonStyle.border} options={[{ id: false, label: 'ممتلئ' }, { id: true, label: 'إطار فقط' }]} onChange={(border) => updateButtonStyle({ border })} />
+                  <Choice label="الظل" value={!!buttonStyle.shadow} options={[{ id: false, label: 'بدون' }, { id: true, label: 'مع ظل' }]} onChange={(shadow) => updateButtonStyle({ shadow })} />
+                  {!buttonStyle.border && <label className="button-opacity"><span>الشفافية</span><input type="range" min="30" max="100" step="5" value={buttonStyle.opacity ?? 100} onChange={(e) => updateButtonStyle({ opacity: Number(e.target.value) })} aria-label="شفافية الزر" /><small dir="ltr">{buttonStyle.opacity ?? 100}%</small></label>}
+                </div>
+                </section>
               <section>
                 <h3>باقي الصفحة</h3>
                 <div className="text-sheet__card">
@@ -256,6 +262,7 @@ export function StyleEditor({ initialTab = 'buttons', embedded = false, single =
                   <Choice label="حواف الصور" value={buttonStyle.mediaRadius ?? 'medium'} options={MEDIA_RADIUS_OPTIONS} onChange={(mediaRadius) => updateButtonStyle({ mediaRadius })} />
                 </div>
               </section>
+              </details>
             </div>
           )}
 
@@ -363,8 +370,19 @@ export function StyleEditor({ initialTab = 'buttons', embedded = false, single =
 
           {singleColors && (
             <div className="text-sheet">
+              {/* Editor constitution step 58: one quick colour first; per-element colours stay below a clear divider. */}
+              <section className="accent-quick">
+                <h3>لون واحد للصفحة</h3>
+                <div className="text-sheet__card accent-quick__swatches" role="group" aria-label="لون رئيسي للأزرار والعناوين">
+                  {colorChoices.map((color) => { const on = buttonStyle.useCustomColor && buttonStyle.customColor?.toUpperCase() === color; return <button key={color} type="button" aria-label={color} aria-pressed={on} style={{ background: color }} onClick={() => applyAccent(color)}>{on && <Check size={16} strokeWidth={3} color={contrast(color, '#FFFFFF') < 3 ? '#111111' : '#FFFFFF'} aria-hidden="true" />}</button>; })}
+                </div>
+                <small className="accent-quick__hint">يلوّن الأزرار ويضبط كتابتها لتبقى مقروءة</small>
+              </section>
+              <div className="accent-divider" role="separator"><span>أو لون لكل عنصر</span></div>
               <section><h3>النصوص</h3>{colorList(colorRows.filter((row) => !BUTTON_ROWS.includes(row.id)))}</section>
               <section><h3>الأزرار</h3>{colorList(colorRows.filter((row) => BUTTON_ROWS.includes(row.id)))}</section>
+              {/* Editor constitution step 61: one tap back to the theme's colours. */}
+              {(Object.values(colors).some(Boolean) || buttonStyle.useCustomColor || !!buttonStyle.textColor || buttonStyle.iconColor === 'custom') && <button type="button" className="accent-reset" onClick={() => { setPicking(null); updatePageData({ customColors: {} }); updateButtonStyle({ useCustomColor: false, textColor: undefined, iconColor: 'brand', iconCustomColor: undefined }); }}>رجوع لألوان الثيم</button>}
             </div>
           )}
 

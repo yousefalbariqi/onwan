@@ -9,6 +9,7 @@ import { createSetupLink, fixedPartnerSalePrice, getPartnerTotals } from './part
 import { hashPassword, validatePassword } from './password.js';
 import { recordPayment } from './services.js';
 import { getUsernameAvailability } from './username.js';
+import { cleanDoor } from './partnerReferral.js';
 
 // B2B-12: renewal commission is owed for the first three years.
 const RENEWAL_COMMISSION_YEARS = 3;
@@ -197,7 +198,7 @@ export const partnerAdminHandlers: Record<string, Handler> = {
 
       const [details, orders, commissions, payouts] = await Promise.all([
         pool.query(
-          `select id, shop_name, contact_name, email, phone, city, status, status_reason, created_at, to_jsonb(partners)->>'slug' as slug,
+          `select id, shop_name, contact_name, email, phone, city, status, status_reason, created_at, to_jsonb(partners)->>'slug' as slug, to_jsonb(partners)->'door_json' as door_json,
                   price_monthly::float, price_annual::float, renewal_rate::float
            from partners where id = $1`,
           [partner.id],
@@ -350,6 +351,23 @@ export const partnerAdminHandlers: Record<string, Handler> = {
 
       await audit(staff, 'partner.setSlug', partnerTarget(partner), { slug: wanted || null, previous: current });
       return { slug: wanted || null };
+    },
+  },
+
+  // The shop's front door (phase51): filled once here, read by slug.onwan.link.
+  'partners.setDoor': {
+    access: 'staff',
+    run: async (params, staff) => {
+      const partner = await loadPartner(params.id);
+      const door = cleanDoor(params.door);
+      try {
+        await pool.query('update partners set door_json = $2, updated_at = now() where id = $1', [partner.id, JSON.stringify(door)]);
+      } catch (error: any) {
+        if (error?.code === '42703') throw new HttpError(503, 'شغّل ملف قاعدة البيانات phase51-partner-door.sql أولًا.');
+        throw error;
+      }
+      await audit(staff, 'partner.setDoor', partnerTarget(partner), { door });
+      return { door };
     },
   },
 

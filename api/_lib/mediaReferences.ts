@@ -7,6 +7,8 @@ export const REFERENCED_SQL = `
     union all select page_json::text from nonprofit_quote_requests
     union all select link_json::text from deleted_links
     union all select page_json::text from partner_orders where status in ('draft', 'awaiting_payment')
+    -- The shop's front-door logo (phase51); to_jsonb so it works before the column exists.
+    union all select coalesce(to_jsonb(partners)->>'door_json', '') from partners
   ) s, regexp_matches(s.t, '/media/((?:files|wallpapers)/[A-Za-z0-9/._-]+)', 'g') m`;
 
 export const SAVED_SQL = `

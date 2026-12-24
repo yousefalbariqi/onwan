@@ -4,9 +4,26 @@ import { pool } from './db.js';
 import { HttpError } from './http.js';
 
 type Queryable = Pick<PoolClient, 'query'>;
+// The shop's front door (phase51): only known fields, each checked, so the
+// public door never shows anything the panel did not mean to save.
+export type PartnerDoor = { orgName?: string; displayName?: string; logo?: string; color?: string; tagline?: string };
+export function cleanDoor(value: unknown): PartnerDoor {
+  const input = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const text = (key: string, max: number) => { const v = String(input[key] ?? '').trim().slice(0, max); return v || undefined; };
+  const logo = text('logo', 300);
+  const color = text('color', 7);
+  return {
+    orgName: text('orgName', 120),
+    displayName: text('displayName', 60),
+    logo: logo && /^\/media\/files\/[A-Za-z0-9/._-]+$/.test(logo) ? logo : undefined,
+    color: color && /^#[0-9a-fA-F]{6}$/.test(color) ? color : undefined,
+    tagline: text('tagline', 140),
+  };
+}
+
 export async function loadStorefront(partnerId: unknown, db: Queryable = pool) {
   if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(String(partnerId ?? ''))) throw new HttpError(404, 'رابط الشريك غير صالح.');
-  const result = await db.query('select id, shop_name, status, price_monthly, price_annual, sale_monthly, sale_annual from partners where id = $1', [partnerId]);
+  const result = await db.query("select id, shop_name, status, price_monthly, price_annual, sale_monthly, sale_annual, to_jsonb(partners)->'door_json' as door_json from partners where id = $1", [partnerId]);
   const row = result.rows[0];
   if (!row || row.status !== 'active') throw new HttpError(404, 'رابط البيع غير متاح حاليًا.');
   const price = (sale: unknown, floor: unknown) => sale != null && floor != null && Number(sale) >= Number(floor) ? Number(sale) : null;

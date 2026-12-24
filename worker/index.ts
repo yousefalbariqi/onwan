@@ -187,7 +187,7 @@ async function dispatch(request: Request, env: RuntimeEnv): Promise<Response> {
   const root = typeof env.ROOT_DOMAIN === 'string' ? env.ROOT_DOMAIN : 'onwan.link';
   const suffix = `.${root}`;
   const label = url.hostname.endsWith(suffix) ? url.hostname.slice(0, -suffix.length) : '';
-  if (path === '/' && label !== 'www' && label !== 'admin' && /^(?=.{1,30}$)(?!.*--)[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label)) {
+  if (path === '/' && label !== 'www' && label !== 'admin' && label !== 'partner' && label !== 'partners' && /^(?=.{1,30}$)(?!.*--)[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label)) {
     // Override query values, just as the former host rewrite did.
     return cachedPublic(request, () => invokeHandler(request, publicPage, { render: 'html', username: label }));
   }

@@ -2,9 +2,9 @@ import PaymentResult from './pages/PaymentResult';
 import { StandardBuilder, StandardOnboarding, StandardGate } from './pages/StandardJourney';
 import PartnerOrderEditor from './partner/PartnerOrderEditor';
 import PartnerSale from './partner/PartnerSale';
-import PartnerStorefront from './partner/PartnerStorefront';
+import PartnerStorefront, { PartnerDoor } from './partner/PartnerStorefront';
 import { useEffect } from 'react';
-import { createBrowserRouter, Navigate, Outlet, useRouteError, useNavigate } from 'react-router';
+import { createBrowserRouter, Navigate, Outlet, useRouteError, useNavigate, useParams } from 'react-router';
 import { PageProvider } from './context/PageContext';
 import Landing from './pages/Landing';
 import ThemePreview from './pages/ThemePreview';
@@ -23,7 +23,7 @@ import GiftClaim from './pages/GiftClaim';
 import SiteLegal from './pages/SiteLegal';
 import PartnerPortal from './partner/PartnerPortal';
 import { PartnerApply, PayOrder, Welcome } from './partner/PartnerPublic';
-import { getCustomHost, getSubdomainUsername, isAdminHost, isLocalHost, ROOT_DOMAIN } from './lib/site';
+import { getCustomHost, getSubdomainUsername, isAdminHost, isLocalHost, isPartnerHost, isPartnersApplyHost, PARTNER_HOST, PARTNERS_APPLY_HOST, ROOT_DOMAIN } from './lib/site';
 import { Home } from 'lucide-react';
 
 // On name.onwan.link — or on the entity's own domain (DOMAIN-03) — the root
@@ -88,6 +88,24 @@ function NotFound() {
   );
 }
 
+// On the public site, old partner links move to their own hosts (owner,
+// 23 Dec 2026): /partners → partners.onwan.link, /partner/x → partner.onwan.link/x.
+function PartnerRedirect() {
+  useEffect(() => {
+    const path = window.location.pathname;
+    const target = path === '/partners'
+      ? `https://${PARTNERS_APPLY_HOST}/`
+      : `https://${PARTNER_HOST}${path.replace(/^\/partner/, '') || '/'}`;
+    window.location.replace(`${target}${window.location.search}`);
+  }, []);
+  return null;
+}
+
+function LocalPartnerDoor() {
+  const { partnerId } = useParams();
+  return partnerId ? <PartnerDoor partnerId={partnerId} /> : null;
+}
+
 // On the public site, old /admin links move to the admin subdomain.
 function AdminRedirect() {
   useEffect(() => {
@@ -97,7 +115,25 @@ function AdminRedirect() {
   return null;
 }
 
-export const router = createBrowserRouter(isAdminHost() ? [
+// partners.onwan.link: the application and nothing else.
+const partnersApplyRoutes = [
+  { path: '/', element: <PageProvider><Outlet /></PageProvider>, errorElement: <ErrorBoundary />, children: [
+    { index: true, element: <PartnerApply /> },
+    { path: '*', element: <Navigate to="/" replace /> },
+  ] },
+];
+
+// partner.onwan.link: the portal (it shows its own sign-in when signed out).
+const partnerRoutes = [
+  { path: '/', element: <PageProvider><Outlet /></PageProvider>, errorElement: <ErrorBoundary />, children: [
+    { index: true, element: <PartnerPortal /> },
+    { path: 'new', element: <PartnerSale /> },
+    { path: 'edit/:orderId', element: <PartnerOrderEditor /> },
+    { path: '*', element: <Navigate to="/" replace /> },
+  ] },
+];
+
+export const router = createBrowserRouter(isPartnersApplyHost() ? partnersApplyRoutes : isPartnerHost() ? partnerRoutes : isAdminHost() ? [
   { path: '/', element: <PageProvider><Outlet /></PageProvider>, errorElement: <ErrorBoundary />, children: [
     { index: true, element: <AdminApp /> },
     { path: 'edit/:userId', element: <StaffPageEditor /> },
@@ -187,23 +223,28 @@ export const router = createBrowserRouter(isAdminHost() ? [
       },
       {
         path: 'partners',
-        element: <PartnerApply />,
+        element: isLocalHost() ? <PartnerApply /> : <PartnerRedirect />,
       },
       {
         path: 'partner',
-        element: <PartnerPortal />,
+        element: isLocalHost() ? <PartnerPortal /> : <PartnerRedirect />,
       },
       {
         path: 'partner/new',
-        element: <PartnerSale />,
+        element: isLocalHost() ? <PartnerSale /> : <PartnerRedirect />,
       },
       {
         path: 'partner/edit/:orderId',
-        element: <PartnerOrderEditor />,
+        element: isLocalHost() ? <PartnerOrderEditor /> : <PartnerRedirect />,
       },
       {
         path: 'via/:partnerId',
         element: <PartnerStorefront />,
+      },
+      {
+        // Local preview of a shop's front door (no subdomains on a dev host).
+        path: 'partner-door/:partnerId',
+        element: isLocalHost() ? <LocalPartnerDoor /> : <Navigate to="/" replace />,
       },
       {
         path: 'pay/:token',

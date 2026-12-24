@@ -93,8 +93,15 @@ export function passColours(design: PassInput['design']) {
   const wallpaper = design?.wallpaper ?? {};
   // Owner decision (30 Nov 2026): the card wears the page theme's bold colour
   // first; the page background is only a fallback.
-  const background = parseColour(design?.theme?.buttonColor)
-    ?? (wallpaper.type === 'color' || wallpaper.type === 'gradient' ? parseColour(wallpaper.value) : parseColour(wallpaper.tint))
+  // Note 132 (owner, 22 Dec 2026) replaces that: the card matches the page as
+  // seen — a plain or gradient page gives its colour; a photo page gives the
+  // photo's stored average, else the theme colour picked for that photo. The
+  // button colour is only the last fallback.
+  const photo = wallpaper.type === 'image' || wallpaper.type === 'video';
+  const background = (photo
+    ? parseColour(wallpaper.tint) ?? parseColour(design?.theme?.background)
+    : parseColour(wallpaper.value) ?? parseColour(design?.theme?.background))
+    ?? parseColour(design?.theme?.buttonColor)
     ?? ORANGE;
   const [r, g, b] = background.map(c => c / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   const light = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4;

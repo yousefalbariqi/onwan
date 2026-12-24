@@ -64,6 +64,24 @@ export const SOCIAL_PLATFORMS = [
     color: '#26A5E4',
   },
   {
+    id: 'threads', name: 'ثريدز', placeholder: 'https://www.threads.net/@username', color: '#000000',
+  },
+  {
+    id: 'spotify', name: 'سبوتيفاي', placeholder: 'https://open.spotify.com/…', color: '#1ED760',
+  },
+  {
+    id: 'twitch', name: 'تويتش', placeholder: 'https://twitch.tv/username', color: '#9146FF',
+  },
+  {
+    id: 'kick', name: 'كيك', placeholder: 'https://kick.com/username', color: '#53FC18',
+  },
+  {
+    id: 'discord', name: 'ديسكورد', placeholder: 'https://discord.gg/invite', color: '#5865F2',
+  },
+  {
+    id: 'pinterest', name: 'بنترست', placeholder: 'https://pinterest.com/username', color: '#BD081C',
+  },
+  {
     id: 'website',
     name: 'موقع إلكتروني',
     placeholder: 'https://example.com',
@@ -133,7 +151,7 @@ export function SocialIcon({ platform, iconStyle, className: baseClass = 'w-5 h-
   if (brandPath) {
     return (
       // Snapchat's yellow ghost gets the hairline outline of its real logo, so it stays visible on light surfaces.
-      <svg className={className} style={{ ...box, color, filter: color.toUpperCase() === '#FFFC00' ? 'drop-shadow(0 0 0.7px rgba(0,0,0,0.75))' : undefined }} viewBox="0 0 24 24" fill="currentColor" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+      <svg className={className} style={{ ...box, color, filter: ['#FFFC00', '#53FC18'].includes(color.toUpperCase()) ? 'drop-shadow(0 0 0.7px rgba(0,0,0,0.75))' : undefined }} viewBox="0 0 24 24" fill="currentColor" role="img" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
         <path d={brandPath} />
       </svg>
     );

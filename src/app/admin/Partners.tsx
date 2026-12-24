@@ -3,7 +3,8 @@ import { Tag, ShoppingBag, Wallet } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { ROOT_DOMAIN } from '../lib/site';
-import { StaffMember, adminCall } from './adminApi';
+import { StaffMember, adminCall, getStaffToken } from './adminApi';
+import { DoorView, type DoorSettings } from '../partner/PartnerStorefront';
 import { Badge, Button, Card, Empty, ErrorNote, Field, PLAN_NAMES, formatDate, inputClass, useAction, useLoad } from './ui';
 import { PasswordInput } from '../components/PasswordInput';
 
@@ -143,6 +144,8 @@ function PartnerDetail({ id, staff, onBack, onOpenCustomer }: { id: string; staf
           </div>
           <p className="mt-2 text-xs text-gray-500">{partner.slug ? <>يعمل الآن: <span dir="ltr">{partner.slug}.{ROOT_DOMAIN}</span>. الاسم محجوز فلا يأخذه عميل.</> : 'اختر اسمًا قصيرًا غير مستخدم لصفحة عميل. يُحجز تلقائيًا.'}</p>
         </div>
+
+        <DoorEditor partner={partner} onSaved={reload} />
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {partner.status === 'pending' && (
@@ -384,5 +387,79 @@ export function Partners({ staff, onOpenCustomer }: { staff: StaffMember; onOpen
         ))}
       </ul>
     </Section>
+  );
+}
+
+// The shop's front door (owner, 23 Dec 2026; phase51): filled once here and
+// saved; slug.onwan.link reads it. The phone beside the form is the real door.
+const DOOR_COLORS = ['#FF6B2C', '#E6306B', '#7C3AED', '#2563EB', '#0EA5E9', '#10B981', '#CA8A04', '#111111'];
+
+function DoorEditor({ partner, onSaved }: { partner: any; onSaved: () => void }) {
+  const saved: DoorSettings = partner.door_json ?? {};
+  const [door, setDoor] = useState<DoorSettings>(saved);
+  const [uploading, setUploading] = useState(false);
+  const action = useAction(onSaved);
+  const changed = JSON.stringify(door) !== JSON.stringify(saved);
+  const set = (key: keyof DoorSettings) => (event: React.ChangeEvent<HTMLInputElement>) => setDoor({ ...door, [key]: event.target.value });
+
+  const upload = (file: File | undefined) => {
+    if (!file) return;
+    action.run(async () => {
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('الشعار: PNG أو JPG أو WebP.');
+      if (file.size > 1_000_000) throw new Error('الشعار أكبر من 1MB. صغّره وارفعه من جديد.');
+      setUploading(true);
+      try {
+        const response = await fetch('/api/media-upload', { method: 'POST', headers: { Authorization: `Bearer ${getStaffToken()}`, 'Content-Type': file.type }, body: file });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || typeof data.url !== 'string') throw new Error(data.error || 'تعذر رفع الشعار.');
+        setDoor((current) => ({ ...current, logo: data.url }));
+      } finally {
+        setUploading(false);
+      }
+    });
+  };
+
+  return (
+    <div className="mt-4 rounded-xl bg-gray-50 p-4">
+      <p className="text-sm font-bold text-gray-800">صفحة المحل</p>
+      <p className="mt-1 text-xs text-gray-500">تُعبّأ مرة وحدة وتظهر على {partner.slug ? <span dir="ltr">{partner.slug}.{ROOT_DOMAIN}</span> : 'رابط الشريك بعد ما تحدده فوق'}.</p>
+      <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="space-y-3">
+          <Field label="اسم المؤسسة"><input value={door.orgName ?? ''} onChange={set('orgName')} placeholder="اسم الجهة الرسمي" maxLength={120} className={inputClass} /></Field>
+          <Field label="الاسم الظاهر"><input value={door.displayName ?? ''} onChange={set('displayName')} placeholder={partner.shop_name} maxLength={60} className={inputClass} /></Field>
+          <Field label="جملة الترحيب"><input value={door.tagline ?? ''} onChange={set('tagline')} placeholder="صفحة وحدة تجمع روابطك وتواصلك، برابط باسمك." maxLength={140} className={inputClass} /></Field>
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-gray-700">الشعار</p>
+            <div className="flex flex-wrap items-center gap-3">
+              {door.logo && <img src={door.logo} alt="الشعار الحالي" className="h-14 w-14 rounded-xl bg-white object-contain p-1.5 ring-1 ring-gray-200" />}
+              <label className="cursor-pointer rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold">
+                {uploading ? 'جارٍ الرفع…' : door.logo ? 'تغيير الشعار' : 'رفع الشعار'}
+                <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
+              </label>
+              {door.logo && <button type="button" onClick={() => setDoor({ ...door, logo: undefined })} className="text-sm text-red-600">إزالة</button>}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-gray-700">اللون</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setDoor({ ...door, color: undefined })} aria-pressed={!door.color} className={`h-9 rounded-full px-3 text-xs font-bold ${!door.color ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 ring-1 ring-gray-300'}`}>لون عنوان</button>
+              {DOOR_COLORS.map((color) => (
+                <button key={color} type="button" aria-label={`اللون ${color}`} aria-pressed={door.color === color} onClick={() => setDoor({ ...door, color })} className={`h-9 w-9 rounded-full ring-offset-2 ${door.color === color ? 'ring-2 ring-gray-900' : ''}`} style={{ background: color }} />
+              ))}
+              <input type="color" aria-label="لون مخصص" value={door.color ?? '#FF6B2C'} onChange={(e) => setDoor({ ...door, color: e.target.value })} className="h-9 w-12 cursor-pointer rounded-lg border border-gray-300 bg-white" />
+            </div>
+          </div>
+          <ErrorNote message={action.error} />
+          <div className="flex gap-2">
+            <Button tone="primary" disabled={action.busy || uploading || !changed} onClick={() => action.run(() => adminCall('partners.setDoor', { id: partner.id, door }))}>حفظ صفحة المحل</Button>
+            {changed && <Button disabled={action.busy} onClick={() => setDoor(saved)}>تراجع</Button>}
+          </div>
+        </div>
+        {/* Live preview: the same component the shop's link shows. */}
+        <div className="mx-auto h-[640px] w-[300px] overflow-hidden rounded-[40px] border-[6px] border-gray-900 bg-black shadow-xl">
+          <DoorView contained shopName={partner.shop_name} door={door} start="#" login="#" />
+        </div>
+      </div>
+    </div>
   );
 }

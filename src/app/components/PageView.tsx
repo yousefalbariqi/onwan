@@ -29,6 +29,8 @@ interface PageViewProps {
   // it in «المحتوى» instead of following it. Never set for visitors.
   showIncomplete?: boolean;
   onItemClick?: (id: string) => void;
+  /** Editor constitution step 8: long press (or right click) on an item opens its quick actions. */
+  onItemLongPress?: (id: string, box: DOMRect) => void;
   onIdentityClick?: (field: 'name' | 'bio' | 'image') => void;
   selectedItemId?: string | null;
   onAddAfter?: (id: string | null) => void;
@@ -96,7 +98,15 @@ function withAlpha(color: string, opacityPercent: number) {
   return `rgba(${r}, ${g}, ${b}, ${opacityPercent / 100})`;
 }
 
-export function PageView({ data, variant, lang = 'ar', children, showIncomplete = false, onItemClick, onIdentityClick, selectedItemId, onAddAfter }: PageViewProps) {
+export function PageView({ data, variant, lang = 'ar', children, showIncomplete = false, onItemClick, onItemLongPress, onIdentityClick, selectedItemId, onAddAfter }: PageViewProps) {
+  const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
+  const longPress = (id: string) => onItemLongPress ? {
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => { const box = event.currentTarget; window.clearTimeout(press.current?.timer); press.current = { x: event.clientX, y: event.clientY, fired: false, timer: window.setTimeout(() => { if (press.current) press.current.fired = true; navigator.vibrate?.(10); onItemLongPress(id, box.getBoundingClientRect()); }, 480) }; },
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => { const p = press.current; if (p && !p.fired && Math.hypot(event.clientX - p.x, event.clientY - p.y) > 10) { window.clearTimeout(p.timer); press.current = null; } },
+    onPointerUp: () => { if (press.current && !press.current.fired) { window.clearTimeout(press.current.timer); press.current = null; } },
+    onPointerCancel: () => { window.clearTimeout(press.current?.timer); press.current = null; },
+    onContextMenu: (event: React.MouseEvent<HTMLElement>) => { event.preventDefault(); window.clearTimeout(press.current?.timer); press.current = null; onItemLongPress(id, event.currentTarget.getBoundingClientRect()); },
+  } : {};
   const english = lang === 'en' ? data.translations?.en : undefined;
   const name = english?.name || data.name;
   const bio = english?.bio || data.bio;
@@ -137,7 +147,11 @@ export function PageView({ data, variant, lang = 'ar', children, showIncomplete 
   const design = pageDesign(data);
   // PAGE-06: hidden buttons stay in the editor list but are not rendered.
   // Incomplete items are kept hidden from visitors; the editor preview un-hides them.
-  const shownLinks = showIncomplete ? data.links.map((link) => (isIncompleteItem(link) ? { ...link, hidden: false } : link)) : data.links;
+  // Editor constitution step 11: in the editor, items hidden from visitors stay on the page, faded and marked,
+  // so the owner can still tap or long-press them to show them again.
+  const hiddenSections = new Set(data.links.filter((link) => link.hidden && link.display?.kind === 'heading').map((link) => link.display?.sectionId).filter(Boolean));
+  const ownerHidden = new Set(showIncomplete ? data.links.filter((link) => link.hidden || (link.display?.sectionId && hiddenSections.has(link.display.sectionId))).map((link) => link.id) : []);
+  const shownLinks = showIncomplete ? data.links.map((link) => (isIncompleteItem(link) || link.hidden ? { ...link, hidden: false } : link)) : data.links;
   const blocks = sectionBlocks(visibleSectionItems(shownLinks.filter((link) => link.url || link.linkType === 'file' || ['heading', 'text'].includes(link.display?.kind ?? '') || (showIncomplete && isIncompleteItem(link)))));
 
   const backgroundStyle =
@@ -181,26 +195,33 @@ export function PageView({ data, variant, lang = 'ar', children, showIncomplete 
   const identity = (field: 'name' | 'bio' | 'image', content: ReactNode) => onIdentityClick
     ? <div role="button" tabIndex={0} aria-label={`تعديل ${field === 'name' ? 'الاسم' : field === 'bio' ? 'النبذة' : 'الصورة'}`} className={`onwan-inline-target${field === 'image' ? ' onwan-inline-target--image' : ''}${selectedItemId === field ? ' is-selected' : ''}`} onClick={() => onIdentityClick(field)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onIdentityClick(field); } }}>{content}</div>
     : content;
-  const profileImage = identity('image', rawProfileImage);
+  // Editor constitution step 33: in the editor a page without a photo shows an inviting empty circle; visitors never see it.
+  const emptyPhoto = onIdentityClick && !data.profileImage && !isHeroLayout && !isBannerLayout
+    ? <span className="onwan-photo-empty" style={{ color: readable.text }}><span aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 7h1a2 2 0 0 0 2-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1a2 2 0 0 0 2 2h1a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2" /><path d="M12 10v6M9 13h6" /></svg></span><small>أضف صورتك أو شعارك</small></span>
+    : null;
+  const profileImage = identity('image', emptyPhoto ?? rawProfileImage);
   const addSlot = (id: string | null) => onAddAfter ? <button type="button" className="onwan-inline-add" style={{ color: readable.text, borderColor: `color-mix(in srgb, ${readable.text} 55%, transparent)` }} onClick={() => onAddAfter(id)} aria-label={id ? 'إضافة محتوى بعد هذا العنصر' : 'إضافة محتوى في بداية الصفحة'}><span aria-hidden="true">+</span><span>أضف إلى صفحتك</span></button> : null;
 
   // Note 22: an incomplete item in its final shape, faded, with a small mark.
   // Note 23: in the editor every item is a way into its own settings.
   const renderItem = (link: Link) => {
     const incomplete = showIncomplete && isIncompleteItem(link);
-    if (!incomplete && !onItemClick) return renderLink(link);
+    const hiddenHere = ownerHidden.has(link.id);
+    if (!incomplete && !hiddenHere && !onItemClick) return renderLink(link);
     const inner = incomplete && link.display?.kind === 'video'
       ? <div className={`flex aspect-video w-full items-center justify-center ${design.mediaRadius} bg-black/80 text-white`}><svg viewBox="0 0 24 24" className="h-10 w-10" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg></div>
       : renderLink(link);
     const open = onItemClick && (() => onItemClick(link.id));
     return (
-      <div key={link.id} data-item-id={link.id} role={open ? 'button' : undefined} tabIndex={open ? 0 : undefined} title={open ? 'اضغط للتعديل' : undefined}
-        className={`relative [&>a]:h-full ${incomplete ? 'opacity-55' : ''} ${open ? 'cursor-pointer rounded-xl outline-2 outline-offset-2 outline-transparent transition-[outline-color,opacity] hover:outline-[#0a84ff]/50 [outline-style:solid]' : ''} ${selectedItemId === link.id ? 'onwan-inline-target is-selected' : ''}`}
-        onClickCapture={open || incomplete ? (event) => { event.preventDefault(); event.stopPropagation(); open?.(); } : undefined}
+      <div key={link.id} data-item-id={link.id} role={open ? 'button' : undefined} tabIndex={open ? 0 : undefined} title={open ? 'اضغط للخيارات' : undefined}
+        className={`relative [&>a]:h-full ${incomplete || hiddenHere ? 'opacity-55' : ''} ${hiddenHere ? 'onwan-owner-hidden' : ''} ${open ? 'cursor-pointer rounded-xl outline-2 outline-offset-2 outline-transparent transition-[outline-color,opacity] hover:outline-[#0a84ff]/50 [outline-style:solid]' : ''} ${selectedItemId === link.id ? 'onwan-inline-target is-selected' : ''}`}
+        {...longPress(link.id)}
+        onClickCapture={open || incomplete ? (event) => { event.preventDefault(); event.stopPropagation(); if (press.current?.fired) { press.current = null; return; } open?.(); } : undefined}
         onKeyDown={open ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } } : undefined}>
         {inner}
         {/* A playing video would swallow the tap; in the editor it opens the item instead. */}
         {open && link.display?.kind === 'video' && <span className="absolute inset-0" aria-hidden="true" />}
+        {hiddenHere && !incomplete && <span className="pointer-events-none absolute -top-1.5 left-2 flex items-center gap-1 rounded-full bg-[#444441] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm" style={{ fontFamily: 'Cairo, sans-serif' }}>مخفي عن الزوار</span>}
         {incomplete && <span className="pointer-events-none absolute -top-1.5 left-2 rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm" style={{ fontFamily: 'Cairo, sans-serif' }}>غير مكتمل</span>}
       </div>
     );

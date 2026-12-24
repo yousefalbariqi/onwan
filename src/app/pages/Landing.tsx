@@ -1,5 +1,5 @@
 import { useSearchParams, Navigate } from 'react-router';
-import JourneyLanding from './JourneyLanding';
+import HomeLanding from './HomeLanding';
 import AuthModal from '../components/AuthModal';
 
 // Legacy start links enter the guest creation journey; login keeps its existing entry.
@@ -8,5 +8,5 @@ export default function Landing() {
   const mode = params.get('auth');
   const signup = mode === 'signup' || params.get('focus') === 'name';
   if (signup) return <Navigate to={params.get('username') ? `/signup?username=${encodeURIComponent(params.get('username')!)}` : '/signup'} replace />;
-  return <><JourneyLanding kind="standard" />{mode === 'login' && <AuthModal mode="login" />}</>;
+  return <><HomeLanding kind="standard" />{mode === 'login' && <AuthModal mode="login" />}</>;
 }

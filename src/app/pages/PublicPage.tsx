@@ -2,7 +2,7 @@ import { createPortal } from 'react-dom';
 import { PreviewContinue } from '../components/PreviewContinue';
 import { journeyPath } from '../lib/journey';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Copy, Flag, Share, UserPlus, X } from 'lucide-react';
+import { ArrowRight, Check, Copy, Flag, MoreVertical, Share, SquarePlus, UserPlus, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { PageData, mergeWithDefaults, usePageContext } from '../context/PageContext';
 import { editorPreview } from '../lib/editorPreview';
@@ -20,6 +20,8 @@ type Lang = 'ar' | 'en';
 const TEXT = {
   ar: {
     saveContact: 'إضافة إلى جهات اتصالك',
+    saveShort: 'حفظ جهة الاتصال',
+    install: 'أضف الموقع كتطبيق',
     share: 'مشاركة',
     whatsapp: 'واتساب',
     copy: 'نسخ الرابط',
@@ -33,6 +35,8 @@ const TEXT = {
   },
   en: {
     saveContact: 'Add to your contacts',
+    saveShort: 'Save contact',
+    install: 'Add as an app',
     share: 'Share',
     whatsapp: 'WhatsApp',
     copy: 'Copy link',
@@ -209,11 +213,28 @@ function VisitorActions({ page, lang, onSwitchLang, shareNotice, middle }: { pag
       window.setTimeout(() => setHintShown(false), 5000);
     }
   };
+  // Note 135 (owner, 22 Dec 2026): add the page to the home screen like an app.
+  // Chrome/Edge (Android, computer) give a real install prompt; Safari has no
+  // such API, so it gets the two steps instead.
+  const [installGuide, setInstallGuide] = useState('');
+  const installed = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true);
+  const handleInstall = async () => {
+    const prompt = (window as any).__onwanInstallPrompt;
+    if (prompt) {
+      (window as any).__onwanInstallPrompt = null;
+      try { await prompt.prompt(); await prompt.userChoice; setActionsOpen(false); } catch { /* the visitor closed it */ }
+      return;
+    }
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const mac = /Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Edg/.test(ua);
+    setInstallGuide(ios ? 'ios' : mac ? 'mac' : 'menu');
+  };
   const actionClass = 'flex min-h-12 items-center gap-3 rounded-lg px-3 text-start hover:bg-gray-100 disabled:opacity-50';
   return (
     <div className="w-full">
       <div className="fixed inset-x-0 top-0 z-20 mx-auto flex max-w-[680px] items-center justify-between gap-3 px-4" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }} dir="rtl">
-        <Dialog open={actionsOpen} onOpenChange={(open) => { setActionsOpen(open); setNotice(''); }}>
+        <Dialog open={actionsOpen} onOpenChange={(open) => { setActionsOpen(open); setNotice(''); setInstallGuide(''); }}>
           <DialogTrigger asChild>
             <button type="button" aria-label={lang === 'ar' ? 'المشاركة وحفظ جهة الاتصال' : 'Share and save contact'} className="flex h-11 w-11 shrink-0 items-center justify-center bg-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ color: textColor }}>
               <Share className="h-6 w-6" />
@@ -223,15 +244,21 @@ function VisitorActions({ page, lang, onSwitchLang, shareNotice, middle }: { pag
             <DialogTitle className="px-5 text-center">{lang === 'ar' ? 'المشاركة وحفظ جهة الاتصال' : 'Share and save contact'}</DialogTitle>
             <DialogDescription className="sr-only">{lang === 'ar' ? 'شارك الصفحة أو أضفها إلى جهات اتصالك.' : 'Share the page or add it to your contacts.'}</DialogDescription>
             <div className="grid gap-1">
+              <button type="button" onClick={handleCopy} className={actionClass}>{copied ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}{copied ? t.copied : t.copy}</button>
               <button type="button" onClick={handleShare} className={actionClass}><Share className="h-5 w-5" />{t.share}</button>
               <button type="button" onClick={handleSave} disabled={saving} className={actionClass}><UserPlus className="h-5 w-5" />{saving ? (lang === 'ar' ? 'جارٍ تجهيز البطاقة…' : 'Preparing the card…') : t.saveContact}</button>
-
-              <button type="button" onClick={handleCopy} className={actionClass}>{copied ? <Check className="h-5 w-5" /> : <Copy className="h-5 w-5" />}{copied ? t.copied : t.copy}</button>
+              {!installed && <button type="button" onClick={() => void handleInstall()} className={actionClass}><SquarePlus className="h-5 w-5" />{t.install}</button>}
+              {installGuide && <InstallGuide kind={installGuide as 'ios' | 'mac' | 'menu'} lang={lang} />}
             </div>
             {notice && <p role="status" className="text-sm">{notice}</p>}
           </DialogContent>
         </Dialog>
         {middle}
+        {/* Notes 129–131 (owner, 22 Dec 2026): save the contact in one tap, in the
+            corner facing «مشاركة», with no background and in the page's colour. */}
+        {!page.profileStyle?.hideContactButton && <button type="button" onClick={handleSave} disabled={saving} className="flex h-11 shrink-0 items-center gap-1.5 bg-transparent px-1 text-sm font-semibold disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" style={{ color: textColor }}>
+          <UserPlus className="h-5 w-5" aria-hidden="true" />{saving ? (lang === 'ar' ? 'جارٍ التجهيز…' : 'Preparing…') : t.saveShort}
+        </button>}
       </div>
       {hintShown && createPortal(<ContactToast text={contactHint} rtl={lang === 'ar'} />, document.body)}
       {notice && !actionsOpen && <p role="status" className="fixed inset-x-0 top-0 z-20 mx-auto mt-20 w-fit max-w-[90vw] rounded-full bg-black/75 px-4 py-1.5 text-center text-xs font-semibold text-white">{notice}</p>}
@@ -260,6 +287,46 @@ function VisitorActions({ page, lang, onSwitchLang, shareNotice, middle }: { pag
       {reporting && <ReportDialog username={page.username} lang={lang} onClose={() => setReporting(false)} />}
     </div>
   );
+}
+
+// Note 135: the steps drawn, not just written — each step shows the button to press.
+function InstallGuide({ kind, lang }: { kind: 'ios' | 'mac' | 'menu'; lang: Lang }) {
+  const ar = lang === 'ar';
+  const steps: { icon: React.ReactNode; text: string }[] = kind === 'ios'
+    ? [{ icon: <Share className="h-5 w-5" />, text: ar ? 'اضغط زر المشاركة في المتصفح' : 'Tap the browser Share button' },
+       { icon: <SquarePlus className="h-5 w-5" />, text: ar ? 'اختر «إضافة إلى الشاشة الرئيسية»' : 'Choose “Add to Home Screen”' }]
+    : kind === 'mac'
+    ? [{ icon: <span className="text-xs font-bold">{ar ? 'ملف' : 'File'}</span>, text: ar ? 'افتح قائمة «ملف» فوق' : 'Open the File menu' },
+       { icon: <SquarePlus className="h-5 w-5" />, text: ar ? 'اختر «إضافة إلى Dock»' : 'Choose “Add to Dock”' }]
+    : [{ icon: <MoreVertical className="h-5 w-5" />, text: ar ? 'افتح قائمة المتصفح ⋮' : 'Open the browser menu ⋮' },
+       { icon: <SquarePlus className="h-5 w-5" />, text: ar ? 'اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»' : 'Choose “Install app” or “Add to Home screen”' }];
+  return (
+    <div role="status" className="mt-1 grid gap-2 rounded-xl bg-gray-50 p-3">
+      {steps.map((step, index) => (
+        <div key={index} className="flex items-center gap-3">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-900 text-xs font-bold text-white">{index + 1}</span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#007AFF] shadow-sm ring-1 ring-black/5">{step.icon}</span>
+          <span className="text-sm leading-6">{step.text}</span>
+        </div>
+      ))}
+      <p className="text-xs leading-5 text-gray-500">{ar ? 'تظهر الصفحة على شاشتك باسمها وصورتها، وتفتح كأنها تطبيق.' : 'The page appears on your screen with its name and picture, and opens like an app.'}</p>
+    </div>
+  );
+}
+
+// Note 128 (owner, 22 Dec 2026): the page's WhatsApp link becomes a floating
+// button instead of a row among the links.
+function floatWhatsApp(page: PageData): { page: PageData; url: string } {
+  const link = page.links?.find(item => !(item as any).isHidden && ((item as any).platform === 'whatsapp' || /^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(item.url || '')));
+  if (!link?.url) return { page, url: '' };
+  return { page: { ...page, links: page.links.filter(item => item !== link) }, url: link.url };
+}
+function WhatsAppFloat({ url, lang }: { url: string; lang: Lang }) {
+  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={lang === 'ar' ? 'تواصل عبر واتساب' : 'Chat on WhatsApp'}
+    className="fixed z-20 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-lg transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+    style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 20px)', left: 20 }}>
+    <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 15l-1.4 5.1 5.2-1.4A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3.1.8.8-3-.2-.3a8.2 8.2 0 1 1 7 3.8Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.3 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3Z"/></svg>
+  </a>;
 }
 
 // A small note at the top of the screen with a bar that fills in the time
@@ -367,7 +434,7 @@ export default function PublicPage() {
       // Only «العودة للتحرير» is extra, between the two top buttons.
       <>
         <div className={account?.pageStatus === 'draft' ? 'pb-28' : undefined}>
-        <PageView data={previewPage} variant="public" lang={previewLang} showIncomplete>
+        <PageView data={floatWhatsApp(previewPage).page} variant="public" lang={previewLang} showIncomplete>
           <VisitorActions
             page={previewPage}
             lang={previewLang}
@@ -385,6 +452,7 @@ export default function PublicPage() {
               </button>
             }
           />
+          {floatWhatsApp(previewPage).url && <WhatsAppFloat url={floatWhatsApp(previewPage).url} lang={previewLang} />}
         </PageView>
         </div>
         <PreviewContinue />
@@ -428,14 +496,16 @@ export default function PublicPage() {
   const english = remote.pageData.translations?.en;
   const hasEnglish = Boolean(english?.name || english?.bio);
   const lang: Lang = hasEnglish ? chosenLang ?? (navigator.language.toLowerCase().startsWith('en') ? 'en' : 'ar') : 'ar';
+  const floated = floatWhatsApp(remote.pageData);
 
   return (
-    <PageView data={remote.pageData} variant="public" lang={lang}>
+    <PageView data={floated.page} variant="public" lang={lang}>
       <VisitorActions
         page={remote.pageData}
         lang={lang}
         onSwitchLang={hasEnglish ? () => setChosenLang(lang === 'en' ? 'ar' : 'en') : undefined}
       />
+      {floated.url && <WhatsAppFloat url={floated.url} lang={lang} />}
     </PageView>
   );
 }

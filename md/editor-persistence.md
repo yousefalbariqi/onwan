@@ -1,3 +1,9 @@
+> **قرار المالك 22 ديسمبر 2026 (ملاحظات 124 و126) — يلغي ما يخالفه أدناه:**
+> - **آخر حفظ يفوز** للعميل: لا يُرفض حفظ أو نشر لأن جهازًا آخر حفظ قبله، ولا تظهر شاشة تعارض ولا يتجمد زر الحفظ. تعديلات الموظفين ما زالت تتوقف على نسخة قديمة. تاريخ النسخ (page revisions) يبقى شبكة الأمان.
+> - مسودة على الخادم أقدم من آخر نشر تُحفظ في الاستعادة المحلية وتفتح الصفحة المنشورة. تعديلات هذا الجهاز غير المرسلة تبقى وتفوز عند النشر.
+> - الرجوع لتبويب بلا تعديلات يحدّثه بصمت لآخر نسخة.
+> - في المحرر (ملاحظة 126): «حفظ» يثبّت التعديل لصاحب الصفحة فقط، و«انشر» النابض بسهم لفوق هو الطريق الوحيد للزوار. لا تظهر كلمة «مسودة» للعميل.
+
 # حفظ تعديلات المحرر دون فقد النسخ
 
 Apply `database/phase30-page-revisions.sql` to the application database **before** deploying the matching API and frontend. Phase20 must already be installed. The phase30 migration is re-runnable. No application database was migrated by this implementation; all SQL validation used disposable local PostgreSQL databases.

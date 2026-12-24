@@ -3,6 +3,7 @@ import { DEMO_PRICES, demoPricesOn } from './demoPrices.js';
 import { PoolClient } from 'pg';
 import { pool } from './db.js';
 import { HttpError } from './http.js';
+import { savePageData } from './page.js';
 
 export type Plan = 'monthly' | 'annual';
 
@@ -244,6 +245,17 @@ export async function startFreeTrial(userId: string, outer?: PoolClient) {
        values ($1, 'trial', 'active', now(), now() + interval '30 days', 'TRIAL')`,
       [userId],
     );
+    // Note 123 (22 Dec 2026): the chat design lives in the draft. Publish it with
+    // the page, as a paid or code activation does, so the live page is complete.
+    const page = (await client.query('select status, draft_json from pages where user_id = $1 for update', [userId])).rows[0];
+    const draft = page?.draft_json;
+    if (draft && typeof draft === 'object' && page.status !== 'suspended') {
+      const { editorForm, ...ready } = draft;
+      await savePageData(userId, ready, { client });
+      // An unfinished form stays in the draft; a complete draft is now the page.
+      if (editorForm) await client.query('update pages set draft_base_revision = published_revision where user_id = $1', [userId]);
+      else await client.query('update pages set draft_json = null, draft_saved_at = null, draft_base_revision = null where user_id = $1', [userId]);
+    }
     await client.query("update pages set status = 'published' where user_id = $1 and status = 'draft'", [userId]);
     if (!outer) await client.query('commit');
   } catch (error) {

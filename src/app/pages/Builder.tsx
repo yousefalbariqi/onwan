@@ -59,7 +59,7 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
   const [designNotice, setDesignNotice] = useState('');
   const { pageData, savedHistory, restoreVersion, restoreDraft, undo, redo, canUndo, canRedo, account, isAuthenticated, loadingPage, isDirty, saving, save, saveDraft, updateTheme, updateWallpaper, draftState, conflict, localBackupError, recoverServerVersion, hasPendingChanges } = usePageContext();
   // REQ-015: what has happened to unpublished edits, in a few words.
-  const draftLabel = draftState === 'saving' ? 'يحفظ المسودة…' : draftState === 'saved' ? 'محفوظة كمسودة ✓ — غير منشورة' : draftState === 'limit' ? 'وصلت للحد اليومي للحفظ' : draftState === 'error' ? 'تعذر حفظ المسودة' : 'تعديلات غير منشورة';
+  const draftLabel = draftState === 'saving' ? 'يحفظ…' : draftState === 'saved' ? 'محفوظة ✓ — اضغط «انشر» لتظهر للزوار' : draftState === 'limit' ? 'وصلت للحد اليومي للحفظ' : draftState === 'error' ? 'تعذر الحفظ' : 'تعديلات غير منشورة';
   const [saveError, setSaveError] = useState('');
   // Feedback of the explicit save (PAGE-07): spinner, then «تم الحفظ» briefly.
   const [justSaved, setJustSaved] = useState(false);

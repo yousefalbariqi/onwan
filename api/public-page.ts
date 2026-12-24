@@ -55,6 +55,13 @@ async function sendHtml(res: any, username: string) {
       `<meta property="og:url" content="${url}" />`,
       profileImage ? `<meta property="og:image" content="${url}/api/public-page?username=${username}&amp;image=logo" />` : '',
       `<meta name="twitter:card" content="summary" />`,
+      // Note 135 (owner, 22 Dec 2026): the page installs on a phone or computer
+      // like an app, under the owner's own name and picture.
+      `<link rel="manifest" href="/api/public-page?username=${username}&amp;manifest=1" />`,
+      `<meta name="apple-mobile-web-app-capable" content="yes" />`,
+      `<meta name="mobile-web-app-capable" content="yes" />`,
+      `<meta name="apple-mobile-web-app-title" content="${title}" />`,
+      profileImage ? `<link rel="apple-touch-icon" href="/api/public-page?username=${username}&amp;image=logo" />` : '',
     ].join('\n    ');
 
     shell = shell
@@ -69,6 +76,35 @@ async function sendHtml(res: any, username: string) {
   res.status(page ? 200 : 404).setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=60');
   res.send(shell);
+}
+
+// Note 135: the web app manifest that lets a visitor add this page to the home
+// screen. Same origin as the page (subdomain or the owner's domain).
+async function sendManifest(res: any, username: string) {
+  const page = await getPublicPageByUsername(username);
+  if (page?.state !== 'published') { sendJson(res, 404, { error: 'Page not found' }); return; }
+  const { name, bio, profileImage, theme } = page.pageData as any;
+  const logo = `/api/public-page?username=${username}&image=logo`;
+  const icons = profileImage
+    ? [{ src: logo, sizes: '192x192', purpose: 'any' }, { src: logo, sizes: '512x512', purpose: 'any' }]
+    : [{ src: '/favicon.png', sizes: '1536x1536', type: 'image/png', purpose: 'any' }];
+  const color = typeof theme?.background === 'string' && /^#[0-9a-f]{3,8}$/i.test(theme.background) ? theme.background : '#ffffff';
+  res.status(200).setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.send(JSON.stringify({
+    name: name || username,
+    short_name: (name || username).slice(0, 24),
+    description: bio || undefined,
+    id: '/',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    dir: 'rtl',
+    lang: 'ar',
+    background_color: color,
+    theme_color: color,
+    icons,
+  }));
 }
 
 // The logo as a real image URL: share previews cannot use an inline data URL.
@@ -117,6 +153,11 @@ export default async function handler(req: any, res: any) {
 
     if (req.query.render === 'html') {
       await sendHtml(res, username);
+      return;
+    }
+
+    if (req.query.manifest === '1') {
+      await sendManifest(res, username);
       return;
     }
 

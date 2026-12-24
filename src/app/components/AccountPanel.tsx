@@ -1,5 +1,6 @@
 import { ManualPaymentNotice } from './ManualPaymentNotice';
 import { LAUNCH_HIDDEN } from '../lib/launchFlags';
+import { ShareStrip } from './QRCodeDisplay';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { digitsOnly } from '../lib/digits';
 import { useNavigate } from 'react-router';
@@ -26,7 +27,7 @@ import { usePageContext } from '../context/PageContext';
 import { RequestType, accountCall, resendWait, sendEmailCode, sendSupportRequest, verifyEmailCode } from '../lib/api';
 import { ROOT_DOMAIN, SUPPORT_WHATSAPP, USERNAME_PATTERN, pageHost } from '../lib/site';
 import { AccountSecurity, CHANGE_LABELS, DOMAIN_STATUS, DesignServicePage, DomainPage, NfcPage, VisitsPage, useOverview, type Change } from './AccountServices';
-import { ConfirmSheet, Group, Notice, PrimaryButton, SettingsRow } from './ios';
+import { ConfirmSheet, Group, Notice, PrimaryButton, SettingsRow, Toggle } from './ios';
 import { SubscriptionSheet } from './SubscriptionBadge';
 
 // «الإعدادات», laid out like iOS Settings: a summary card, then short grouped
@@ -63,6 +64,18 @@ const TITLES: Record<string, string> = {
 function formatDate(value: string | null) {
   if (!value) return '—';
   return new Date(value).toLocaleDateString('ar-u-ca-gregory-nu-latn', { dateStyle: 'long' });
+}
+
+// Editor constitution step 24: how many «يحتاج انتباهك» rows there are, for the badge on the dock's «الإعدادات».
+export function attentionCount(account: NonNullable<ReturnType<typeof usePageContext>['account']> | null | undefined) {
+  if (!account) return 0;
+  const subscription = account.subscription;
+  const daysLeft = subscription ? remainingDays(subscription.expiresAt) : null;
+  const hasRenewalInvoice = Boolean(subscription?.renewalInvoice);
+  const expired = Boolean(subscription && (subscription.status === 'expired' || (daysLeft !== null && daysLeft <= 0)));
+  // Owner, 23 Dec 2026: a 30-day trial counts as «soon» only in its last 7 days, not from day one.
+  const renewalSoon = !hasRenewalInvoice && !expired && daysLeft !== null && daysLeft <= ((subscription?.plan as string) === 'trial' ? 7 : 90);
+  return [hasRenewalInvoice || expired, renewalSoon, account.pageStatus === 'suspended', !account.emailVerified, !account.nameFixed].filter(Boolean).length;
 }
 
 function remainingDays(expiresAt: string | null) {
@@ -118,7 +131,8 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
   const daysLeft = subscription ? remainingDays(subscription.expiresAt) : null;
   const hasRenewalInvoice = Boolean(subscription?.renewalInvoice);
   const expired = Boolean(subscription && (subscription.status === 'expired' || (daysLeft !== null && daysLeft <= 0)));
-  const renewalSoon = !hasRenewalInvoice && !expired && daysLeft !== null && daysLeft <= 90;
+  // Owner, 23 Dec 2026: a 30-day trial counts as «soon» only in its last 7 days, not from day one.
+  const renewalSoon = !hasRenewalInvoice && !expired && daysLeft !== null && daysLeft <= ((subscription?.plan as string) === 'trial' ? 7 : 90);
   const selectedRequest = REQUEST_OPTIONS.find((option) => option.id === requestType);
   const go = (next: Page) => setPage(next);
 
@@ -178,6 +192,10 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
             <Group title="الرابط">
               <InfoRow label="الرابط" value={<span dir="ltr">{pageData.username ? pageHost(pageData.username) : '—'}</span>} />
               <InfoRow label="الحالة" value={PAGE_STATUS[account.pageStatus]} />
+            </Group>
+            {/* Note 131 (owner, 22 Dec 2026): the corner button is shown by default; the owner may hide it. */}
+            <Group title="صفحتك" footer="يظهر للزوار في أعلى الصفحة، مقابل زر المشاركة. يبقى متاحًا داخل قائمة المشاركة.">
+              <InfoRow label="زر «حفظ جهة الاتصال»" value={<Toggle label="إظهار زر حفظ جهة الاتصال" on={!pageData.profileStyle.hideContactButton} onChange={() => updatePageData({ profileStyle: { ...pageData.profileStyle, hideContactButton: !pageData.profileStyle.hideContactButton } })} />} />
             </Group>
             {account.pageStatus === 'suspended' && <Notice tone="warn">{account.suspensionMessage || 'الصفحة موقوفة من الإدارة.'} لإعادة التفعيل أرسل طلبًا من «التواصل مع الإدارة».</Notice>}
             {!account.nameFixed && (
@@ -327,6 +345,7 @@ export function AccountPanel({ onLogout }: { onLogout?: () => void } = {}) {
               </div>
             )}
           </section>
+          {pageData.username && account.pageStatus === 'published' && <ShareStrip username={pageData.username} />}
 
           {/* Only what needs attention, one line each. */}
           {(hasRenewalInvoice || expired || renewalSoon || account.pageStatus === 'suspended' || !account.emailVerified || !account.nameFixed) && (

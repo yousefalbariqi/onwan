@@ -411,3 +411,340 @@ html:has(.creation-chat), html:has(.creation-chat) body { overscroll-behavior: n
 @keyframes chat-link-up { from { transform: translateY(100%); } }
 @keyframes chat-link-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .chat-link-sheet__panel, .chat-link-sheet__shade { animation: none; } }
+
+/* ── HIG pass (22 Dec 2026) ─────────────────────────────────────────────
+   One layer on top: same layout and keyboard logic, Apple-style finish.
+   Tokens follow iOS semantic colours; the brand orange stays for fills,
+   a deeper orange for small text so it reads (contrast ≥ 4.5:1). */
+.creation-chat {
+  --label: #1c1c1e; --label-2: #6e6e73; --label-3: rgba(60, 60, 67, .32);
+  --separator: rgba(60, 60, 67, .14); --fill: #f2f2f4; --accent: #ff6b2c; --accent-text: #c2410c;
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+/* No double-tap zoom delay on anything tappable. */
+.creation-chat :is(button, a, label, input, textarea) { touch-action: manipulation; }
+/* iOS press feedback: a quick dim, not a jump. */
+.creation-chat :is(button, a):not(:disabled):active { opacity: .62; transition: opacity 0s; }
+.creation-chat :is(button, a) { transition: opacity .2s ease, transform .15s, border-color .15s, background-color .15s; }
+/* Keyboard users see where they are (hidden for touch). */
+.creation-chat :is(button, a, label, [tabindex]):focus-visible, .chat-link-sheet :is(button, input):focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent, #ff6b2c) 55%, transparent); outline-offset: 2px;
+}
+/* Hairline edges instead of heavy 1.5px borders (cards, menus, plans). */
+.creation-chat__cards button, .creation-chat__menu-grid button, .creation-chat__platforms button,
+.creation-chat__upload, .creation-chat__bio-card, .creation-chat__menu-skip, .creation-chat__plan,
+.creation-chat__offer-ghost, .creation-chat__bio-actions button.is-pill, .creation-chat__dock .creation-chat__later {
+  border: 1px solid var(--separator); box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+}
+.creation-chat__platforms button.is-on { border: 2px solid var(--accent); }
+.creation-chat__plan.is-on { border: 2px solid var(--label); }
+/* Text hierarchy: one primary, one secondary grey. */
+/* Bubbles keep their original warm colours (owner, 22 Dec 2026). */
+.creation-chat__upload small, .creation-chat__note, .creation-chat__plans-sub, .creation-chat__offer small,
+.creation-chat__plan-note, .creation-chat__slug-example, .creation-chat__pay-safe, .creation-chat__later { color: var(--label-2); }
+.creation-chat__card-go { color: var(--label-3); }
+/* Small orange text uses the deeper orange so it is readable. */
+.creation-chat__login b, .creation-chat__upload-cta, .chat-link-sheet__offer { color: var(--accent-text); }
+/* 44pt minimum touch targets for the small text buttons. */
+.creation-chat__login, .creation-chat__bio-back, .creation-chat__terms-read, .creation-chat__slug-options button,
+.creation-chat__upload button, .creation-chat__code-row button, .creation-chat__bio-actions button {
+  min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+}
+.creation-chat__login { display: flex; width: fit-content; }
+.creation-chat__slug-options button { padding-inline: 14px; font-size: 14px; }
+/* Numbers that change (prices, counters, code timer) don't wobble. */
+.creation-chat :is(.creation-chat__plan-price, .creation-chat__pay-total, .creation-chat__offer-big, .creation-chat__count, .creation-chat__code-row) { font-variant-numeric: tabular-nums; }
+/* Primary buttons: 50pt, one corner style everywhere. */
+.creation-chat__bio-go, .chat-link-sheet__go { min-height: 50px; letter-spacing: 0; }
+.creation-chat__bio-go:disabled { opacity: 1; background: #e5e5ea; color: #8e8e93; }
+/* Errors read as errors without shouting. */
+.creation-chat__accounts small, .creation-chat__error, .chat-link-sheet__error { color: #d70015 !important; }
+/* Sheet grabbers match iOS. */
+.creation-chat__legal-grab, .chat-link-sheet__grip { width: 36px; height: 5px; background: rgba(60, 60, 67, .3); }
+/* Long Arabic words never push the bubble off screen. */
+.creation-chat__bubble { overflow-wrap: anywhere; }
+/* Reduced motion: no constant pulsing or nudging, just the still cue. */
+@media (prefers-reduced-motion: reduce) {
+  .creation-chat__pointer { animation: none; }
+  .creation-chat__bubble, .creation-chat__cards, .creation-chat__upload, .creation-chat__menu, .creation-chat__bio-card { animation: none; }
+  .creation-chat__dots span { animation-duration: 2s; }
+}
+/* White text on orange must read (Apple: 4.5:1 regular, 3:1 bold). The bright
+   brand orange stays for art and icons; fills that carry white text go deeper. */
+.creation-chat { --accent-fill: #d9480f; }
+.creation-chat__input button, .creation-chat__upload-icon,
+.creation-chat__pointer, .chat-link-sheet__go:not(:disabled) { background: var(--accent-fill); }
+.creation-chat__pointer::before { border-right-color: var(--accent-fill); }
+
+/* Full screens (22 Dec 2026): accounts and payment cover the chat like an iOS
+   sheet at its large size. Absolute inside the chat root, which already follows
+   the visible height, so the keyboard never hides a field. */
+.creation-chat__cover { position: absolute; inset: 0; z-index: 55; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain;
+  padding: calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 24px); background: #f2f2f7; animation: creation-chat-up .36s var(--ease) both; }
+.creation-chat__cover-head h2 { margin: 0; font-size: 28px; font-weight: 800; color: var(--label, #1c1c1e); }
+.creation-chat__cover-head p { margin: 4px 0 0; font-size: 15px; color: var(--label-2, #6e6e73); }
+.creation-chat__cover > .creation-chat__bio-card, .creation-chat__cover > .creation-chat__offers { align-self: stretch; margin: 0; animation: none; }
+.creation-chat__cover .creation-chat__bio-card, .creation-chat__cover .creation-chat__offer:not(.is-premium) { border: 0; border-radius: 16px; box-shadow: none; background: #fff; }
+.creation-chat__cover .creation-chat__accounts h4 { display: none; }
+@media (prefers-reduced-motion: reduce) { .creation-chat__cover { animation: none; } }
+/* Code and link-name card: fixed above the keyboard, not in the scrolling chat. */
+.creation-chat__dock.is-card { display: block; flex-shrink: 0; padding: 10px 14px 12px; border-top: 1px solid var(--separator, #eee); }
+.creation-chat__dock.is-card > .creation-chat__bio-card { margin: 0; padding: 4px 2px 0; border: 0; box-shadow: none; animation: none; }
+
+/* One-pass links screen (22 Dec 2026): Onwan cards, not a settings list. */
+.creation-chat__pick { align-self: stretch; display: flex; flex-direction: column; gap: 10px; margin-top: 4px; animation: creation-chat-in .3s var(--ease) both; }
+.creation-chat__pick h4 { margin: 6px 2px 0; font-size: 13px; font-weight: 700; color: var(--label-2, #6e6e73); }
+.creation-chat__pick-accounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.creation-chat__pick-accounts button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; padding: 8px 2px; border-radius: 16px; border: 1px solid var(--separator, #e6e3dc); background: #fff; font-size: 12.5px; font-weight: 600; color: var(--label, #1c1c1e); }
+.creation-chat__pick-dots { font-size: 18px; line-height: 24px; letter-spacing: 1px; color: var(--label-2, #6e6e73); }
+.creation-chat__pick-content { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.creation-chat__pick-content > :is(button, label) { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; min-height: 64px; padding: 10px 12px; border-radius: 16px; border: 1px solid var(--separator, #e6e3dc); background: #fff; text-align: start; cursor: pointer; }
+.creation-chat__pick-content > * > svg { grid-row: 1 / 3; }
+.creation-chat__pick-content span { font-size: 15px; font-weight: 700; color: var(--label, #1c1c1e); }
+.creation-chat__pick-content small { font-size: 12px; color: var(--label-2, #6e6e73); }
+.creation-chat__pick :is(button, label).is-on { border: 2px solid var(--accent, #ff6b2c); background: #fff7f2; }
+.creation-chat__pick-tick { position: absolute; top: 6px; inset-inline-end: 6px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: var(--accent-fill, #d9480f); color: #fff; }
+.creation-chat__pick-added { margin: 0 2px; font-size: 13px; color: #1f7a4d; }
+.creation-chat__pick .creation-chat__bio-go { margin-top: 6px; }
+/* Sheet bar: ✕ · title · ✓, like an iOS sheet. */
+.creation-chat__cover-bar { position: sticky; top: calc(-1 * (env(safe-area-inset-top) + 18px)); z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: calc(-1 * (env(safe-area-inset-top) + 18px)) -18px 0; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; background: rgba(242, 242, 247, .92); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.creation-chat__cover-bar b { font-size: 16px; font-weight: 700; color: var(--label, #1c1c1e); }
+.creation-chat__cover-bar button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: var(--label, #1c1c1e); font-size: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.creation-chat__cover-bar button.is-done { background: var(--accent-fill, #d9480f); color: #fff; }
+.creation-chat__accounts label > .creation-chat__account-field + .creation-chat__account-field { margin-top: 6px; }
+.creation-chat__accounts em { font-style: normal; font-size: 12.5px; color: var(--label-2, #6e6e73); }
+
+/* Content sheet (owner, 22 Dec 2026): one small sheet per content card, above the keyboard. */
+.creation-chat__sheet-wrap { position: absolute; inset: 0; z-index: 60; display: flex; align-items: flex-end; background: rgba(0,0,0,.32); animation: creation-chat-fade .2s ease both; }
+.creation-chat__csheet { width: 100%; max-height: 92%; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 14px;
+  padding: 6px 16px calc(env(safe-area-inset-bottom) + 16px); background: #f2f2f7; border-radius: 14px 14px 0 0; animation: creation-chat-up .32s var(--ease) both; }
+.creation-chat__sheet-grab { align-self: center; width: 36px; height: 5px; border-radius: 3px; background: #c7c7cc; }
+.creation-chat__csheet .creation-chat__cover-bar { position: static; margin: 0; }
+.creation-chat__csheet .creation-chat__cover-bar .is-done:disabled { background: #e5e5ea; color: #8e8e93; }
+.creation-chat__sheet-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px; padding: 18px;
+  border-radius: 14px; background: #fff; border: 1.5px dashed #c7c7cc; cursor: pointer; text-align: center; }
+.creation-chat__sheet-pick span { font-size: 16px; font-weight: 700; color: var(--accent-text, #c2410c); }
+.creation-chat__sheet-pick small { font-size: 13px; color: var(--label-2, #6e6e73); }
+.creation-chat__sheet-pick.is-filled { border-style: solid; border-color: transparent; }
+.creation-chat__sheet-pick img { max-width: 100%; max-height: 200px; border-radius: 10px; object-fit: contain; }
+.creation-chat__sheet-field { display: flex; flex-direction: column; gap: 6px; }
+.creation-chat__sheet-field > span { font-size: 13px; color: var(--label-2, #6e6e73); padding-inline: 4px; }
+.creation-chat__sheet-field input { width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: #fff; font: inherit; font-size: 17px; color: var(--label, #1c1c1e); }
+.creation-chat__sheet-field input:focus { outline: 2px solid var(--accent, #ff6b2c); outline-offset: -2px; }
+.creation-chat__sheet-video { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; background: #000; }
+.creation-chat__sheet-video img { width: 100%; height: 100%; object-fit: cover; }
+.creation-chat__sheet-video > svg, .creation-chat__sheet-video > span { position: absolute; inset: 0; margin: auto; }
+.creation-chat__sheet-delete { min-height: 48px; border: 0; border-radius: 12px; background: #fff; color: #d70015; font: inherit; font-size: 17px; font-weight: 600; }
+.creation-chat__csheet .creation-chat__bio-go:disabled { background: #e5e5ea; color: #8e8e93; }
+.creation-chat__pick-content small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+@keyframes creation-chat-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .creation-chat__sheet-wrap, .creation-chat__csheet { animation: none; } }
+
+/* Sheet v2 (owner, 22 Dec 2026): Apple's large sheet. It fills the screen from
+   the top, so the fields sit high and the keyboard never covers them. */
+.creation-chat__sheet-wrap { align-items: stretch; padding-top: calc(env(safe-area-inset-top) + 10px); }
+.creation-chat__csheet { height: 100%; max-height: none; justify-content: flex-start; }
+.creation-chat__sheet-pick { min-height: 120px; }
+.creation-chat__sheet-pick.is-row { min-height: 64px; display: grid; grid-template-columns: auto 1fr; column-gap: 12px; justify-items: start; text-align: start; padding: 12px 14px; }
+.creation-chat__sheet-pick.is-row svg { grid-row: span 2; }
+.creation-chat__sheet-pick.is-row small { direction: ltr; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.creation-chat__sheet-video { aspect-ratio: auto; height: 120px; width: 214px; align-self: center; }
+.creation-chat__sheet-photos { display: flex; flex-direction: column; gap: 10px; }
+.creation-chat__sheet-photo { position: relative; }
+.creation-chat__sheet-photo > button:first-child { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: #fff; aspect-ratio: 16 / 9; }
+.creation-chat__sheet-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.creation-chat__sheet-photo .is-remove { position: absolute; top: 8px; inset-inline-end: 8px; width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; }
+.creation-chat__sheet-photo .is-remove::after { content: ''; position: absolute; inset: -7px; }
+.creation-chat__sheet-note { margin: 0; text-align: center; font-size: 13px; color: var(--label-2, #6e6e73); }
+.creation-chat__sheet-crop { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.55); }
+
+/* Preview peek (owner, 22 Dec 2026): tap the preview → the chat lowers to a strip
+   and the page shows whole; tap the strip → the chat comes back as it was. */
+.creation-chat__grab { display: none; }
+@media (max-width: 1023.98px) {
+  .creation-chat__stage { cursor: zoom-in; }
+  .creation-chat__grab { position: absolute; top: 0; inset-inline: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 22px; padding: 7px 0 0; border: 0; background: transparent; }
+  .creation-chat__grab span { width: 36px; height: 5px; border-radius: 3px; background: rgba(60, 60, 67, .22); }
+  .creation-chat__grab b { font-size: 14px; font-weight: 600; color: var(--label-2, #6e6e73); }
+  .creation-chat.is-peek .creation-chat__stage { height: calc(100% - 74px - env(safe-area-inset-bottom)); cursor: default; }
+  .creation-chat.is-peek .creation-chat__sheet { cursor: pointer; }
+  .creation-chat.is-peek .creation-chat__grab { height: 100%; padding-top: 10px; background: #fff; border-radius: 28px 28px 0 0; }
+  .creation-chat.is-peek .creation-chat__pointer, .creation-chat.is-peek .creation-chat__photo-glow { display: none; }
+}
+@media (max-width: 1023.98px) { .creation-chat.is-peek .creation-chat__phone { transform: scale(1.22); } }
+
+/* Sheet v3 (owner, 22 Dec 2026): one list for every card, iOS-Settings style. */
+.creation-chat__csheet-list { display: flex; flex-direction: column; gap: 8px; }
+.creation-chat__csheet-row { display: flex; align-items: center; gap: 8px; }
+.creation-chat__csheet-row .is-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px; border: 0; border-radius: 12px; background: #fff; color: var(--label, #1c1c1e); font: inherit; font-size: 16px; font-weight: 600; text-align: start; }
+.creation-chat__csheet-row .is-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creation-chat__csheet-row .is-item > svg:last-child { color: #c7c7cc; flex: none; }
+.creation-chat__csheet-row .is-item img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
+.creation-chat__csheet-row .is-remove { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: #d70015; }
+.creation-chat__csheet-add { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px; border: 1.5px dashed #c7c7cc; border-radius: 12px; background: transparent; color: var(--accent-text, #c2410c); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-align: start; }
+.creation-chat__csheet-add small { margin-inline-start: auto; font-size: 12px; font-weight: 400; color: var(--label-2, #6e6e73); }
+.creation-chat__csheet-add.is-file { border-style: solid; border-color: transparent; background: #fff; }
+.creation-chat__csheet-add.is-file small { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creation-chat__csheet-photo { display: flex; align-items: center; gap: 12px; }
+.creation-chat__csheet-photo img { width: 96px; height: 96px; border-radius: 12px; object-fit: cover; background: #fff; }
+.creation-chat__csheet-photo button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: var(--accent-text, #c2410c); font: inherit; font-size: 15px; font-weight: 600; }
+
+/* Content sheet, Apple-style two levels (23 Dec 2026): a list with «تم», and details
+   pushed in from the side with «‹ back» and «إضافة/حفظ». Words, not icons, on the bar. */
+.creation-chat__nav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px; margin: -4px -6px 0; }
+.creation-chat__nav b { font-size: 17px; font-weight: 700; color: var(--label, #1c1c1e); }
+.creation-chat__nav button { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 17px; color: var(--accent-text, #c2410c); }
+.creation-chat__nav .is-back { justify-self: start; }
+.creation-chat__nav .is-main { justify-self: end; font-weight: 700; }
+.creation-chat__nav .is-main:disabled { color: #c7c7cc; }
+.creation-chat__pane { display: flex; flex-direction: column; gap: 8px; }
+.creation-chat__pane.is-in { animation: creation-chat-push-in .32s cubic-bezier(.2,.8,.2,1) both; }
+.creation-chat__pane.is-out { animation: creation-chat-push-out .32s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes creation-chat-push-in { from { transform: translateX(-40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes creation-chat-push-out { from { transform: translateX(30%); opacity: 0; } to { transform: none; opacity: 1; } }
+.creation-chat__group { display: flex; flex-direction: column; border-radius: 12px; background: #fff; overflow: hidden; }
+.creation-chat__cell { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 16px; border: 0; background: #fff; color: var(--label, #1c1c1e); font: inherit; font-size: 17px; text-align: start; cursor: pointer; position: relative; }
+.creation-chat__cell + .creation-chat__cell::before { content: ''; position: absolute; top: 0; inset-inline: 16px 0; border-top: .5px solid #d1d1d6; }
+.creation-chat__cell > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creation-chat__cell > svg:last-child { color: #c7c7cc; flex: none; }
+.creation-chat__cell img { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; flex: none; }
+.creation-chat__cell i { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; flex: none; }
+.creation-chat__cell.is-add { color: var(--accent-text, #c2410c); }
+.creation-chat__cell.is-add > svg { color: var(--accent-text, #c2410c) !important; }
+.creation-chat__cell.is-field { cursor: text; }
+.creation-chat__cell.is-field span { flex: none; width: 56px; color: var(--label, #1c1c1e); }
+.creation-chat__cell.is-field input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: none; font: inherit; font-size: 17px; color: var(--label, #1c1c1e); }
+.creation-chat__cell.is-field input::placeholder { color: #c7c7cc; }
+.creation-chat__cell.is-danger { justify-content: center; color: #d70015; }
+.creation-chat__foot { margin: 0 16px 10px; font-size: 13px; color: var(--label-2, #6e6e73); }
+.creation-chat__hero { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-bottom: 8px; }
+.creation-chat__hero img { width: min(100%, 180px); aspect-ratio: 1; border-radius: 14px; object-fit: cover; background: #fff; }
+.creation-chat__hero button, .creation-chat__hero label { min-height: 44px; padding: 0 12px; border: 0; background: none; font: inherit; font-size: 17px; color: var(--accent-text, #c2410c); cursor: pointer; display: grid; place-items: center; }
+.creation-chat__hero.is-file i { display: grid; place-items: center; width: 84px; height: 84px; margin-top: 8px; border-radius: 18px; background: #9a76d1; }
+.creation-chat__hero.is-file small { max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--label-2, #6e6e73); }
+.creation-chat__hero.is-video { position: relative; display: grid; place-items: center; }
+.creation-chat__hero.is-video img { aspect-ratio: 16 / 9; width: min(100%, 300px); }
+.creation-chat__hero.is-video > :last-child { position: absolute; }
+.creation-chat__action { position: absolute; inset: 0; z-index: 3; display: flex; align-items: flex-end; padding: 8px 8px calc(env(safe-area-inset-bottom) + 8px); background: rgba(0,0,0,.32); animation: creation-chat-fade .2s ease both; }
+.creation-chat__action > div { width: 100%; display: flex; flex-direction: column; gap: 8px; animation: creation-chat-rise .28s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes creation-chat-rise { from { transform: translateY(100%); } to { transform: none; } }
+.creation-chat__action-group { border-radius: 14px; background: rgba(255,255,255,.96); overflow: hidden; text-align: center; }
+.creation-chat__action-group p { margin: 0; padding: 14px 16px; font-size: 13px; color: var(--label-2, #6e6e73); border-bottom: .5px solid #d1d1d6; }
+.creation-chat__action button { width: 100%; min-height: 56px; border: 0; background: rgba(255,255,255,.96); font: inherit; font-size: 19px; }
+.creation-chat__action .is-danger { color: #d70015; }
+.creation-chat__action .is-cancel { border-radius: 14px; font-weight: 700; color: var(--accent-text, #c2410c); }
+.photo-crop { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 16px); background: #f2f2f7; color: var(--label, #1c1c1e); animation: creation-chat-fade .2s ease both; }
+.photo-crop__bar { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 44px; }
+.photo-crop__bar b { font-size: 17px; font-weight: 700; }
+.photo-crop__bar button { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 17px; color: var(--accent-text, #c2410c); }
+.photo-crop__bar .is-main { justify-self: end; font-weight: 700; }
+.photo-crop__bar .is-main:disabled { color: #c7c7cc; }
+.photo-crop__frame { margin-top: 12px; position: relative; width: min(100%, 360px); aspect-ratio: 1; overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 0 0 3px #fff, 0 8px 24px rgba(0,0,0,.12); touch-action: none; user-select: none; cursor: grab; }
+.photo-crop__frame img { position: absolute; max-width: none; pointer-events: none; }
+.photo-crop__hint { margin: 0; text-align: center; font-size: 14px; line-height: 1.6; color: var(--label-2, #6e6e73); }
+@media (prefers-reduced-motion: reduce) { .creation-chat__pane, .creation-chat__action > div, .photo-crop { animation: none !important; } }
+
+/* Look choice (زر / مقطع / صورة) with a live mini preview, and the video how-to. */
+.creation-chat__head { margin: 10px 16px 0; font-size: 13px; color: var(--label-2, #6e6e73); }
+.creation-chat__looks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.creation-chat__looks > button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 10px; border: 2px solid transparent; border-radius: 14px; background: #fff; font: inherit; color: var(--label, #1c1c1e); }
+.creation-chat__looks > button.is-on { border-color: var(--accent-text, #c2410c); }
+.creation-chat__looks > button > svg { position: absolute; top: 8px; inset-inline-end: 8px; width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: var(--accent-text, #c2410c); color: #fff; }
+.creation-chat__looks b { font-size: 15px; font-weight: 600; }
+.creation-chat__look { display: grid; place-items: center; width: 100%; height: 84px; border-radius: 10px; background: #f2f2f7; overflow: hidden; }
+.creation-chat__look i { display: flex; font-style: normal; }
+.creation-chat__look em { font-style: normal; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creation-chat__look .is-btn { align-items: center; gap: 6px; width: 86%; height: 30px; padding: 0 10px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.creation-chat__look .is-btn em { flex: 1; text-align: center; }
+.creation-chat__look .is-media { position: relative; flex-direction: column; align-items: center; width: 86%; border-radius: 8px; background: #fff; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.creation-chat__look .is-media img { width: 100%; height: 50px; object-fit: cover; background: #e5e5ea; }
+.creation-chat__look .is-media > svg, .creation-chat__look .is-media > span:not(:last-child) { position: absolute; top: 16px; }
+.creation-chat__look .is-media em { width: 100%; padding: 4px 6px; text-align: center; }
+.creation-chat__howto { margin: 4px 16px 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: var(--label-2, #6e6e73); }
+.creation-chat__howto li::marker { color: var(--accent-text, #c2410c); font-weight: 700; }
+
+/* Account sheet (23 Dec 2026): field on top with its prefix, guide inline below. */
+.creation-chat__acct-title { display: inline-flex; align-items: center; gap: 8px; }
+.creation-chat__cell.is-acct em { flex: none; font-style: normal; font-size: 17px; color: var(--label-2, #6e6e73); }
+.creation-chat__cell.is-acct input { font-size: 19px; }
+.creation-chat__pick-later { position: absolute; top: 6px; inset-inline-start: 6px; padding: 1px 6px; border-radius: 999px; background: var(--accent-fill, #ff6b2c); color: #fff; font-size: 10px; font-weight: 700; }
+.creation-chat__pick-accounts > button { position: relative; }
+.creation-chat__guide { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.creation-chat__guide li { display: grid; grid-template-columns: 28px 1fr; grid-template-areas: 'n t' 'n m'; gap: 8px 10px; padding: 12px 14px; border-radius: 12px; background: #fff; font-size: 15px; line-height: 1.5; color: var(--label, #1c1c1e); }
+.creation-chat__guide li > b { grid-area: n; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff4ec; color: var(--accent-text, #c2410c); font-size: 14px; }
+.creation-chat__guide li > span:not(.creation-chat__mock) { grid-area: t; }
+.creation-chat__mock { grid-area: m; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; border-radius: 10px; background: #f2f2f7; }
+.creation-chat__mock i { display: block; font-style: normal; }
+.creation-chat__mock .is-avatar { width: 36px; height: 36px; border-radius: 50%; background: #fffc00; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--accent-text, #c2410c); }
+.creation-chat__mock .is-line { width: 90px; height: 8px; border-radius: 4px; background: #d1d1d6; }
+.creation-chat__mock .is-line.is-short { width: 60px; }
+.creation-chat__mock .is-name { font-size: 15px; font-weight: 700; }
+.creation-chat__mock .is-user { padding: 2px 10px; border-radius: 999px; background: #fff; font-size: 13px; box-shadow: 0 0 0 2px var(--accent-text, #c2410c); }
+.creation-chat__mock .is-share, .creation-chat__mock .is-copy { width: 140px; padding: 6px; border-radius: 8px; background: #fff; font-size: 13px; text-align: center; }
+.creation-chat__mock .is-copy { box-shadow: 0 0 0 2px var(--accent-text, #c2410c); font-weight: 700; }
+
+/* Account sheet v2: big header, labelled field with a text example, actions at the bottom. */
+.creation-chat__acct { gap: 10px; }
+.creation-chat__acct-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0 10px; text-align: center; }
+.creation-chat__acct-head h3 { margin: 4px 0 0; font-size: 24px; font-weight: 800; color: var(--label, #1c1c1e); }
+.creation-chat__acct-head p { margin: 0; font-size: 16px; color: var(--label-2, #6e6e73); }
+.creation-chat__acct-label { margin: 6px 16px 0; font-size: 13px; color: var(--label-2, #6e6e73); }
+.creation-chat__acct-actions { margin-top: 14px; display: flex; flex-direction: column; gap: 4px; padding-bottom: calc(env(safe-area-inset-bottom) + 8px); }
+.creation-chat__acct-actions .creation-chat__bio-go { width: 100%; margin-bottom: 6px; }
+.creation-chat__acct-actions .creation-chat__bio-go:disabled { background: #e5e5ea; color: #8e8e93; }
+.creation-chat__acct-actions > button:not(.creation-chat__bio-go) { min-height: 48px; border: 0; background: none; font: inherit; font-size: 17px; font-weight: 600; color: var(--accent-text, #c2410c); }
+.creation-chat__acct-actions > button:last-child { color: var(--label-2, #6e6e73); font-weight: 500; }
+.creation-chat__acct-actions > .is-danger { color: #d70015 !important; }
+
+/* Owner (23 Dec 2026): while typing, the question and the field sit at the top of the
+   chat and the empty room below takes the keyboard, so nothing jumps. */
+@media (max-width: 1023.98px) {
+  .creation-chat.is-top .creation-chat__messages { flex: 0 1 auto; max-height: min(42%, 230px); }
+  .creation-chat.is-top .creation-chat__room { height: 0 !important; }
+  .creation-chat.is-top .creation-chat__input { margin-bottom: auto; padding-top: 10px; }
+}
+
+/* Owner (23 Dec 2026): the photo card is a square, and the plus fills its orange circle
+   so adding a photo reads stronger than «تخطي». */
+.creation-chat__upload { aspect-ratio: 1; width: min(66%, 240px); padding-top: 40px; display: flex; flex-direction: column; justify-content: center; }
+.creation-chat__upload label { gap: 8px; }
+.creation-chat__upload-icon { width: 96px; height: 96px; }
+
+/* Name step held in its keyboard shape (23 Dec 2026): a square field, the send
+   button always shown, and the keyboard's room kept empty below a line. */
+@media (max-width: 1023.98px) {
+  .creation-chat.is-hold .creation-chat__input input { border-radius: 14px; }
+  .creation-chat.is-hold .creation-chat__input button { width: 44px; margin-inline-end: 0; opacity: 1; transform: none; border-radius: 14px; }
+  .creation-chat.is-hold .creation-chat__input button:disabled { background: #ffd9c7; color: #fff; }
+}
+.creation-chat__kbd-room { position: fixed; inset-inline: 0; bottom: 0; height: var(--kbd-room, 40vh); background: #fff; z-index: 1; animation: creation-chat-fade .3s ease both; }
+
+/* Name step: only the question shows, at the top, the field right under it and a
+   short note; the rest stays plain white (owner's sketch, 23 Dec 2026). */
+@media (max-width: 1023.98px) {
+  .creation-chat.is-hold .creation-chat__messages { flex: 0 0 auto; -webkit-mask-image: none; mask-image: none; padding-top: 14px; padding-bottom: 6px; }
+  .creation-chat.is-hold .creation-chat__bubble { display: none; }
+  .creation-chat.is-hold p.creation-chat__bubble.is-bot:last-of-type { display: block; }
+  .creation-chat.is-hold .creation-chat__room { height: 0 !important; }
+  .creation-chat.is-hold .creation-chat__login { display: none; }
+}
+.creation-chat__hold-note { margin: 0 30px; font-size: 14px; color: #8a867c; }
+@media (max-width: 1023.98px) { .creation-chat.is-hold .creation-chat__input textarea { border-radius: 14px; } }
+.creation-chat__hold-ai { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 2px 30px 0; }
+.creation-chat__hold-ai .creation-chat__hold-note { margin: 0; }
+.creation-chat__hold-ai button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #f0d9cc; background: #fff7f2; color: var(--accent-text, #c2410c); font: inherit; font-size: 15px; font-weight: 700; }
+/* Bio held (23 Dec 2026): a bigger box, the count under it, the AI help last. */
+@media (max-width: 1023.98px) {
+  .creation-chat.is-hold .creation-chat__input { max-height: 200px; align-items: flex-start; }
+  .creation-chat.is-hold .creation-chat__input textarea { min-height: 88px !important; max-height: 132px; }
+}
+.creation-chat__hold-ai { width: calc(100% - 60px); }
+.creation-chat__hold-row { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: #8a867c; }
+.creation-chat__hold-row .is-near { color: #d70015; font-weight: 700; }
+.creation-chat__hold-ai button { margin-top: 6px; }
+.creation-chat.is-hold .creation-chat__dock.is-card { border-top: 0; }
+.creation-chat__acct-head { padding-bottom: 0; }
+/* Keyboard up shrinks the sheet; nothing in it may squash (the field vanished, 23 Dec 2026). */
+.creation-chat__csheet > *, .creation-chat__pane > * { flex-shrink: 0; }
+.creation-chat__cell.is-acct input { text-align: left; }

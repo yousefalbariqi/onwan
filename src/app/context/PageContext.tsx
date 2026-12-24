@@ -33,7 +33,7 @@ export interface Link {
   id: string;
   title: string;
   url: string;
-  platform?: 'instagram' | 'twitter' | 'tiktok' | 'youtube' | 'linkedin' | 'github' | 'facebook' | 'snapchat' | 'whatsapp' | 'telegram' | 'website' | 'email' | 'phone' | 'location' | 'custom' | 'file';
+  platform?: 'instagram' | 'twitter' | 'tiktok' | 'youtube' | 'linkedin' | 'github' | 'facebook' | 'snapchat' | 'whatsapp' | 'telegram' | 'threads' | 'spotify' | 'twitch' | 'kick' | 'discord' | 'pinterest' | 'website' | 'email' | 'phone' | 'location' | 'custom' | 'file';
   linkType?: 'url' | 'file';
   fileCategory?: 'cv' | 'menu' | 'other';
   fileName?: string;
@@ -152,6 +152,8 @@ export interface PageData {
     bannerY?: number;
     bannerZoom?: number;
     logoSize?: number;
+    // Note 131 (owner, 22 Dec 2026): hides the «حفظ جهة الاتصال» corner button on the public page.
+    hideContactButton?: boolean;
     positionX?: number;
     positionY?: number;
     zoom?: number;
@@ -601,8 +603,8 @@ export function PageProvider({ children, source }: { children: ReactNode; source
       if (skip?.()) return null;
       if (revision.current === null && !conflictRef.current) {
         const latest = await fetchMyPage();
-        if (JSON.stringify(mergeWithDefaults(latest.pageData)) !== JSON.stringify(savedRef.current)) { conflictRef.current = true; setConflict(true); }
-        else revision.current = latest.revision;
+        // Note 124: the last save wins, so a newer copy elsewhere never freezes this editor.
+        revision.current = latest.revision;
       }
       if (conflictRef.current || revision.current === null) throw new ApiError('توجد نسخة أحدث. راجع التعارض قبل الحفظ؛ تعديلاتك باقية محليًا.', 409, 'page_conflict');
       const send = async (request: NonNullable<typeof pendingRequest.current>) => {
@@ -624,7 +626,19 @@ export function PageProvider({ children, source }: { children: ReactNode; source
         }
         const request = { draft, data, revision: revision.current!, id: crypto.randomUUID() };
         pendingRequest.current = request;
-        return await send(request);
+        try {
+          return await send(request);
+        } catch (error) {
+          // Owner (23 Dec 2026): the last press wins. A newer copy saved from another
+          // device doesn't freeze this one: take the latest revision and send once more.
+          if (!(error instanceof ApiError && error.code === 'page_conflict')) throw error;
+          const latest = await fetchMyPage();
+          if (owner !== sessionOwner()) throw new Error('تغير الحساب أثناء الحفظ.');
+          revision.current = latest.revision;
+          const retry = { draft, data, revision: latest.revision, id: crypto.randomUUID() };
+          pendingRequest.current = retry;
+          return await send(retry);
+        }
       } catch (error) {
         if (error instanceof ApiError && error.code === 'page_conflict') {
           conflictRef.current = true; setConflict(true);
@@ -665,6 +679,31 @@ export function PageProvider({ children, source }: { children: ReactNode; source
     setIsDirty(Boolean(draft)); setDraftState(draft ? 'saved' : 'idle');
     lastDraft.current = JSON.stringify(draft);
   }, []);
+  // Note 124: coming back to a tab with no edits of its own quietly shows the
+  // copy saved from another device, so the customer never meets an old page.
+  const quietState = useRef({ dirty: false, saving: false });
+  quietState.current = { dirty: isDirty, saving };
+  useEffect(() => {
+    if (source || typeof document === 'undefined') return;
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible' || !getSessionToken() || quietState.current.dirty || quietState.current.saving || pendingRequest.current) return;
+      try {
+        const latest = await fetchMyPage();
+        if (latest.revision === revision.current || quietState.current.dirty || quietState.current.saving) return;
+        const loaded = mergeWithDefaults(latest.pageData);
+        const draft = latest.draft?.pageData && !latest.draft.conflict ? mergeWithDefaults(latest.draft.pageData) : null;
+        revision.current = latest.revision;
+        conflictRef.current = false; setConflict(false);
+        pageDataRef.current = draft ?? loaded; savedRef.current = loaded;
+        setPageData(draft ?? loaded); setSavedPageData(loaded); setSavedDraftData(draft ?? loaded); setAccount(latest.account);
+        setIsDirty(Boolean(draft)); setDraftState(draft ? 'saved' : 'idle');
+        lastDraft.current = JSON.stringify(draft);
+      } catch { /* Offline or signed out: the next save still works. */ }
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => { document.removeEventListener('visibilitychange', refresh); window.removeEventListener('focus', refresh); };
+  }, [source]);
 
 
   useEffect(() => {
@@ -749,12 +788,16 @@ export function PageProvider({ children, source }: { children: ReactNode; source
           if (!local && stored?.owner === sessionOwner() && stored?.revision === response.revision) local = mergeWithDefaults({ ...stored.data, username: loaded.username });
           if (local && JSON.stringify(local) === JSON.stringify(loaded) && stored?.revision !== response.revision) local = null;
           const differs = local && JSON.stringify(local) !== JSON.stringify(serverDraft ?? loaded);
-          const hasConflict = Boolean(response.draft?.conflict || (differs && stored?.revision !== response.revision));
+          // Note 124 (owner, 22 Dec 2026): no conflict screen. This device's own
+          // unsent edits stay and win when it publishes; a server draft older
+          // than the published page lost to that newer publish, so it is kept
+          // in local recovery and the live page opens.
+          if (response.draft?.conflict && serverDraft) void writeRecovery({ owner: sessionOwner(), data: serverDraft, revision: response.revision, savedAt: Date.now() }, `${sessionOwner()}:server-older:${Date.now()}`).catch(() => undefined);
           revision.current = response.revision;
-          conflictRef.current = hasConflict; setConflict(hasConflict);
-          const draft = local && differs ? local : serverDraft;
+          conflictRef.current = false; setConflict(false);
+          const draft = local && differs ? local : (response.draft?.conflict ? null : serverDraft);
           lastDraft.current = JSON.stringify(serverDraft);
-          setSavedDraftData(serverDraft ?? loaded);
+          setSavedDraftData((response.draft?.conflict ? null : serverDraft) ?? loaded);
           setPageData(draft ?? loaded);
           setSavedPageData(loaded);
           setSavedHistory(readHistory(sessionOwner()));

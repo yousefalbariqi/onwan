@@ -1,3 +1,4 @@
+import { doneKey, linkKeyboard } from '../lib/keyboard';
 import './mobileContent.css';
 import { AutoSaveStatus } from './AutoSaveStatus';
 import { contentBack, type ContentScreen } from '../../../shared/contentNavigation';
@@ -142,6 +143,12 @@ const PLATFORM_HOSTS: [RegExp, string][] = [
   [/(^|\.)snapchat\.com$/, 'snapchat'],
   [/(^|\.)(wa\.me|whatsapp\.com)$/, 'whatsapp'],
   [/(^|\.)(t\.me|telegram\.me|telegram\.org)$/, 'telegram'],
+  [/(^|\.)(threads\.net|threads\.com)$/, 'threads'],
+  [/(^|\.)spotify\.com$/, 'spotify'],
+  [/(^|\.)twitch\.tv$/, 'twitch'],
+  [/(^|\.)kick\.com$/, 'kick'],
+  [/(^|\.)(discord\.gg|discord\.com)$/, 'discord'],
+  [/(^|\.)(pinterest\.[a-z.]+|pin\.it)$/, 'pinterest'],
 ];
 
 function hostOf(raw: string) {
@@ -168,6 +175,7 @@ function detectPlatform(raw: string) {
 const PLATFORM_ALIASES: Record<string, string> = {
   instagram: 'instagram insta انستا انستقرام انستغرام', x: 'twitter x تويتر اكس', tiktok: 'tiktok تيك توك تيكتوك', youtube: 'youtube يوتيوب يوتوب',
   linkedin: 'linkedin لينكدان لينكد ان', github: 'github جيت هب قيت هب', facebook: 'facebook فيس فيسبوك', snapchat: 'snapchat snap سناب سناب شات', telegram: 'telegram تيليجرام تلجرام تليجرام',
+  threads: 'threads ثريدز ثريد', spotify: 'spotify سبوتيفاي سبوتيفاى بودكاست', twitch: 'twitch تويتش تواتش', kick: 'kick كيك', discord: 'discord ديسكورد دسكورد', pinterest: 'pinterest بنترست بنتريست',
 };
 const foldName = (value: string) => value.toLowerCase().replace(/[\s/._-]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
 function platformsFor(query: string) {
@@ -366,7 +374,7 @@ function Advanced({ children, label = 'خيارات إضافية' }: { children:
 // `onPendingChange`: the editor window is told while a form holds unadded
 // input, so closing it never drops that input silently.
 // `focusId` (note 22): an item tapped in the preview opens here for completing.
-export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef, externalSave = false, draftSave = false, inline = false, mobileOverview = false, addRequest, listRequest, onCommitted, onBusyChange }: { onBusyChange?: (busy: boolean) => void; mobileOverview?: boolean; inline?: boolean; addRequest?: { requestId: number; afterId: string | null }; listRequest?: number; onCommitted?: () => void; saveActionRef?: MutableRefObject<(() => Promise<void>) | null>; externalSave?: boolean; draftSave?: boolean; onPendingChange?: (pending: boolean) => void; focusId?: string | null; onFocused?: () => void } = {}) {
+export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef, externalSave = false, draftSave = false, inline = false, mobileOverview = false, addRequest, listRequest, onCommitted, onBusyChange, onDeleted, onTitle }: { onTitle?: (title: string | null) => void; onDeleted?: (title: string) => void; onBusyChange?: (busy: boolean) => void; mobileOverview?: boolean; inline?: boolean; addRequest?: { requestId: number; afterId: string | null; kind?: ContentKind }; listRequest?: number; onCommitted?: () => void; saveActionRef?: MutableRefObject<(() => Promise<void>) | null>; externalSave?: boolean; draftSave?: boolean; onPendingChange?: (pending: boolean) => void; focusId?: string | null; onFocused?: () => void } = {}) {
   const { pageData, saveDraft, saving, draftState, conflict, updatePageData, addLink, removeLink, updateLink, moveLink, reorderLink } = usePageContext();
   const links = pageData.links;
   const limitReached = links.length >= MAX_LINKS;
@@ -479,7 +487,8 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
     }
     insertionAnchor.current = addRequest.afterId;
     updatePageData({ editorForm: undefined });
-    setScreen({ name: 'choose' });
+    // Editor constitution step 12: the dock's «+» menu already picked the kind, so go straight to its form.
+    if (addRequest.kind && !limitReached) openForm(emptyForm(addRequest.kind)); else setScreen({ name: 'choose' });
     // The request is an explicit user action, not a side effect of typing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addRequest?.requestId]);
@@ -665,7 +674,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
       const count = links.filter((item) => item.display?.kind !== 'heading' && item.display?.sectionId === link.display?.sectionId).length;
       if (count) { setConfirm({ kind: 'deleteGroup', link, count }); return; }
     }
-    removeLink(link.id);
+    removeLink(link.id); onDeleted?.(link.title);
     if (screen.name === 'form') backToList();
   };
 
@@ -740,7 +749,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
           <div className="space-y-3 p-3">
             <div className="relative">
               <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#737373]" />
-              <input type="search" aria-label="البحث في الأيقونات" placeholder="ابحث عن أيقونة أو منصة…" value={iconQuery} onChange={(event) => setIconQuery(event.target.value)} className="h-10 w-full rounded-xl bg-[#F5F5F3] pl-3 pr-9 text-sm focus:outline-none" />
+              <input type="search" enterKeyHint="search" aria-label="البحث في الأيقونات" placeholder="ابحث عن أيقونة أو منصة…" value={iconQuery} onChange={(event) => setIconQuery(event.target.value)} className="h-10 w-full rounded-xl bg-[#F5F5F3] pl-3 pr-9 text-sm focus:outline-none" />
             </div>
             {!isFile && form.mode !== 'whatsapp' && form.mode !== 'email' && platforms.length > 0 && (
               <div>
@@ -809,7 +818,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
 
   const englishTitle = hasEnglish && form.kind !== 'text' && (
     <Group title="بالإنجليزية (اختياري)">
-      <div dir="ltr" className="px-4 py-1"><input value={form.titleEn} maxLength={255} onChange={(event) => update({ titleEn: event.target.value })} placeholder="Title in English" className="w-full bg-transparent py-3 text-[15px] text-[#111111] placeholder:text-[#D4D4D4] focus:outline-none" /></div>
+      <div dir="ltr" className="px-4 py-1"><input {...doneKey} autoCapitalize="words" value={form.titleEn} maxLength={255} onChange={(event) => update({ titleEn: event.target.value })} placeholder="Title in English" className="w-full bg-transparent py-3 text-[15px] text-[#111111] placeholder:text-[#D4D4D4] focus:outline-none" /></div>
     </Group>
   );
 
@@ -833,6 +842,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
             <input
               dir="ltr"
               inputMode="url"
+              {...linkKeyboard} {...doneKey}
               autoFocus={autoFocusFields && !form.url}
               aria-label="الرابط"
               aria-invalid={Boolean(linkError)}
@@ -890,13 +900,14 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
             name and icon in one row; how it shows and the rest wait behind
             «خيارات العرض المتقدمة». */}
         {!!form.url && renderIconChooser(
-          <input aria-label="عنوان الزر" maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value, titleTouched: true })} placeholder="عنوان الزر" className="w-full bg-transparent py-2.5 text-[16px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} />,
+          <input {...doneKey} aria-label="عنوان الزر" maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value, titleTouched: true })} placeholder="عنوان الزر" className="w-full bg-transparent py-2.5 text-[16px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} />,
           form.display.kind !== 'video',
         )}
-        {!!form.url && (form.display.kind !== 'video' || groupSelect || englishTitle) && (
+        {/* Editor constitution step 53: «ضمن مجموعة» is a basic question, so it sits outside the advanced options. */}
+        {!!form.url && groupSelect}
+        {!!form.url && (form.display.kind !== 'video' || englishTitle) && (
           <Advanced label="خيارات العرض المتقدمة">
             {form.display.kind !== 'video' && <LinkAppearanceEditor display={form.display} onChange={(display) => update({ display })} />}
-            {groupSelect}
             {englishTitle}
           </Advanced>
         )}
@@ -940,7 +951,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
       </label>}
       {!!fileError && <p role="alert" className="flex items-center gap-1 px-4 text-xs text-[#DC2626]"><AlertCircle className="h-4 w-4" />{fileError}{lastFile.current && ALLOWED_FILE_TYPES.includes(lastFile.current.type) && <button type="button" className="mr-auto font-bold underline" onClick={() => { if (lastFile.current) void pickFile(lastFile.current); }}>إعادة المحاولة</button>}</p>}
       <Group title="العنوان" footer="النص الذي يراه زوارك على الزر.">
-        <div className="px-4 py-1"><input aria-label="عنوان الملف" maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value, titleTouched: true })} placeholder="مثل: الملف التعريفي" className="w-full bg-transparent py-3 text-[16px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} /></div>
+        <div className="px-4 py-1"><input {...doneKey} aria-label="عنوان الملف" maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value, titleTouched: true })} placeholder="مثل: الملف التعريفي" className="w-full bg-transparent py-3 text-[16px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} /></div>
       </Group>
       {/* Note 44: display and group in view for files too; the rest stays folded. */}
       {!!form.url && <LinkAppearanceEditor display={form.display} fileImage={form.fileMimeType.startsWith('image/') ? form.url : undefined} onChange={(display) => update({ display })} />}
@@ -955,7 +966,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
       <Segmented options={[{ id: 'body', label: 'نبذة' }, { id: 'heading', label: 'عنوان' }] as const} value={form.textStyle} onChange={(textStyle) => update({ textStyle })} />
       {form.textStyle === 'heading' ? (
         <Group title="العنوان" footer="عنوان يفصل بين أجزاء صفحتك.">
-          <div className="px-4 py-1"><input aria-label="نص العنوان" autoFocus={autoFocusFields} maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value })} placeholder="مثل: خدماتنا" className="w-full bg-transparent py-3 text-[17px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} /></div>
+          <div className="px-4 py-1"><input {...doneKey} aria-label="نص العنوان" autoFocus={autoFocusFields} maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value })} placeholder="مثل: خدماتنا" className="w-full bg-transparent py-3 text-[17px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} /></div>
         </Group>
       ) : (
         <Group title="النبذة">
@@ -969,7 +980,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
         <Advanced>
           {hasEnglish && (form.textStyle === 'heading' ? (
             <Group title="بالإنجليزية (اختياري)">
-              <div dir="ltr" className="px-4 py-1"><input value={form.titleEn} maxLength={255} onChange={(event) => update({ titleEn: event.target.value })} placeholder="Heading in English" className="w-full bg-transparent py-3 text-[15px] placeholder:text-[#D4D4D4] focus:outline-none" /></div>
+              <div dir="ltr" className="px-4 py-1"><input {...doneKey} autoCapitalize="words" value={form.titleEn} maxLength={255} onChange={(event) => update({ titleEn: event.target.value })} placeholder="Heading in English" className="w-full bg-transparent py-3 text-[15px] placeholder:text-[#D4D4D4] focus:outline-none" /></div>
             </Group>
           ) : (
             <Group title="بالإنجليزية (اختياري)">
@@ -988,7 +999,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
       <>
         <Group title="اسم المجموعة">
           {!form.noName && (
-            <div className="px-4 py-1"><input aria-label="اسم المجموعة" autoFocus={autoFocusFields && !form.title} maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value })} placeholder="مثل: خدماتنا" className="w-full bg-transparent py-3 text-[17px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} /></div>
+            <div className="px-4 py-1"><input {...doneKey} aria-label="اسم المجموعة" autoFocus={autoFocusFields && !form.title} maxLength={120} value={form.title} onChange={(event) => update({ title: event.target.value })} placeholder="مثل: خدماتنا" className="w-full bg-transparent py-3 text-[17px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" style={{ fontFamily: 'Cairo, sans-serif' }} /></div>
           )}
           {/* P: «بدون اسم» — the group is saved with no title, and its items show
               directly on the page with no empty title bar above them. */}
@@ -1035,6 +1046,17 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
             );
           })}
         </Group>
+        {/* Step 52: create a new button right inside this group instead of leaving, adding and coming back. */}
+        {(() => {
+          const saved = links.some((item) => item.display?.kind === 'heading' && item.display.sectionId === form.display.sectionId);
+          const name = form.noName ? 'المجموعة' : `«${form.title.trim() || 'المجموعة'}»`;
+          return (
+            <button type="button" disabled={!saved || limitReached} onClick={() => openForm({ ...emptyForm('link'), display: { sectionId: form.display.sectionId } })}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-[#0a84ff]/60 bg-[#0a84ff]/5 px-4 text-[15px] font-bold text-[#0a6fd6] disabled:border-[#E7E7E7] disabled:bg-transparent disabled:text-[#a3a3a3]">
+              <Plus className="h-4 w-4" />{saved ? `زر جديد داخل ${name}` : 'سمِّ المجموعة أولًا، ثم أضف أزرارها هنا'}
+            </button>
+          );
+        })()}
         {candidates.some((item) => !form.sectionMembers.includes(item.id)) && (
           <Group title="إضافة عناصر" footer="العنصر المختار يُضاف إلى نهاية المجموعة.">
             {candidates.filter((item) => !form.sectionMembers.includes(item.id)).map((item) => {
@@ -1057,6 +1079,13 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
   const editing = screen.name === 'form' ? links.find((item) => item.id === (draftSave ? autoItemId.current : screen.id)) : undefined;
   const kindInfo = KINDS.find((item) => item.id === form.kind)!;
   const recognised = form.kind === 'link' && !(editing && !formIsNew.current) && Boolean(form.url.trim() && form.title.trim() && form.platform);
+  // Editor constitution step 39: the sheet's title names what is being edited («تعديل «واتساب»» or «زر جديد»).
+  const formTitle = screen.name !== 'form' ? null
+    : recognised ? form.title.trim()
+    : editing && !formIsNew.current ? `تعديل «${editing.title || kindInfo.label}»`
+    : `${kindInfo.label} جديد${form.kind === 'group' ? 'ة' : ''}`;
+  useEffect(() => { onTitle?.(formTitle); }, [formTitle]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onTitle?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Panel className={mobileOverview ? 'mobile-content-panel' : undefined}>
@@ -1099,7 +1128,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
           }
         }}>
           <Search size={21} aria-hidden="true" />
-          <input aria-label="ألصق رابطًا أو ابحث عن نوع محتوى" placeholder="ألصق رابطًا أو ابحث عن محتوى…" value={contentQuery} onChange={event => setContentQuery(event.target.value)} onPaste={event => {
+          <input enterKeyHint="go" {...linkKeyboard} aria-label="ألصق رابطًا أو ابحث عن نوع محتوى" placeholder="ألصق رابطًا أو ابحث عن محتوى…" value={contentQuery} onChange={event => setContentQuery(event.target.value)} onPaste={event => {
             const value = event.clipboardData.getData('text');
             const parsed = parseLinkInput(value);
             if (parsed && !('error' in parsed) && !limitReached) {
@@ -1142,6 +1171,11 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
                 </>}
               </div>
               {group && !ordering && <button type="button" className="mobile-content__group" aria-expanded={expandedGroup} onClick={() => setOpenGroups(expandedGroup ? openGroups.filter(id => id !== section) : [...openGroups, section!])}>{expandedGroup ? 'إخفاء عناصر المجموعة' : 'عرض عناصر المجموعة'}<ChevronDown size={16} /></button>}
+              {/* Editor constitution step 54: the open group ends with «زر جديد داخل …», right where its items are listed. */}
+              {!ordering && section && openGroups.includes(section) && !limitReached && (group ? !links.some(item => item.display?.sectionId === section && item.display?.kind !== 'heading') : links[index + 1]?.display?.sectionId !== section || links[index + 1]?.display?.kind === 'heading') && (() => {
+                const heading = links.find(item => item.display?.kind === 'heading' && item.display.sectionId === section);
+                return <button type="button" className="mobile-content__group-add" onClick={() => openForm({ ...emptyForm('link'), display: { sectionId: section } })}><Plus size={16} aria-hidden="true" />زر جديد داخل «{heading?.title || 'المجموعة'}»</button>;
+              })()}
               {actionsFor === link.id && !ordering && <div className="mobile-content__actions"><button type="button" onClick={() => openForm(formFromLink(link, links), link.id)}><Pencil size={16} />تعديل</button>{!(link.display?.kind === 'heading' && link.display.sectionId) && !limitReached && <button type="button" onClick={() => duplicateItem(link)}><Copy size={16} />تكرار العنصر</button>}<button type="button" onClick={() => deleteItem(link)}><Trash2 size={16} />حذف</button></div>}
             </div>;
           })}
@@ -1269,7 +1303,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
               {/* Note 58: once a pasted link is recognised, the header names it («إنستقرام») with its logo. */}
               {recognised ? <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#111111]/5"><SocialIcon platform={form.platform} iconStyle="color" className="h-4 w-4" /></span>
                 : <span className={`flex h-7 w-7 items-center justify-center rounded-lg ${kindInfo.tone}`}><kindInfo.Icon className="h-4 w-4" /></span>}
-              {recognised ? form.title.trim() : editing && !formIsNew.current ? `تعديل ${kindInfo.label}` : `${kindInfo.label} جديد${form.kind === 'group' ? 'ة' : ''}`}
+              {!onTitle && formTitle}
             </span>
             <span className="w-16" />
           </div>
@@ -1304,7 +1338,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
           message={`العناصر التي فيها (${confirm.count}) لن تُحذف؛ ستبقى في صفحتك خارج أي مجموعة.`}
           confirmLabel="حذف المجموعة فقط"
           cancelLabel="إلغاء"
-          onConfirm={() => { removeLink(confirm.link.id); setConfirm(null); if (screen.name === 'form') backToList(); }}
+          onConfirm={() => { removeLink(confirm.link.id); onDeleted?.(confirm.link.title); setConfirm(null); if (screen.name === 'form') backToList(); }}
           onCancel={() => setConfirm(null)}
         />
       )}

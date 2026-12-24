@@ -1,4 +1,4 @@
-import { loadStorefront } from './partnerReferral.js';
+import { cleanDoor, loadStorefront } from './partnerReferral.js';
 import { getPlans } from './account.js';
 
 // The annual public price (192.24 SAR) is every partner's fixed sale price.
@@ -63,6 +63,11 @@ function toNumber(value: string | null) {
 function partnerFloor(partner: Partner, plan: 'monthly' | 'annual') {
   const set = toNumber(plan === 'annual' ? partner.price_annual : partner.price_monthly);
   return set ?? (demoPricesOn() ? DEMO_PARTNER_FLOORS[plan] : null);
+}
+
+// '!' (set at application) or empty means no password was ever chosen.
+function hasPassword(hash: string | null | undefined) {
+  return Boolean(hash) && hash !== '!';
 }
 
 function publicPartner(partner: Partner) {
@@ -202,7 +207,7 @@ const handlers: Record<string, Handler> = {
     access: 'public',
     run: async (params) => {
       const p = await loadStorefront(params.partnerId);
-      return { partner: { id: p.id, shopName: p.shop_name, monthly: p.monthly, annual: p.annual } };
+      return { partner: { id: p.id, shopName: p.shop_name, monthly: p.monthly, annual: p.annual, door: cleanDoor(p.door_json) } };
     },
   },
   'storefront.save': {
@@ -253,7 +258,7 @@ const handlers: Record<string, Handler> = {
       const phone = normalizePhone(params.phone);
       const shopName = text(params.shopName, 'الاسم مطلوب.');
       const contactName = text(params.contactName, 'اسم المسؤول مطلوب.', 2, 120);
-      const city = String(params.city ?? '').trim().slice(0, 80) || null;
+      const city = text(params.city, 'المدينة مطلوبة.', 2, 80);
 
       if (!isValidEmail(email)) throw new HttpError(400, 'البريد الإلكتروني غير صالح.');
       if (!isValidPhone(phone)) throw new HttpError(400, 'رقم الجوال غير صالح.');
@@ -300,6 +305,52 @@ const handlers: Record<string, Handler> = {
     },
   },
 
+  // Owner, 23 Dec 2026: one email field first. A partner who already set a
+  // password is asked for it; anyone else gets a code (and, after the first
+  // code sign-in, sets a password). An unknown email gets the same «code»
+  // answer as a known one, so the reply does not reveal who is a partner.
+  'login.start': {
+    access: 'public',
+    run: async (params) => {
+      const email = normalizeEmail(params.email);
+      if (!isValidEmail(email)) throw new HttpError(400, 'البريد الإلكتروني غير صالح.');
+      const result = await pool.query<{ status: string; password_hash: string | null }>(
+        "select status, password_hash from partners where email = $1 and status <> 'deleted' limit 1",
+        [email],
+      );
+      const partner = result.rows[0];
+      if (partner && hasPassword(partner.password_hash)) return { next: 'password' as const };
+      if (partner && ['active', 'suspended', 'violation'].includes(partner.status)) {
+        await issueCode(email, 'partner_login', 'رمز الدخول إلى بوابة شركاء عنوان:');
+      }
+      return { next: 'code' as const, message: 'إن كان البريد لحساب شريك مفعّل، وصلك رمز الدخول الآن.' };
+    },
+  },
+
+  // «نسيت كلمة المرور»: a code to the email, then a new password.
+  'login.forgot': {
+    access: 'public',
+    run: async (params) => {
+      const email = normalizeEmail(params.email);
+      if (!isValidEmail(email)) throw new HttpError(400, 'البريد الإلكتروني غير صالح.');
+      const known = await pool.query("select 1 from partners where email = $1 and status in ('active', 'suspended', 'violation') limit 1", [email]);
+      if (known.rowCount) await issueCode(email, 'partner_login', 'رمز الدخول إلى بوابة شركاء عنوان:');
+      return { message: 'إن كان البريد لحساب شريك مفعّل، وصلك رمز الدخول الآن.' };
+    },
+  },
+
+  // A signed-in partner sets (first time) or replaces their password.
+  'password.set': {
+    access: 'partner',
+    run: async (params, partner) => {
+      const password = String(params.password ?? '');
+      const passwordError = validatePassword(password);
+      if (passwordError) throw new HttpError(400, passwordError);
+      await pool.query('update partners set password_hash = $2 where id = $1', [partner.id, hashPassword(password)]);
+      return { ok: true };
+    },
+  },
+
   'login.verifyCode': {
     access: 'public',
     run: async (params) => {
@@ -311,7 +362,12 @@ const handlers: Record<string, Handler> = {
       }
       if (partner.status === 'pending') throw new HttpError(403, 'طلب الشراكة قيد المراجعة. سيُفعَّل حسابك بعد موافقة الإدارة.');
       if (partner.status === 'rejected') throw new HttpError(403, 'لم يُقبل طلب الشراكة. تواصل مع إدارة عنوان.');
-      return { token: createSessionToken(partner.id, partner.email, 'partner'), partner: publicPartner(partner) };
+      return {
+        token: createSessionToken(partner.id, partner.email, 'partner'),
+        partner: publicPartner(partner),
+        // First sign-in (or a forgotten password): the portal asks for a new one.
+        needsPassword: !hasPassword((partner as Partner & { password_hash?: string }).password_hash) || params.reset === true,
+      };
     },
   },
 
@@ -843,7 +899,7 @@ const handlers: Record<string, Handler> = {
 export async function runPartnerAction(req: any, action: string, params: any, origin: string) {
   const handler = Object.prototype.hasOwnProperty.call(handlers, action) ? handlers[action] : null;
   // REQ-020: public entry points a robot would hammer.
-  if (['apply', 'login', 'login.sendCode'].includes(action)) await assertHuman(req, params);
+  if (['apply', 'login', 'login.sendCode', 'login.start', 'login.forgot'].includes(action)) await assertHuman(req, params);
 
   if (!handler) {
     throw new HttpError(400, 'إجراء غير معروف.');

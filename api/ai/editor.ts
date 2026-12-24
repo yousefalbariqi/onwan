@@ -50,6 +50,10 @@ const PLATFORMS: Record<string, { label: string; base: string }> = {
   telegram: { label: 'تلغرام', base: 'https://t.me/' },
   youtube: { label: 'يوتيوب', base: 'https://youtube.com/@' },
   facebook: { label: 'فيسبوك', base: 'https://facebook.com/' },
+  threads: { label: 'ثريدز', base: 'https://www.threads.net/@' },
+  twitch: { label: 'تويتش', base: 'https://twitch.tv/' },
+  kick: { label: 'كيك', base: 'https://kick.com/' },
+  pinterest: { label: 'بنترست', base: 'https://pinterest.com/' },
 };
 const FONTS = ['cairo', 'tajawal', 'almarai', 'plex', 'readex', 'amiri', 'naskh', 'markazi', 'kufi', 'reemkufi', 'changa', 'messiri', 'alexandria', 'lalezar', 'lemonada', 'ruqaa'];
 

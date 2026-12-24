@@ -10,6 +10,7 @@ import { BannerCropSheet } from './BannerCropSheet';
 import { hasTransparency } from '../lib/imageTransparency';
 import { ProfileImageDisplay } from './ProfileImageDisplay';
 import { loadFont } from '../lib/fonts';
+import { doneKey } from '../lib/keyboard';
 import './mobileHeaderEditor.css';
 import { ImageProblem, compressImage } from '../lib/compressImage';
 
@@ -28,10 +29,12 @@ const IMAGE_FAMILIES: { id: string; label: string; hint: string; shapes: { id: H
 ];
 
 
-export function MobileHeaderEditor({ logoZoomOut = false, logoBanner = false, essentials = false, onBusyChange }: { onBusyChange?: (busy: boolean) => void; logoZoomOut?: boolean; logoBanner?: boolean; essentials?: boolean } = {}) {
+export function MobileHeaderEditor({ logoZoomOut = false, logoBanner = false, essentials = false, onBusyChange, photoMenuRequest }: { onBusyChange?: (busy: boolean) => void; logoZoomOut?: boolean; logoBanner?: boolean; essentials?: boolean; photoMenuRequest?: number } = {}) {
   const { pageData, updatePageData, updateProfileStyle, updateTypography } = usePageContext();
   const style = pageData.profileStyle;
   const [imageSheet, setImageSheet] = useState<'menu' | 'crop' | null>(null);
+  // Editor constitution step 34: tapping the photo on the page opens the photo's own menu first.
+  useEffect(() => { if (photoMenuRequest && pageData.profileImage) setImageSheet('menu'); }, [photoMenuRequest]); // eslint-disable-line react-hooks/exhaustive-deps
   const nameFont = pageData.typography?.nameFont;
   const nameColor = pageData.customColors?.nameColor || pageData.theme.textColor;
   useEffect(() => { if (nameFont) loadFont(nameFont); }, [nameFont]);
@@ -154,7 +157,7 @@ export function MobileHeaderEditor({ logoZoomOut = false, logoBanner = false, es
       {bannerCrop && !!style.bannerImage && <BannerCropSheet onClose={() => setBannerCrop(false)} />}
       <section className="identity-editor__text">
         <label htmlFor={`${uploadId}-name`}>الاسم</label>
-        <input id={`${uploadId}-name`} value={pageData.name} maxLength={80} onChange={event => updatePageData({ name: event.target.value })} placeholder="اسمك أو اسم نشاطك" />
+        <input {...doneKey} id={`${uploadId}-name`} value={pageData.name} maxLength={80} onChange={event => updatePageData({ name: event.target.value })} placeholder="اسمك أو اسم نشاطك" />
         {/* Editor phase 3: font and colour live in their own tools. */}
         {!essentials && <>
         <div className="identity-editor__setting">
@@ -173,7 +176,7 @@ export function MobileHeaderEditor({ logoZoomOut = false, logoBanner = false, es
       {!essentials && <details className="identity-editor__extra"><summary>الاسم والنبذة بالإنجليزية (اختياري)</summary>
       <Group title="الاسم بالإنجليزية (اختياري)">
         <div dir="ltr" className="px-4 py-1">
-          <input value={pageData.translations?.en?.name || ''} onChange={(e) => updatePageData({ translations: { en: { ...pageData.translations?.en, name: e.target.value } } })} placeholder="Name" className="w-full bg-transparent py-3 text-[17px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" />
+          <input {...doneKey} autoCapitalize="words" value={pageData.translations?.en?.name || ''} onChange={(e) => updatePageData({ translations: { en: { ...pageData.translations?.en, name: e.target.value } } })} placeholder="Name" className="w-full bg-transparent py-3 text-[17px] font-bold text-[#111111] placeholder:font-normal placeholder:text-[#D4D4D4] focus:outline-none" />
         </div>
       </Group>
 

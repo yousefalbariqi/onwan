@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { PageProvider, PageSource, mergeWithDefaults, usePageContext } from '../context/PageContext';
 import Builder from '../pages/Builder';
 import { PartnerAccount, partnerCall, getPartnerToken } from './partnerApi';
-import { ROOT_DOMAIN, USERNAME_PATTERN } from '../lib/site';
+import { ROOT_DOMAIN, USERNAME_PATTERN, partnerLink } from '../lib/site';
 import { Button, ErrorNote, Field, inputClass } from '../admin/ui';
 
 function OrderFlow({ partner, orderId, draftKey }: { partner: PartnerAccount; orderId?: string; draftKey: string }) {
@@ -43,7 +43,7 @@ function OrderFlow({ partner, orderId, draftKey }: { partner: PartnerAccount; or
     finally { setBusy(false); }
   }
   return <>
-    <Builder staffEdit={{ title: 'تجهيز صفحة العميل', onExit: () => navigate('/partner'), onContinue: () => { if (isDraft) void save().then(() => partnerCall('orders.markReady', { id: orderId })).catch(() => undefined); setCheckout(true); }, continueLabel: isDraft ? 'جاهز للمراجعة' : orderId ? 'إنهاء التعديل' : 'إرسال للعميل' }} />
+    <Builder staffEdit={{ title: 'تجهيز صفحة العميل', onExit: () => navigate(partnerLink('portal')), onContinue: () => { if (isDraft) void save().then(() => partnerCall('orders.markReady', { id: orderId })).catch(() => undefined); setCheckout(true); }, continueLabel: isDraft ? 'جاهز للمراجعة' : orderId ? 'إنهاء التعديل' : 'إرسال للعميل' }} />
     {checkout && isDraft && meta && (
       <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/30 sm:items-center sm:p-4" dir="rtl" style={{ fontFamily: 'Tajawal, sans-serif' }}>
         <section className="max-h-[94dvh] w-full max-w-md overflow-y-auto rounded-t-[28px] bg-[#F5F5F3] px-5 pb-7 pt-5 sm:rounded-[28px]">
@@ -54,7 +54,7 @@ function OrderFlow({ partner, orderId, draftKey }: { partner: PartnerAccount; or
               <p className="text-[15px] leading-7 text-[#737373]">{created.emailed ? 'وصل العميلَ رابط آمن يعاين فيه تصميمه ثم يشتري.' : 'حُفظ الطلب، لكن تعذر إرسال البريد. شارك الرابط أدناه.'}</p>
               <input readOnly value={created.payLink} className={inputClass} dir="ltr" onFocus={(e) => e.target.select()} />
               {partner.testMode && <a href={created.payLink} target="_blank" rel="noopener noreferrer" className="flex min-h-[52px] w-full items-center justify-center rounded-2xl bg-[#FF6B2C] text-[17px] font-bold text-white">فتح رابط العميل (تجربة)</a>}
-              <button onClick={() => navigate('/partner')} className="min-h-[52px] w-full rounded-2xl bg-[#111111] text-[17px] font-bold text-white">العودة إلى الطلبات</button>
+              <button onClick={() => navigate(partnerLink('portal'))} className="min-h-[52px] w-full rounded-2xl bg-[#111111] text-[17px] font-bold text-white">العودة إلى الطلبات</button>
             </div>
           ) : (
             <div className="space-y-4">
@@ -81,10 +81,10 @@ function OrderFlow({ partner, orderId, draftKey }: { partner: PartnerAccount; or
     )}
     {checkout && !isDraft && <div className="fixed inset-0 z-[100] overflow-y-auto bg-gray-50 p-4" dir="rtl"><section className="mx-auto my-6 max-w-lg space-y-5 rounded-3xl bg-white p-6 shadow-sm">
       <h1 className="text-xl font-black">{created ? `الطلب #${created.orderNumber}` : orderId ? 'تم حفظ تصميم الطلب' : 'إرسال رابط إكمال الاشتراك'}</h1>
-      {orderId ? <><p>تم حفظ التعديلات على الطلب. يبقى رابط العميل نفسه؛ يمكنك إعادة إرساله من البوابة.</p><Button onClick={() => navigate('/partner')}>العودة للطلبات</Button></> : created ? <>
+      {orderId ? <><p>تم حفظ التعديلات على الطلب. يبقى رابط العميل نفسه؛ يمكنك إعادة إرساله من البوابة.</p><Button onClick={() => navigate(partnerLink('portal'))}>العودة للطلبات</Button></> : created ? <>
         <p>{created.emailed ? 'أُرسل الرابط إلى بريد العميل. يكمل العميل الاشتراك بنفسه، وتبقى العملية مسجّلة باسمك.' : 'حُفظ الطلب، لكن تعذر إرسال البريد. أعد إرساله من البوابة أو شارك الرابط أدناه.'}</p>
         <input readOnly value={created.payLink} className={inputClass} dir="ltr" onFocus={e => e.target.select()} />
-        <Button tone="primary" onClick={() => navigate('/partner')}>العودة لبوابة الشريك</Button>
+        <Button tone="primary" onClick={() => navigate(partnerLink('portal'))}>العودة لبوابة الشريك</Button>
       </> : <>
         <p className="text-sm leading-6 text-gray-500">التصميم جاهز لـ«{pageData.name || 'العميل'}». يُرسل الرابط إلى البريد فقط؛ رقم الجوال لبيانات حساب العميل.</p>
         <Field label="اسم رابط الصفحة"><div dir="ltr" className="flex items-center gap-2"><input className={inputClass} value={form.username} onChange={e => setForm({ ...form, username: e.target.value.toLowerCase().replace(/\s/g, '') })} /><span>.{ROOT_DOMAIN}</span></div></Field>
@@ -118,7 +118,7 @@ export default function PartnerOrderEditor() {
       return { pageData };
     },
   }), [draftKey, orderId]);
-  if (error) return <main className="p-8 text-center" dir="rtl"><p>{error}</p><button onClick={() => navigate('/partner')}>العودة لبوابة الشريك</button></main>;
+  if (error) return <main className="p-8 text-center" dir="rtl"><p>{error}</p><button onClick={() => navigate(partnerLink('portal'))}>العودة لبوابة الشريك</button></main>;
   if (!partner) return <main className="p-8 text-center">جارٍ فتح المحرر…</main>;
   return <PageProvider source={source}><OrderFlow partner={partner} orderId={orderId} draftKey={draftKey} /></PageProvider>;
 }

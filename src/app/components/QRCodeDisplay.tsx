@@ -131,7 +131,7 @@ export function SharingPanel({ username }: { username: string }) {
       </details>}
     </Group>
 
-    <Group title="Google Wallet">
+    {!isAppleDevice() && <Group title="Google Wallet">
       <div className="flex flex-wrap items-center gap-3 px-4 py-3">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#F5F5F3] text-[#737373]"><WalletCards size={18} /></span>
         <div className="min-w-0 flex-1"><p className="text-sm text-[#111111]">بطاقتك على Android</p><p className="mt-0.5 text-xs text-[#737373]">متاحة الآن</p></div>
@@ -143,7 +143,7 @@ export function SharingPanel({ username }: { username: string }) {
           finally { setGoogleBusy(false); }
         }}><img src="/google-wallet-add-ar.svg" alt="إضافة إلى Google Wallet" className="h-12 w-auto max-w-[180px]" /></button>
       </div>
-    </Group>
+    </Group>}
 
     {googleBusy && <p role="status" className="px-4 text-sm text-[#737373]">جارٍ تجهيز البطاقة…</p>}
     {googleError && <p role="alert" className="px-4 text-sm text-red-700">{googleError}</p>}
@@ -159,6 +159,58 @@ export function SharingPanel({ username }: { username: string }) {
   </div>;
 }
 
+// Google Wallet cannot be used on iPhone/iPad, so its button is hidden there.
+const isAppleDevice = () => typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1));
+
 export function QRCodeDisplay({ username }: { username: string }) {
   return <Dialog><DialogTrigger asChild><button type="button" className="rounded-full border bg-white px-4 py-2 text-sm font-bold">مشاركة</button></DialogTrigger><DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto bg-[#F5F5F3] p-0"><DialogTitle className="px-5 pt-5">المشاركة</DialogTitle><SharingPanel username={username} /></DialogContent></Dialog>;
+}
+
+// Note 129 (owner, 22 Dec 2026): a compact sharing row at the top of Settings —
+// link with copy, then QR, Apple Wallet and Google Wallet as small tiles.
+export function ShareStrip({ username }: { username: string }) {
+  const { pageData } = usePageContext();
+  const url = pageUrl(username);
+  const [qr, setQr] = useState('');
+  const [busy, setBusy] = useState<'' | 'apple' | 'google'>('');
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    let alive = true;
+    QRCode.toDataURL(url, { width: 1200, margin: 4, errorCorrectionLevel: 'H' }).then(value => { if (alive) setQr(value); }, () => {});
+    return () => { alive = false; };
+  }, [url]);
+  const copy = async () => {
+    let ok = false;
+    try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url); ok = true; } } catch { /* fallback below */ }
+    if (!ok) { try { const box = document.createElement('textarea'); box.value = url; box.style.position = 'fixed'; box.style.opacity = '0'; document.body.appendChild(box); box.select(); ok = document.execCommand('copy'); box.remove(); } catch { ok = false; } }
+    setNotice(ok ? 'تم نسخ الرابط' : 'تعذر النسخ؛ انسخه من الحقل.');
+  };
+  const wallet = async (kind: 'apple' | 'google') => {
+    if (busy) return;
+    setBusy(kind); setNotice('');
+    try {
+      const link = kind === 'apple'
+        ? await (pageData.profileImage ? prepareWalletLogo(pageData.profileImage).then(artwork => requestWalletPassLink(undefined, artwork), () => requestWalletPassLink()) : requestWalletPassLink())
+        : await requestGoogleWalletLink(pageData.extractedColors?.find(color => /^#[0-9a-f]{6}$/i.test(color)) || (/^#[0-9a-f]{6}$/i.test(pageData.theme.buttonColor) ? pageData.theme.buttonColor : '#111111'));
+      window.location.assign(link);
+    } catch (error) { setNotice(error instanceof Error ? error.message : 'تعذر تجهيز البطاقة. حاول مجددًا.'); }
+    finally { setBusy(''); }
+  };
+  const tile = 'flex min-h-[64px] flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-[#F5F5F3] px-1 text-[12px] font-bold text-[#111111] disabled:opacity-40';
+  return <Group title="المشاركة">
+    <div className="flex items-center gap-1 px-3 py-1.5">
+      <input aria-label="رابط الصفحة" readOnly value={url} dir="ltr" onFocus={event => event.target.select()} className="min-h-10 min-w-0 flex-1 bg-transparent text-left text-sm text-[#111111] focus:outline-none" />
+      <button type="button" onClick={() => void copy()} aria-label="نسخ الرابط" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#C2410C] hover:bg-black/5"><Copy size={18} /></button>
+    </div>
+    <div className="flex gap-2 px-3 py-3">
+      <button type="button" className={tile} disabled={!qr} onClick={() => { if (qr) void saveImage(qr, `onwan-${username}-qr.png`); }}><QrCode size={20} aria-hidden="true" />الباركود</button>
+    </div>
+    {/* Owner (23 Dec 2026): show the official wallet badges, and no Google Wallet on iPhone. */}
+    <div className="flex flex-wrap items-center justify-center gap-3 px-3 pb-3">
+      <button type="button" disabled={Boolean(busy)} aria-busy={busy === 'apple'} aria-label="إضافة إلى Apple Wallet" onClick={() => void wallet('apple')} className="disabled:opacity-50"><img src="/apple-wallet-add-en.png" alt="Add to Apple Wallet" className="h-12 w-auto" /></button>
+      {!isAppleDevice() && <button type="button" disabled={Boolean(busy)} aria-busy={busy === 'google'} aria-label="إضافة إلى Google Wallet" onClick={() => void wallet('google')} className="disabled:opacity-50"><img src="/google-wallet-add-ar.svg" alt="إضافة إلى Google Wallet" className="h-12 w-auto max-w-[180px]" /></button>}
+    </div>
+    {busy && <p role="status" className="px-4 pb-2 text-center text-xs text-[#737373]">جارٍ تجهيز البطاقة…</p>}
+    {notice && <p role="status" aria-live="polite" className="px-4 pb-3 text-xs text-[#737373]">{notice}</p>}
+  </Group>;
 }

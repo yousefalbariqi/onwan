@@ -89,6 +89,17 @@ test('retry after a lost publication response reuses its operation instead of pu
   assert.equal(e.api.calls.length, 2); assert.equal(e.api.calls[0].id, e.api.calls[1].id); assert.equal(e.value.isDirty, false);
 });
 
+test('the last press wins: a newer save from another device is overwritten, not frozen (owner, 23 Dec 2026)', async () => {
+  const e = await editor(); let attempts = 0;
+  e.api.publish = async (data, revision) => { if (++attempts === 1) throw new e.api.ApiError('conflict', 409, 'page_conflict'); return { revision: revision + 1, pageData: data, account: { kind: 'nonprofit', pageStatus: 'published' } }; };
+  e.value.updatePageData({ bio: 'mine wins' }); await e.flush();
+  e.api.snapshot = { ...e.api.snapshot, revision: 7 };
+  await e.value.save(); await e.flush();
+  const sent = e.api.calls.filter(call => !call.draft);
+  assert.equal(sent.length, 2); assert.equal(sent[1].revision, 7); assert.notEqual(sent[0].id, sent[1].id);
+  assert.equal(sent[1].data.bio, 'mine wins'); assert.equal(e.value.conflict, false); assert.equal(e.value.isDirty, false);
+});
+
 test('a server conflict blocks further writes and retains local changes', async () => {
   const e = await editor(); e.api.draft = async () => { throw new e.api.ApiError('conflict', 409, 'page_conflict'); };
   e.value.updatePageData({ bio: 'local survives' }); await e.flush(); await e.advance(2500);
@@ -96,10 +107,10 @@ test('a server conflict blocks further writes and retains local changes', async 
   e.value.updatePageData({ bio: 'even newer' }); await e.flush(); await e.advance(2500);
   assert.equal(e.api.calls.length, count); assert.equal(e.value.pageData.bio, 'even newer');
 });
-test('recovery preserves a local branch instead of silently preferring the server draft', async () => {
+test('recovery keeps this device\'s edits and, with the last save winning (note 124), carries on without a conflict screen', async () => {
   const e = await editor({ local: { revision: 1, data: { bio: 'local branch' } }, serverData: { bio: 'published' }, serverDraft: { bio: 'other device' }, revision: 2 });
-  assert.equal(e.value.pageData.bio, 'local branch'); assert.equal(e.value.conflict, true);
-  await e.advance(2500); assert.equal(e.api.calls.length, 0);
+  assert.equal(e.value.pageData.bio, 'local branch'); assert.equal(e.value.conflict, false);
+  await e.advance(2500); assert.ok(e.api.calls.length > 0, 'the local edits are saved instead of freezing');
 });
 
 test('returning to the published content clears its obsolete server draft', async () => {

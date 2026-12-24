@@ -7,4 +7,5 @@ export const LAUNCH_HIDDEN = {
   nfc: true,
   customDomain: true,
   nonprofit: true, // the «جمعية أو جهة غير ربحية» choice when creating a page
+  superOnwan: true, // «سوبر عنوان» المساعد الذكي في المحرر (ملاحظة 128، 22 ديسمبر 2026)
 } as const;

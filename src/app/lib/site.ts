@@ -27,6 +27,35 @@ export function isLocalHost() {
   return host === 'localhost' || /^[0-9.]+$/.test(host) || host.endsWith('.local');
 }
 
+// Partners have two addresses (owner, 23 Dec 2026): partners.onwan.link is the
+// application only; partner.onwan.link is the portal (sign-in, orders). On a
+// local dev host there are no subdomains, so /partners and /partner are used.
+export const PARTNER_HOST = `partner.${ROOT_DOMAIN}`;
+export const PARTNERS_APPLY_HOST = `partners.${ROOT_DOMAIN}`;
+
+export function isPartnerHost() {
+  return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === PARTNER_HOST;
+}
+
+export function isPartnersApplyHost() {
+  return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === PARTNERS_APPLY_HOST;
+}
+
+type PartnerPlace = 'apply' | 'portal' | 'login' | 'new' | `edit/${string}`;
+
+// The right address for each partner screen: a path on its own host, a full
+// URL when it lives on the other partner host, or the dev paths locally.
+export function partnerLink(place: PartnerPlace) {
+  if (isPartnerHost() || isPartnersApplyHost()) {
+    if (place === 'apply') return isPartnersApplyHost() ? '/' : `https://${PARTNERS_APPLY_HOST}`;
+    const path = place === 'portal' || place === 'login' ? '/' : `/${place}`;
+    return isPartnerHost() ? path : `https://${PARTNER_HOST}${path}`;
+  }
+  if (place === 'apply') return '/partners';
+  if (place === 'portal' || place === 'login') return '/partner';
+  return `/partner/${place}`;
+}
+
 // A path inside the panel: root on the admin subdomain, under /admin in dev.
 export function adminLink(sub = '') {
   const base = isAdminHost() ? '' : '/admin';
@@ -56,7 +85,7 @@ export function getSubdomainUsername() {
 
   const label = host.slice(0, -suffix.length);
 
-  return label && label !== 'www' && label !== 'nonprofit' && label !== 'admin' && USERNAME_PATTERN.test(label) ? label : null;
+  return label && label !== 'www' && label !== 'nonprofit' && label !== 'admin' && label !== 'partner' && label !== 'partners' && USERNAME_PATTERN.test(label) ? label : null;
 }
 
 // DOMAIN-03: the hostname when the app is opened on an entity's own domain

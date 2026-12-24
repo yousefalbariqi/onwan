@@ -20,7 +20,10 @@ export async function mutatePage(userId: string, body: any, options: { staffName
     if (row.last_edit_operation === body.operationId) {
       revision = Number(row.edit_revision);
     } else {
-      if (Number(row.edit_revision) !== body.revision) throw new HttpError(409, 'توجد نسخة أحدث من جهاز أو تبويب آخر. احتفظنا بتعديلاتك؛ راجع النسختين قبل المتابعة.', 'page_conflict');
+      // Note 124 (owner, 22 Dec 2026): for the customer the last save wins —
+      // whichever device presses «انشر» is what goes live. Page revisions keep
+      // the history. Staff edits still stop on a stale copy.
+      if (options.staffName && Number(row.edit_revision) !== body.revision) throw new HttpError(409, 'توجد نسخة أحدث من جهاز أو تبويب آخر. احتفظنا بتعديلاتك؛ راجع النسختين قبل المتابعة.', 'page_conflict');
       if (body.draft === true) {
         const data = body.pageData;
         if (data !== null && (!data || typeof data !== 'object' || JSON.stringify(data).length > MAX_DRAFT_CHARS)) throw new HttpError(400, 'مسودة غير صالحة أو كبيرة جدًا.');

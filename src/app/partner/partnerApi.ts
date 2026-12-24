@@ -36,7 +36,7 @@ export async function partnerCall<T = any>(action: string, params: Record<string
   const token = getPartnerToken();
   if (params.pageData) params = { ...params, pageData: await moveInlineMedia(params.pageData as PageData, token) };
   // REQ-020: the public entry points carry the «لست روبوتًا» token.
-  if (['apply', 'login', 'login.sendCode'].includes(action)) params = { ...params, turnstileToken: takeTurnstileToken() };
+  if (['apply', 'login', 'login.sendCode', 'login.start', 'login.forgot'].includes(action)) params = { ...params, turnstileToken: takeTurnstileToken() };
   let response: Response;
 
   try {
