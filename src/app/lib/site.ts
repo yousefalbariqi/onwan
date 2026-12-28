@@ -41,6 +41,13 @@ export function isPartnersApplyHost() {
   return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === PARTNERS_APPLY_HOST;
 }
 
+// code.onwan.link: where a buyer from the Salla shop enters their code.
+export const CODE_HOST = `code.${ROOT_DOMAIN}`;
+
+export function isCodeHost() {
+  return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === CODE_HOST;
+}
+
 type PartnerPlace = 'apply' | 'portal' | 'login' | 'new' | `edit/${string}`;
 
 // The right address for each partner screen: a path on its own host, a full
@@ -85,7 +92,7 @@ export function getSubdomainUsername() {
 
   const label = host.slice(0, -suffix.length);
 
-  return label && label !== 'www' && label !== 'nonprofit' && label !== 'admin' && label !== 'partner' && label !== 'partners' && USERNAME_PATTERN.test(label) ? label : null;
+  return label && label !== 'www' && label !== 'nonprofit' && label !== 'admin' && label !== 'partner' && label !== 'partners' && label !== 'code' && USERNAME_PATTERN.test(label) ? label : null;
 }
 
 // DOMAIN-03: the hostname when the app is opened on an entity's own domain

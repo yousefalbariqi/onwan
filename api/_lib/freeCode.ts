@@ -3,12 +3,16 @@
 // bring the total to zero are accepted here: there is nothing to charge, so
 // the gateway is skipped and the page is published at once, like a paid one.
 // The codes themselves are rows in discount_codes (PAY-03).
+// 28 Dec 2026: codes bought in the Salla shop (phase52) are spent here too, so a
+// page is activated in one place whichever code it came with.
+import { checkActivationCode, isShopCode, spendActivationCode } from './activationCodes.js';
 import { pool } from './db.js';
 import { HttpError } from './http.js';
 import { activateSubscription, getAccountSummary, getPlans, normalizeDiscountCode } from './account.js';
 import { getPageDataByUserId, savePageData } from './page.js';
 import { purgePublicPage } from './publicCache.js';
 import { subscriptionCheckoutPolicy } from '../../shared/subscriptionCheckout.js';
+import { cleanActivationCode, formatActivationCode } from '../../shared/activationCode.js';
 import type { PoolClient } from 'pg';
 import type { SessionUser } from './session.js';
 
@@ -31,7 +35,7 @@ async function freeCode(client: PoolClient | typeof pool, rawCode: unknown, user
 
 // The checks a payment would make, so a free code never publishes a page the
 // gateway would have refused.
-async function eligible(client: PoolClient | typeof pool, userId: string, lock = false) {
+async function eligible(client: PoolClient | typeof pool, userId: string, { lock = false, bought = false } = {}) {
   const check = (await client.query(`select u.account_kind, u.email_verified_at, u.status,
       exists(select 1 from subscriptions where user_id = u.id and starts_at is not null) as subscribed,
       exists(select 1 from geidea_orders where user_id = u.id and status in ('paid','publication_failed')) as paid,
@@ -41,23 +45,30 @@ async function eligible(client: PoolClient | typeof pool, userId: string, lock =
   if (!check || check.status !== 'active' || !check.email_verified_at || check.account_kind === 'nonprofit') throw new HttpError(403, 'أكمل حسابك وتأكيد بريدك أولًا.');
   // For the first subscription only.
   if (check.subscribed || check.paid) throw new HttpError(409, 'الكود للاشتراك الأول فقط.');
-  // A partner's customer already has the partner's own price.
-  if (check.referred) throw new HttpError(409, 'سعر رابط الشريك خاص ولا يجمع مع كود.');
+  // A partner's customer already has the partner's own price. A code they
+  // bought is honoured all the same.
+  if (check.referred && !bought) throw new HttpError(409, 'سعر رابط الشريك خاص ولا يجمع مع كود.');
   return check;
 }
 
 export async function checkFreeCode(params: any, user: SessionUser) {
-  await eligible(pool, user.id);
+  const bought = await isShopCode(params.code);
+  await eligible(pool, user.id, { bought });
+  if (bought) {
+    await checkActivationCode(params.code, `user:${user.id}`);
+    return { code: formatActivationCode(cleanActivationCode(params.code)), listPrice: subscriptionCheckoutPolicy(await getPlans(user.id)).total, total: 0 };
+  }
   const { code, listPrice } = await freeCode(pool, params.code, user.id);
   return { code, listPrice, total: 0 };
 }
 
 export async function redeemFreeCode(params: any, user: SessionUser) {
+  const bought = await isShopCode(params.code);
   const client = await pool.connect(); let username: string | undefined;
   try {
     await client.query('begin');
-    const check = await eligible(client, user.id, true);
-    const { code } = await freeCode(client, params.code, user.id, true);
+    const check = await eligible(client, user.id, { lock: true, bought });
+    const code = bought ? `SALLA-${(await spendActivationCode(client, params.code, user.id)).hint}` : (await freeCode(client, params.code, user.id, true)).code;
     const page = (await client.query('select status,draft_json from pages where user_id=$1 for update', [user.id])).rows[0];
     const data = page?.draft_json ?? await getPageDataByUserId(user.id, client);
     if (!page || page.status === 'suspended' || !check.name || !data?.name?.trim() || data.editorForm) throw new HttpError(409, 'أكمل صفحتك واختر رابطها واحفظها أولًا.');
@@ -67,8 +78,8 @@ export async function redeemFreeCode(params: any, user: SessionUser) {
     await client.query("update pages set status='published',draft_json=null,draft_saved_at=null,draft_base_revision=null where user_id=$1", [user.id]);
     // A zero line in the ledger, so the administration sees how it was paid.
     await client.query(`insert into payments(user_id,kind,amount,reference,label,recorded_by) values($1,'subscription',0,$2,$3,'code')`,
-      [user.id, reference, `اشتراك سنوي مجاني — كود ${code}`]);
-    await client.query('update discount_codes set used_count = used_count + 1 where code = $1', [code]);
+      [user.id, reference, bought ? `اشتراك سنوي مدفوع في سلة — رمز ينتهي بـ ${code.slice(-4)}` : `اشتراك سنوي مجاني — كود ${code}`]);
+    if (!bought) await client.query('update discount_codes set used_count = used_count + 1 where code = $1', [code]);
     username = (await getPageDataByUserId(user.id, client))?.username;
     await client.query('commit');
   } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }

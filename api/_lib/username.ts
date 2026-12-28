@@ -11,7 +11,8 @@ export function normalizeUsername(value: string) {
 export function validateUsername(username: string) {
   const normalized = normalizeUsername(username);
 
-  if (normalized === 'nonprofit') return { valid: false, normalized, reason: 'هذا الاسم محجوز.' };
+  // code.onwan.link is where shop codes are entered.
+  if (normalized === 'nonprofit' || normalized === 'code') return { valid: false, normalized, reason: 'هذا الاسم محجوز.' };
 
   if (!USERNAME_PATTERN.test(normalized)) {
     return {
