@@ -24,6 +24,7 @@
     "enabled": true
   },
   // Branch preview links on workers.dev. They use the live database, files and secrets.
+  // The dashboard Preview command (Settings > Builds) must be: npx wrangler versions upload
   "workers_dev": false,
   "preview_urls": true,
   "routes": [
