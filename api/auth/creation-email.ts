@@ -7,6 +7,7 @@ import { pool } from '../_lib/db.js';
 import { allowMethods, handleApiError, HttpError, readJsonBody, sendJson } from '../_lib/http.js';
 import { assertNotLocked, clearFailures, recordFailure } from '../_lib/loginGuard.js';
 import { codeFailure, consumeCode, issueCode, OTP_RESEND_SECONDS, resendWaitSeconds } from '../_lib/otp.js';
+import { bindActivationCode, visitorKey } from '../_lib/activationCodes.js';
 import { assertHuman } from '../_lib/turnstile.js';
 
 // The verified-mailbox result. Shared with the owner's test entry so its flow is the real one.
@@ -22,6 +23,12 @@ export default async function handler(req: any, res: any) {
   if (!allowMethods(req, res, ['POST'])) return;
   try {
     const body = await readJsonBody(req);
+    // A shop buyer coming back on the same device: the draft's own session is the proof.
+    if (body.action === 'bind-code') {
+      const draft = await requireCreationDraft(req);
+      await bindActivationCode(body.activationCode, draft.email, visitorKey(req));
+      sendJson(res, 200, { revision: Number(draft.revision), pageData: draft.page_json }); return;
+    }
     const email = normalizeEmail(body.email);
     if (!isValidEmailAddress(email)) throw new HttpError(400, 'أدخل بريدًا إلكترونيًا صحيحًا.');
     if (body.action === 'change-send' || body.action === 'change-verify') {
@@ -77,6 +84,7 @@ export default async function handler(req: any, res: any) {
     // Only reveal the existing-account route after mailbox ownership is proven.
     const existing = await pool.query('select id from users where email=$1 limit 1', [email]);
     if (existing.rowCount) { sendJson(res, 200, { existingAccount: true, email }); return; }
+    if (body.activationCode) await bindActivationCode(body.activationCode, email, visitorKey(req));
     sendJson(res, 200, await openCreationDraft(email, key));
   } catch (error) {
     if ((error as any)?.code === '42P01') handleApiError(res, new HttpError(503, 'خدمة حفظ البداية تحتاج تهيئة قاعدة البيانات قبل استخدامها.', 'creation_schema_required'));

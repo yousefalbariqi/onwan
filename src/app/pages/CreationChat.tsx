@@ -14,12 +14,12 @@ import '../../styles/creation-templates.css';
 import { isValidEmailAddress } from '../../../shared/accountRules';
 import { VerificationCodeInput } from '../components/VerificationCodeInput';
 import { TurnstileBox, useHumanOk } from '../lib/turnstile';
-import { clearCreationSession, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
+import { bindCreationCode, clearCreationSession, creationSession, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
 import { createGuestPageSource } from '../lib/creationDraftSource';
 import { ApiError, accountCall, checkUsername, signup } from '../lib/api';
 import { createPortal, flushSync } from 'react-dom';
 import { useSubscriptionPrices, priceLabel } from '../lib/subscriptionPrices';
-import { forgetActivationCode, takeActivationCode } from '../lib/activation';
+import { codeStartedBefore, forgetActivationCode, takeActivationCode } from '../lib/activation';
 import { CODE_WHATSAPP } from '../lib/site';
 import { startGeideaPopup } from './SubscriptionCheckout';
 import '../../styles/pay-sheet.css';
@@ -62,6 +62,9 @@ const STEPS: Step[] = [
 ];
 const NAME_STEP = STEPS.findIndex(item => item.field === 'name');
 
+// A buyer's page as kept between visits, with the place the chat stopped at.
+type SavedChatPage = PageData & { chat?: { v: 1; stage: 'steps' | 'look' | 'link'; step: number; kind: CreationCategory | null; name: string; themeId: string; queued: ChatPlatform[]; raw: Partial<Record<ChatPlatform, string>>; slug: string } };
+
 // The photo editor (move and zoom) is the same one the page uses; it works on
 // the page data, so the chat keeps its own in-memory page that saves nowhere.
 // Gift mode (owner, 12 Dec 2026): an employee prepares a page for someone in
@@ -83,7 +86,11 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const [step, setStep] = useState(0);
+  // A code bought in the Salla shop (28 Dec 2026): the same chat, with no plans or payment
+  // at the end. The email comes first, so the code is theirs and every step is kept.
+  const [activation, setActivation] = useState(() => onGift ? null : takeActivationCode());
+  const [owned, setOwned] = useState(false);
+  const [step, setStep] = useState(activation ? STEPS.length : 0);
   const [messages, setMessages] = useState<Message[]>([]);
   // WhatsApp's «يكتب…» dots: each question arrives after a short typing pause,
   // and the choices show only once it has finished.
@@ -101,10 +108,8 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   };
   // A card the owner just asked for by a tap comes at once, no dots (owner, 10 Dec 2026).
   const show = (text: string) => setMessages(items => [...items, { from: 'bot', text }]);
-  // A code bought in the Salla shop (28 Dec 2026): the same chat, with no plans or payment at the end.
-  const [activation, setActivation] = useState(() => onGift ? null : takeActivationCode());
   const started = useRef(false);
-  useEffect(() => { if (started.current) return; started.current = true; say(onGift ? ['جهّز صفحة العميل 🎁\nكل شيء ما عدا اسم الرابط والبريد، هذولي يختارهم صاحب الصفحة.', STEPS[0].ask] : activation ? [`رمزك مقبول ✓ واشتراكك سنة مدفوع.\n${STEPS[0].ask}`] : [`حياك الله 👋 ${STEPS[0].ask}`]); }, []);
+  useEffect(() => { if (started.current) return; started.current = true; if (activation) { void startWithCode(activation); return; } say(onGift ? ['جهّز صفحة العميل 🎁\nكل شيء ما عدا اسم الرابط والبريد، هذولي يختارهم صاحب الصفحة.', STEPS[0].ask] : [`حياك الله 👋 ${STEPS[0].ask}`]); }, []);
   const [text, setText] = useState('');
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
@@ -343,7 +348,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // «العودة للسابق» walks back through earlier versions.
   // DESIGN STAGE: the AI is not wired yet, so suggestions are fixed sample lines.
   type BioMode = 'pick' | 'ask' | 'idea' | 'mine' | 'suggest' | 'done';
-  const [bioMode, setBioMode] = useState<BioMode>('ask');
+  const [bioMode, setBioMode] = useState<BioMode>(activation ? 'done' : 'ask');
   const [draft, setDraft] = useState('');
   const [history, setHistory] = useState<{ text: string; mode: BioMode }[]>([]);
   const IDEA_ASK: Record<string, string> = { personal: 'وش مجالك، ووش تحب الناس يعرفون عنك؟', business: 'وش تقدم لعملائك؟ ووش يميز نشاطك؟', creator: 'وش المحتوى اللي تقدمه؟ ولمن تقدمه؟' };
@@ -400,6 +405,11 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     // Email (owner, 10 Dec 2026): the ask first, then the reason, as two messages (note 73).
     // The bio field becomes the email field: focus moves inside this same tap so
     // iOS keeps the keyboard up instead of dropping and raising it.
+    if (owned) {
+      setText(''); setSlug(value => value || cleanLinkName(readableArabicSlug(name)) || linkFromEmail(email));
+      setSaveMode('link'); show('اختر رابط صفحتك 🔗\nتشاركه مع مجتمعك، ويلقونك فيه بمحركات البحث.');
+      return;
+    }
     flushSync(() => { setText(''); setSaveMode('email'); });
     say(['اكتب بريدك 📧', 'عشان نحفظ صفحتك وترجع تكمل تصميمك بأي وقت 💾']);
   };
@@ -689,7 +699,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
 
   // Saving with the same cloud calls as the old email screen: send a code,
   // verify it (green boxes), then save this page to the verified mailbox.
-  type SaveMode = null | 'email' | 'fix' | 'code' | 'saving' | 'done' | 'existing' | 'link' | 'accounts' | 'terms' | 'activate' | 'plan';
+  type SaveMode = null | 'email' | 'fix' | 'code' | 'saving' | 'done' | 'existing' | 'link' | 'accounts' | 'terms' | 'activate' | 'refused' | 'plan';
   const [saveMode, setSaveMode] = useState<SaveMode>(null);
   const [email, setEmail] = useState('');
   const [fixedEmail, setFixedEmail] = useState('');
@@ -731,13 +741,14 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     setSending(true); setCodeError('');
     try {
       if (!verified.current) {
-        const result = await verifyCreationCode(email, typed);
-        if (result.existingAccount) { setSaveMode('existing'); say(['بريدك مرتبط بحساب موجود 👋\nسجّل الدخول وتصميمك محفوظ على هذا الجهاز.']); return; }
+        const result = await verifyCreationCode(email, typed, undefined, activation ?? undefined);
+        if (result.existingAccount) { setSaveMode('existing'); say([activation ? 'بريدك عليه حساب من قبل 👋\nسجّل دخولك واكتب رمزك في خانة الكود وقت النشر، أو استخدم بريد ثاني.' : 'بريدك مرتبط بحساب موجود 👋\nسجّل الدخول وتصميمك محفوظ على هذا الجهاز.']); return; }
         verified.current = result;
         setCodeOk(true);
         await new Promise(resolve => window.setTimeout(resolve, 450));
       }
       storeCreationSession(verified.current!);
+      if (activation) { openOwned(verified.current!.pageData as SavedChatPage | null); return; }
       setSaveMode('saving');
       await createGuestPageSource().saveDraft!(mergeWithDefaults(pageToSave()));
       setSlug(cleanLinkName(readableArabicSlug(name)) || linkFromEmail(email));
@@ -745,8 +756,62 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       show('تم! صفحتك محفوظة ✓'); show('اختر رابط صفحتك 🔗\nتشاركه مع مجتمعك، ويلقونك فيه بمحركات البحث.');
     } catch (problem) {
       const message = problem instanceof Error ? problem.message : 'ما قدرنا نحفظ صفحتك، جرّب مرة ثانية.';
+      if (activation && codeProblem(problem, message)) return;
       if (verified.current) { setSaveMode('code'); show(message); } else { setCodeError(message); setCode(''); }
     } finally { setSending(false); }
+  };
+  // Code refused before anything was built.
+  const codeProblem = (problem: unknown, message: string) => {
+    const reason = (problem as { code?: string })?.code;
+    if (reason === 'activation_bound') {
+      verified.current = null; clearCreationSession(); setCode(''); setCodeOk(false); setSaveMode('email'); say([message]);
+      return true;
+    }
+    if (reason !== 'activation_used' && reason !== 'activation_invalid') return false;
+    forgetActivationCode(); setActivateError(reason === 'activation_used' ? message : 'رمزك ما عاد يعمل.'); setSaveMode('refused');
+    return true;
+  };
+  const askBuyerEmail = () => {
+    setSaveMode('email');
+    say([codeStartedBefore() ? 'حياك من جديد 👋\nاكتب البريد اللي بدأت فيه، ونكمل من حيث وقفت.' : 'رمزك مقبول ✓ واشتراكك سنة مدفوع.\nاكتب بريدك، نربط رمزك فيه ونحفظ شغلك 💾']);
+  };
+  // Back on the same device: the kept session opens the page with no new email code.
+  const startWithCode = async (shopCode: string) => {
+    const session = creationSession();
+    if (!session) { askBuyerEmail(); return; }
+    setBotTyping(true);
+    try {
+      const result = await bindCreationCode(session, shopCode);
+      verified.current = { ...session, revision: result.revision };
+      storeCreationSession(verified.current); setEmail(session.email);
+      openOwned(result.pageData as SavedChatPage | null);
+    } catch (problem) {
+      setBotTyping(false);
+      if ((problem as { code?: string })?.code === 'creation_completed') { setEmail(session.email); setSaveMode('existing'); say(['حسابك جاهز وباقي التفعيل ✓\nسجّل دخولك واكتب رمزك في خانة الكود وقت النشر.']); return; }
+      if (codeProblem(problem, problem instanceof Error ? problem.message : '')) return;
+      askBuyerEmail();
+    }
+  };
+  // The email is proved and the code is theirs: a new chat, or the one they left.
+  const openOwned = (page: SavedChatPage | null) => {
+    const kept = page?.chat;
+    if (page) {
+      if (page.profileImage && page.profileImage !== '/template-samples/mark.svg') updatePageData({ profileImage: page.profileImage, profileStyle: page.profileStyle });
+      setName(kept ? kept.name : page.name === 'صفحتي' ? '' : page.name); setBio(page.bio ?? ''); setAdded(page.links ?? []);
+    }
+    setOwned(true); setText('');
+    if (!kept?.kind) {
+      setSaveMode(null); setBioMode('ask'); setStep(0);
+      say([`${page ? 'حياك من جديد 👋' : 'تم ✓ رمزك صار مرتبط ببريدك.'}\n${STEPS[0].ask}`]);
+      return;
+    }
+    setKind(kept.kind); setThemeId(kept.themeId); setQueued(kept.queued ?? []); acctRaw.current = kept.raw ?? {}; setSlug(kept.slug ?? '');
+    const back = 'حياك من جديد 👋 شغلك محفوظ.\n';
+    if (kept.stage === 'link') { setStep(STEPS.length); setBioMode('done'); setSaveMode('link'); say([`${back}اختر رابط صفحتك 🔗`]); return; }
+    const at = Math.min(Math.max(kept.step, 0), STEPS.length - 1);
+    setSaveMode(null); setStep(at);
+    if (kept.stage === 'look') { setBioMode('done'); setTheming(true); say([`${back}اختر شكل صفحتك 🎨`]); return; }
+    setBioMode('ask'); say([`${back}${askOf(at, kept.kind)}`]);
   };
   // The link step: format first (instant), then availability from the server.
   // The link is only chosen here; it goes live after the plan is picked.
@@ -825,9 +890,9 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     } catch (problem) {
       setActivating(false);
       const message = problem instanceof Error ? problem.message : 'ما قدرنا نفعّل صفحتك، جرّب مرة ثانية.';
-      if (problem instanceof ApiError && (problem.code === 'activation_used' || problem.code === 'activation_invalid')) {
+      if (problem instanceof ApiError && (['activation_used', 'activation_invalid', 'activation_bound'].includes(problem.code ?? ''))) {
         forgetActivationCode(); setCodeRefused(true);
-        setActivateError(problem.code === 'activation_used' ? message : 'رمزك ما عاد يعمل.');
+        setActivateError(problem.code === 'activation_invalid' ? 'رمزك ما عاد يعمل.' : message);
         return;
       }
       setActivateError(message);
@@ -875,6 +940,8 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     if (!session) { setTermsError('أعد التحقق من بريدك.'); return; }
     setTermsSheet(false); setTermsBusy(true); setTermsError('');
     try {
+      // The buyer's page was kept step by step; the account takes exactly what is on the screen.
+      if (activation) await createGuestPageSource().saveDraft!({ ...chatPage(), username: slug });
       const result = await signup({ username: slug, email: session.email, passwordless: true, organizationName: (name || 'صفحتي').trim(), creationToken: session.token, termsAccepted: true });
       setSessionToken(result.token);
       clearCreationSession();
@@ -952,6 +1019,21 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // white page with a round photo; the large-photo layout waits for a chosen look.
   const plainBase = !themeId && !showcasing ? { ...previewBase, profileStyle: { ...previewBase.profileStyle, type: 'circle' as const } } : previewBase;
   const preview = photo ? plainBase : { ...plainBase, profileStyle: { ...plainBase.profileStyle, previewSize: 'small' as const } };
+  // The buyer's work is kept after every step, with the place the chat stopped at.
+  const chatPage = () => ({ ...mergeWithDefaults(pageToSave()), chat: { v: 1, stage: saveMode ? 'link' : theming ? 'look' : 'steps', step: Math.min(step, STEPS.length - 1), kind, name, themeId, queued, raw: acctRaw.current, slug } }) as SavedChatPage;
+  const keeping = owned && !termsBusy && (!saveMode || saveMode === 'link' || saveMode === 'accounts' || saveMode === 'terms');
+  const movedAway = useRef(false);
+  useEffect(() => {
+    if (!keeping) return;
+    const timer = window.setTimeout(() => {
+      // A failed save is tried again with the next step, and once more before the account is made.
+      createGuestPageSource().saveDraft!(chatPage()).catch(problem => {
+        if (problem?.code !== 'creation_conflict' || movedAway.current) return;
+        movedAway.current = true; show('صفحتك انفتحت من جهاز ثاني. حدّث هذي الصفحة عشان تكمل من آخر نسخة.');
+      });
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [keeping, step, theming, saveMode, kind, name, bio, photo, pageData.profileStyle, added, queued, themeId, slug]);
   const showcasePage = (index: number) => {
     const persona = PERSONAS[index % PERSONAS.length];
     const look = looks.find(item => item.id.endsWith(`-${SHOWCASE[index % SHOWCASE.length]}`)) ?? activeTheme;
@@ -1222,6 +1304,11 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           {termsBusy && <p className="creation-chat__slug-status">جارٍ إنشاء حسابك…</p>}
           {termsError && <p role="alert" className="creation-chat__error">{termsError}</p>}
         </div>}
+        {saveMode === 'refused' && <div className="creation-chat__bio-card">
+          <p role="alert" className="creation-chat__error">{activateError}</p>
+          <a className="creation-chat__bio-go creation-chat__link-btn" href={`https://wa.me/${CODE_WHATSAPP}?text=${encodeURIComponent('مرحبًا، رمز اشتراكي من سلة ما تفعّل.')}`} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a>
+          <button type="button" className="creation-chat__bio-back" onClick={() => window.location.reload()}>أكمل بدون رمز</button>
+        </div>}
         {saveMode === 'activate' && <div className="creation-chat__bio-card">
           {activating ? <p className="creation-chat__slug-status" role="status">نجهّز صفحتك…</p> : <>
             {activateError && <p role="alert" className="creation-chat__error">{activateError}</p>}
@@ -1374,8 +1461,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       {nameHold && saveMode === 'email' && <p className="creation-chat__hold-note">نرسل لك عليه رمز تحقق، ولا يظهر في صفحتك.</p>}
       {nameHold && !saveMode && current.field === 'name' && <p className="creation-chat__hold-note">{kind === 'personal' ? 'يظهر اسمك في أعلى صفحتك، وتقدر تغيّره بعدين.' : 'يظهر اسم نشاطك في أعلى صفحتك، وتقدر تغيّره بعدين.'}</p>}
       {nameHold && !saveMode && current.field === 'bio' && bioMode === 'ask' && <div className="creation-chat__hold-ai">
-        <div className="creation-chat__hold-row"><p className="creation-chat__hold-note">تظهر تحت اسمك في صفحتك.</p><span className={text.length >= 280 ? 'is-near' : ''} dir="ltr">{text.length}/300</span></div>
-        {!text.trim() && <button type="button" onClick={skipBio}>تخطي النبذة</button>}
+        <div className="creation-chat__hold-row">{text.trim() ? <span /> : <button type="button" onClick={skipBio}>تخطي النبذة</button>}<span className={text.length >= 280 ? 'is-near' : ''} dir="ltr">{text.length}/300</span></div>
         {/* The AI bio help is off until it is better (owner, 23 Dec 2026). */}
       </div>}
     </section>

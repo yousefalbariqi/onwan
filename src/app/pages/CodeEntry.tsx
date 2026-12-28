@@ -46,7 +46,7 @@ export default function CodeEntry() {
     try {
       const response = await fetch('/api/gift', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'checkCode', code }) });
       const result = await response.json().catch(() => ({}));
-      if (response.ok && result.ok) { window.location.assign(signupWithCode(code)); return; }
+      if (response.ok && result.ok) { window.location.assign(signupWithCode(code, result.started)); return; }
       if (result.code === 'activation_invalid' || result.code === 'activation_used') setMisses(value => value + 1);
       setLocked(result.code === 'activation_locked');
       setError(result.error || 'تعذر التحقق من الرمز، جرّب مرة ثانية.');

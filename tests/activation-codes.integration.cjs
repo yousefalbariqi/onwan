@@ -1,5 +1,5 @@
 // Salla shop codes against a real PostgreSQL. Disposable LOCAL database only: load
-// database/schema-live-2026-12-22.sql and database/phase52-activation-codes.sql into
+// database/schema-live-2026-12-22.sql and database/phase52 and phase53 into
 // a database named onwan_test_*, then set ACTIVATION_TEST_DATABASE_URL.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,7 +13,7 @@ test('shop codes: limits, one use, and activation with no payment', { skip: !url
   process.env.DATABASE_URL = url; process.env.SESSION_SECRET = 'local-test-only';
   const { outputFiles } = buildSync({ stdin: { contents: `
     export * from './api/_lib/activationCodes.ts'; export { redeemFreeCode, checkFreeCode } from './api/_lib/freeCode.ts';
-    export { pool as appPool } from './api/_lib/db.ts'; export { default as gift } from './api/gift.ts';`, resolveDir: process.cwd() },
+    export { pool as appPool } from './api/_lib/db.ts'; export { default as creationEmail } from './api/auth/creation-email.ts'; export { default as signup } from './api/auth/signup.ts'; export { default as creationDraft } from './api/creation-draft.ts';`, resolveDir: process.cwd() },
     bundle: true, platform: 'node', format: 'cjs', write: false, external: ['pg', 'cloudflare:sockets', 'pg-native'], logLevel: 'error' });
   const module = { exports: {} };
   new Function('require', 'module', 'exports', outputFiles[0].text)(require, module, module.exports);
@@ -31,7 +31,7 @@ test('shop codes: limits, one use, and activation with no payment', { skip: !url
     return { id };
   };
   try {
-    await db.query('truncate users, activation_codes, login_failures, discount_codes, payments cascade');
+    await db.query('truncate users, activation_codes, creation_email_drafts, verification_codes,  login_failures, discount_codes, payments cascade');
     await db.query("insert into plans (plan, price_sar) values ('annual', 180), ('monthly', 19) on conflict (plan) do update set price_sar = excluded.price_sar");
 
     assert.deepEqual(await run('activationCodes.create', { batch: 'سلة', count: 100 }), { made: 100 });
@@ -97,6 +97,42 @@ test('shop codes: limits, one use, and activation with no payment', { skip: !url
       await db.query("insert into discount_codes (code, kind, value) values ('PARTNER', 'percent', 100)");
       assert.equal((await app.redeemFreeCode({ code: 'partner' }, await customer())).state, 'published');
       assert.equal((await db.query("select used_count from discount_codes where code = 'PARTNER'")).rows[0].used_count, 1);
+    });
+
+    await t.test('the email right after the code: the code is theirs, the page comes back, and the account is clean', async () => {
+      await db.query('delete from login_failures');
+      const call = async (handler, body, { token, method = 'POST' } = {}) => {
+        let status = 200, out = '';
+        const res = { setHeader() {}, getHeader() {}, status(value) { status = value; return res; }, writeHead(value) { status = value; }, json(value) { out = JSON.stringify(value); return res; }, send(value) { out = value; return res; }, end(value) { if (value) out = value; }, get statusCode() { return status; }, set statusCode(value) { status = value; } };
+        await handler({ method, headers: token ? { authorization: `Bearer ${token}` } : {}, body, query: {} }, res);
+        return { status, ...JSON.parse(out || '{}') };
+      };
+      const verify = async (email, activationCode) => {
+        await db.query("insert into verification_codes (email, code, purpose, expires_at) values ($1, '1234', 'creation_draft', now() + interval '5 minutes')", [email]);
+        return call(app.creationEmail, { action: 'verify', email, code: '1234', activationCode });
+      };
+      const code = next();
+      const mine = await verify('owner@example.com', code);
+      assert.ok(mine.token); assert.equal(mine.pageData, null);
+      assert.equal((await run('activationCodes.list')).codes.find(row => row.code === code).email, 'owner@example.com');
+      assert.equal((await app.checkActivationCode(code, 'ip:g')).started, true);
+      assert.equal((await verify('other@example.com', code)).code, 'activation_bound');
+      await assert.rejects(app.redeemFreeCode({ code }, await customer()), refused('activation_bound'));
+
+      const page = { name: 'مقهى', bio: '', links: [], theme: {}, socialLinks: [], chat: { v: 1, stage: 'steps', step: 3 } };
+      assert.equal((await call(app.creationDraft, { pageData: page, revision: mine.revision, operationId: 'one' }, { token: mine.token, method: 'PATCH' })).status, 200);
+      assert.deepEqual((await call(app.creationEmail, { action: 'bind-code', activationCode: code }, { token: mine.token })).pageData, page, 'same device');
+      assert.deepEqual((await verify('owner@example.com', code)).pageData, page, 'another device');
+      assert.equal((await call(app.creationEmail, { action: 'bind-code', activationCode: code })).status, 401);
+
+      const account = await call(app.signup, { username: 'owner-cafe', email: 'owner@example.com', passwordless: true, organizationName: 'مقهى', creationToken: mine.token, termsAccepted: true });
+      assert.ok(account.token);
+      const user = (await db.query("select u.id, p.draft_json from users u join pages p on p.user_id = u.id where email = 'owner@example.com'")).rows[0];
+      assert.equal(user.draft_json.chat, undefined, 'the chat position never reaches the page');
+      assert.equal((await app.redeemFreeCode({ code }, user)).state, 'published');
+      // Without a shop code the same door behaves as before.
+      const visitor = await verify('visitor@example.com');
+      assert.ok(visitor.token);
     });
 
     await t.test('a cancelled code stops working; a used one cannot be cancelled', async () => {

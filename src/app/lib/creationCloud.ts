@@ -21,8 +21,12 @@ async function json<T>(url: string, options: RequestInit): Promise<T> {
 export function sendCreationCode(email: string) {
   return json<{ message: string; retryAfter: number }>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', email, turnstileToken: takeTurnstileToken() }) });
 }
-export function verifyCreationCode(email: string, code: string, clientKey?: string) {
-  return json<CreationSession & { existingAccount?: boolean; pageData?: PageData | null }>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', email, code, clientKey }) });
+export function verifyCreationCode(email: string, code: string, clientKey?: string, activationCode?: string) {
+  return json<CreationSession & { existingAccount?: boolean; pageData?: PageData | null }>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', email, code, clientKey, activationCode }) });
+}
+// A shop buyer back on the same device: ties the code to this draft and brings the page back.
+export function bindCreationCode(session: CreationSession, activationCode: string) {
+  return json<{ revision: number; pageData: PageData | null }>('/api/auth/creation-email', { method: 'POST', headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'bind-code', activationCode }) });
 }
 // Owner's secret test entry (/x-lab): the key lives only on the owner's devices.
 export function readCloudCreation(session: CreationSession) {

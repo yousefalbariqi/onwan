@@ -99,7 +99,9 @@ export default async function handler(req: any, res: any) {
         await client.query('update pages set display_name = $2 where user_id = $1', [userId, String(body.organizationName).trim().slice(0, 80)]);
       }
       if (lockedCreation) {
-        const draft = { ...lockedCreation.page_json, name: String(body.organizationName ?? lockedCreation.page_json.name).trim().slice(0, 80), username: validation.normalized };
+        // `chat` is where the buyer's chat stopped; the page itself never carries it.
+        const { chat: _chat, ...designed } = lockedCreation.page_json;
+        const draft = { ...designed, name: String(body.organizationName ?? lockedCreation.page_json.name).trim().slice(0, 80), username: validation.normalized };
         if (!draft.name) throw new HttpError(400, 'أدخل اسم الصفحة.');
         await client.query('update users set email_verified_at=now() where id=$1', [userId]);
         await client.query(`update pages set display_name=$2,draft_json=$3::jsonb,draft_saved_at=now(),draft_base_revision=published_revision where user_id=$1`, [userId, draft.name, JSON.stringify(draft)]);

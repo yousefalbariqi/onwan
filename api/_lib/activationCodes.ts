@@ -7,9 +7,9 @@ import { getEnv } from './runtime.js';
 import { audit, requireText, type Handler } from './admin.js';
 import { ACTIVATION_ALPHABET, ACTIVATION_LENGTH, cleanActivationCode, formatActivationCode, isActivationCode } from '../../shared/activationCode.js';
 
-// Activation codes from the Salla shop (needs database/phase52-activation-codes.sql).
+// Activation codes from the Salla shop (needs database/phase52 and phase53).
 type Queryable = Pick<PoolClient, 'query'>;
-type CodeRow = { id: string; code: string; used_at: string | null; revoked_at: string | null };
+type CodeRow = { id: string; code: string; used_at: string | null; revoked_at: string | null; email: string | null };
 
 const newCode = () => Array.from({ length: ACTIVATION_LENGTH }, () => ACTIVATION_ALPHABET[crypto.randomInt(ACTIVATION_ALPHABET.length)]).join('');
 
@@ -59,7 +59,7 @@ function usable(row: CodeRow | undefined) {
 async function find(raw: unknown, db: Queryable, lock = false): Promise<CodeRow | undefined> {
   const clean = cleanActivationCode(raw);
   if (!isActivationCode(clean)) return undefined;
-  return (await db.query(`select id, code, used_at, revoked_at from activation_codes where code = $1${lock ? ' for update' : ''}`, [clean])).rows[0];
+  return (await db.query(`select id, code, used_at, revoked_at, email from activation_codes where code = $1${lock ? ' for update' : ''}`, [clean])).rows[0];
 }
 
 // The welcome screen: can this code still be used? Nothing is spent here; only
@@ -68,7 +68,20 @@ export function checkActivationCode(raw: unknown, who: string) {
   return limited(who, async () => {
     const row = usable(await find(raw, pool));
     await pool.query('update activation_codes set entered_at = coalesce(entered_at, now()) where id = $1', [row.id]);
-    return { ok: true };
+    // The buyer started before: the chat asks for the same email to go on.
+    return { ok: true, started: Boolean(row.email) };
+  });
+}
+
+const otherEmail = () => new HttpError(409, 'هذا الرمز مرتبط ببريد ثاني. اكتب البريد اللي بدأت فيه.', 'activation_bound');
+
+// The buyer has just proved this email: from here on the code is theirs alone.
+export function bindActivationCode(raw: unknown, email: string, who: string) {
+  return limited(who, async () => {
+    const row = usable(await find(raw, pool));
+    const bound = await pool.query(`update activation_codes set email = $2, entered_at = coalesce(entered_at, now())
+      where id = $1 and (email is null or email = $2) and used_at is null and revoked_at is null`, [row.id, email]);
+    if (!bound.rowCount) throw otherEmail();
   });
 }
 
@@ -97,6 +110,7 @@ export async function spentByUser(raw: unknown, userId: string) {
 // Inside the activation's own transaction: the row lock lets one account win.
 export async function spendActivationCode(client: Queryable, raw: unknown, userId: string) {
   const row = usable(await find(raw, client, true));
+  if (row.email && !(await client.query('select 1 from users where id = $1 and email = $2', [userId, row.email])).rowCount) throw otherEmail();
   await client.query('update activation_codes set entered_at = coalesce(entered_at, now()), used_at = now(), user_id = $2 where id = $1', [row.id, userId]);
   return row.code;
 }
@@ -123,7 +137,7 @@ export const activationAdminHandlers: Record<string, Handler> = {
     access: 'manager',
     run: async () => ({
       codes: (await pool.query(`select a.id, a.code, a.batch, a.created_at as "createdAt", a.entered_at as "enteredAt",
-          a.used_at as "usedAt", a.revoked_at as "revokedAt", a.user_id as "userId", cn.username
+          a.used_at as "usedAt", a.revoked_at as "revokedAt", a.user_id as "userId", a.email, cn.username
         from activation_codes a left join customer_names cn on cn.user_id = a.user_id
         order by coalesce(a.used_at, a.entered_at) desc nulls last, a.created_at desc, a.code limit 2000`)).rows
         .map(row => ({ ...row, code: formatActivationCode(row.code) })),

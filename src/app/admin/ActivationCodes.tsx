@@ -6,7 +6,7 @@ import { DataTable, SectionHeader, StatCards, type Column } from './DataView';
 import { Badge, Button, ErrorNote, Field, formatDate, inputClass, useAction, useLoad } from './ui';
 
 // Codes sold in the Salla shop (28 Dec 2026). Each one gives a year, once.
-type CodeRow = { id: string; code: string; batch: string; createdAt: string; enteredAt: string | null; usedAt: string | null; revokedAt: string | null; userId: string | null; username: string | null };
+type CodeRow = { id: string; code: string; batch: string; createdAt: string; enteredAt: string | null; usedAt: string | null; revokedAt: string | null; userId: string | null; username: string | null; email: string | null };
 
 type State = 'new' | 'entered' | 'used' | 'revoked';
 const stateOf = (row: CodeRow): State => row.usedAt ? 'used' : row.revokedAt ? 'revoked' : row.enteredAt ? 'entered' : 'new';
@@ -38,7 +38,7 @@ export function ActivationCodes({ onOpenCustomer }: { onOpenCustomer: (userId: s
   const columns: Column<CodeRow>[] = [
     { id: 'code', header: 'الرمز', cell: row => <b dir="ltr" className="font-mono text-base tracking-wider text-gray-900">{row.code}</b> },
     { id: 'status', header: 'الحالة', cell: status },
-    { id: 'entered', header: 'أُدخل', cell: row => row.enteredAt ? formatDate(row.enteredAt, true) : '—' },
+    { id: 'entered', header: 'أُدخل', cell: row => row.enteredAt ? <span>{formatDate(row.enteredAt, true)}{row.email && <span dir="ltr" className="block break-all text-xs text-gray-500">{row.email}</span>}</span> : '—' },
     { id: 'used', header: 'تفعّل', cell: row => row.usedAt ? <span>{formatDate(row.usedAt, true)}{row.username && <span dir="ltr" className="block text-xs text-gray-500">{row.username}.{ROOT_DOMAIN}</span>}</span> : '—' },
     { id: 'batch', header: 'الدفعة', cell: row => <span className="text-xs text-gray-600">{row.batch}<span className="block text-gray-500">{formatDate(row.createdAt)}</span></span> },
     { id: 'actions', header: '', cell: row => row.usedAt || row.revokedAt ? null : <button type="button" disabled={revoke.busy}

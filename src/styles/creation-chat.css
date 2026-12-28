@@ -748,3 +748,6 @@ html:has(.creation-chat), html:has(.creation-chat) body { overscroll-behavior: n
 /* Keyboard up shrinks the sheet; nothing in it may squash (the field vanished, 23 Dec 2026). */
 .creation-chat__csheet > *, .creation-chat__pane > * { flex-shrink: 0; }
 .creation-chat__cell.is-acct input { text-align: left; }
+/* Owner (28 Dec 2026): a plain «تخطي النبذة» beside the counter, in place of the old note. */
+.creation-chat__hold-row { min-height: 44px; }
+.creation-chat__hold-ai .creation-chat__hold-row button { flex: none; min-height: 44px; margin-top: 0; padding: 0; border: 0; background: none; color: #3a3631; font-size: 15px; }
