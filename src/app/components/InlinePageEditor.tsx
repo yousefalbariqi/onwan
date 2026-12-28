@@ -20,9 +20,12 @@ import { SharingPanel } from './QRCodeDisplay';
 import { PrelaunchTools } from './PrelaunchTools';
 import { AccountPanel, attentionCount } from './AccountPanel';
 import { CreationInlineTemplates } from './CreationInlineTemplates';
-import { MAX_LINKS, pageUrl } from '../lib/site';
+import { MAX_LINKS, pageHost, pageUrl } from '../lib/site';
 import { doneKey } from '../lib/keyboard';
+import { useMedia, WIDE_CHAT } from '../lib/wideChat';
+import { showOnPage, useWideStage } from '../lib/wideEditor';
 import './inlinePageEditor.css';
+import './inlinePageEditorWide.css';
 
 // Note 28: sample buttons only appear while choosing a look; settings, sharing
 // and content show the owner's own page.
@@ -59,7 +62,11 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
   const [preview, setPreview] = useState(false);
   // «سوبر عنوان»: off, open (chat sheet), or peek (a bar above the tools that brings the chat back).
   const [assistant, setAssistant] = useState<'off' | 'open' | 'peek'>('off');
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [chosenPanel, setPanel] = useState<Panel | null>(null);
+  // Laptop, desktop and tablet (owner, 28 Dec 2026): the tools stay open beside the page,
+  // so there is always a section showing. The phone keeps its sheet.
+  const wide = useMedia(WIDE_CHAT);
+  const panel: Panel | null = wide ? (preview ? null : chosenPanel ?? 'content') : chosenPanel;
   const [templateControls, setTemplateControls] = useState<HTMLDivElement | null>(null);
   const [panelClosing, setPanelClosing] = useState(false);
   const pageElement = useRef<HTMLElement>(null);
@@ -83,7 +90,12 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
   const [mediaBusy, setMediaBusy] = useState(false);
   const mediaState = useCallback((busy: boolean) => { pendingMedia.current = busy; setMediaBusy(busy); }, []);
 
+  const stageElement = useRef<HTMLDivElement>(null);
+  useWideStage(wide && !preview && !loadingPage, workspace, stageElement);
+  const [leaveForm, setLeaveForm] = useState(0);
+  const [editingItem, setEditingItem] = useState<string | null>(null);
   const capturePage = () => {
+    if (wide) return;
     previousBounds.current = pageElement.current?.getBoundingClientRect() ?? null;
     pageMotion.current?.cancel();
   };
@@ -110,6 +122,7 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
   // the page to where the owner was.
   const pageScroll = useRef<number | null>(null);
   useLayoutEffect(() => {
+    if (wide) return;
     if (panel && pageScroll.current === null) pageScroll.current = window.scrollY;
     if (!panel && pageElement.current) { pageElement.current.scrollTop = 0; if (pageElement.current.parentElement) pageElement.current.parentElement.scrollTop = 0; }
     if (!panel && pageScroll.current !== null) { window.scrollTo({ top: pageScroll.current }); pageScroll.current = null; }
@@ -140,16 +153,29 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     const motion = pageMotion.current;
     if (motion && motion.playState === 'running') void motion.finished.then(show, show); else requestAnimationFrame(show);
   }, [panel]);
+  // Wide: the item being edited is ringed on the page and glides into view inside the phone.
+  const ringed = wide && panel === 'content' ? editingItem : null;
+  useEffect(() => {
+    if (!ringed) return;
+    const frame = requestAnimationFrame(() => {
+      const page = pageElement.current;
+      showOnPage(page, page?.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(ringed)}"]`));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ringed]);
   useLayoutEffect(() => {
     const element = dialog.current;
     if (!element) return;
-    if (panel && !element.open) element.show();
+    const opened = Boolean(panel && !element.open);
+    if (opened) element.show();
     // Every tool opens at its top, not where the previous tool was scrolled to.
     if (panel) { const scroller = element.querySelector<HTMLElement>('.inline-editor__sheet-scroll'); if (scroller) scroller.scrollTop = 0; }
     if (!panel) { if (element.open) element.close(); if (usedKeyboard.current) returnFocus.current?.focus({ preventScroll: true }); }
+    // Showing the tools must not take the keyboard's place: an iPad would open its keyboard on arrival.
+    if (wide) { if (opened) (document.activeElement as HTMLElement | null)?.blur(); return; }
     if (panel === 'name') sheetInput.current?.focus();
     else if (panel) { const sheet = element.querySelector<HTMLElement>('.inline-editor__sheet'); if (sheet) { sheet.tabIndex = -1; sheet.focus({ preventScroll: true }); } }
-  }, [panel]);
+  }, [panel, wide]);
   useEffect(() => {
     const viewport = window.visualViewport;
     let settle: number | undefined;
@@ -259,6 +285,8 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
   const close = async () => {
     if (closing.current) return;
     if (pendingMedia.current) { setError(''); setCloseWhenReady(true); return; }
+    // Wide: the tools never close; «تم» only takes the open form back to the list.
+    if (wide) { setLeaveForm(value => value + 1); return; }
     closing.current = true;
     // Drop the keyboard first, so the sheet goes down in one move.
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -287,6 +315,26 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
   const [designTab, setDesignTab] = useState<DesignTab>(() => { try { const saved = localStorage.getItem('onwan_design_tab'); return DESIGN_TABS.some(tab => tab.id === saved) ? saved as DesignTab : 'templates'; } catch { return 'templates'; } });
   const pickDesignTab = (tab: DesignTab) => { setDesignTab(tab); try { localStorage.setItem('onwan_design_tab', tab); } catch { /* Remembered for this visit only. */ } };
   const open = (value: Panel) => { if (closing.current) return; if (DESIGN_TABS.some(tab => tab.id === value)) pickDesignTab(value as DesignTab); if (value === 'content') setListRequest(n => n + 1); if (hint) dismissHint(); returnFocus.current = typeof document === 'undefined' ? null : document.activeElement as HTMLElement; capturePage(); setPanelClosing(false); setExpanded(false); setPanel(value); setError(''); };
+  // Wide: a section button on its own section goes back to that section's start.
+  const openSection = (value: Panel) => {
+    if (value === 'content' && panel === 'content') setLeaveForm(n => n + 1);
+    if (value === 'design') setPushDir('back');
+    open(value);
+  };
+  // The page's name and bio are fields of «الهوية» on a wide screen: one tap lands in the right one.
+  const editIdentity = (field: 'name' | 'bio' | 'image') => {
+    open('image');
+    if (field === 'image') { setPhotoMenu(n => n + 1); return; }
+    window.setTimeout(() => {
+      const input = dialog.current?.querySelector<HTMLElement>(field === 'name' ? '.identity-editor__text > input' : '.identity-editor__text textarea, .identity-editor__text [contenteditable="true"]');
+      input?.focus({ preventScroll: true }); input?.scrollIntoView({ block: 'center' });
+    }, 0);
+  };
+  const pickItem = (id: string) => {
+    open('content');
+    // Sample buttons shown while choosing a look aren't real items.
+    if (pageData.links.some(link => link.id === id)) setFocusId(id);
+  };
   // Design sheets push sideways like iOS navigation: forward from «التصميم», back to it.
   const [pushDir, setPushDir] = useState<'forward' | 'back'>('forward');
   const inDesign = panel !== null && DESIGN_TABS.some(tab => tab.id === panel);
@@ -398,6 +446,25 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     setAddRequest({ requestId: ++sequence.current, afterId: pageData.links.at(-1)?.id ?? null, kind });
     open('content');
   };
+  // Computer shortcuts: ⌘S saves, ⌘Z / ⇧⌘Z undo and redo (Ctrl on Windows). Inside a field the browser's own undo stays.
+  useEffect(() => {
+    if (!wide || preview) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('dialog:modal, [aria-modal="true"]')) return;
+      // Esc steps back once: an open menu, then a design page, then an open form.
+      if (event.key === 'Escape') { if (itemMenu || shareMenu) { setItemMenu(null); setShareMenu(false); } else if (inDesign) push('design', 'back'); else if (panel === 'content') void close(); return; }
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const key = event.code;
+      if (key === 'KeyS') { event.preventDefault(); if (hasEdits && !saving && !conflict && !mediaBusy) void persist().catch(problem => setError(problem instanceof Error ? problem.message : 'تعذر الحفظ. حاول مجددًا.')); return; }
+      if (key !== 'KeyZ' && key !== 'KeyY') return;
+      if ((event.target as HTMLElement).closest?.('input:not([type="range"], [type="checkbox"], [type="color"]), textarea, [contenteditable="true"]')) return;
+      event.preventDefault();
+      if (saving || mediaBusy) return;
+      if (key === 'KeyY' || event.shiftKey) { if (canRedo) redo(); } else if (canUndo) undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   const [continuing, setContinuing] = useState(false);
   const continueBusy = useRef(false);
   const finish = async (saveFirst = false) => {
@@ -423,8 +490,10 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     { id: 'content' as const, label: 'المحتوى', Icon: Layers },
     { id: 'image' as const, label: 'الهوية', Icon: SquareUser },
     { id: 'design' as const, label: 'التصميم', Icon: Palette },
+    ...(wide ? [{ id: 'sharing' as const, label: 'المشاركة', Icon: Share2 }] : []),
     { id: 'settings' as const, label: 'الإعدادات', Icon: Settings },
   ];
+  const section = panel === 'name' || panel === 'bio' ? 'image' : panel && STYLE_PANELS.has(panel) ? 'design' : panel;
   // Each tool shows its current state, so the page's look reads from the dock.
   const buttonRadius = ({ pill: 999, rounded: 7, square: 1 } as Record<string, number>)[pageData.buttonStyle.shape] ?? 7;
   const buttonFill = pageData.buttonStyle.useCustomColor && pageData.buttonStyle.customColor ? pageData.buttonStyle.customColor : pageData.theme.buttonColor;
@@ -445,12 +514,12 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
   };
 
   // Editor constitution step 26: the page's outline appears at once instead of a spinner (same shape as the visitor page's skeleton).
-  if (loadingPage) return <div className="inline-editor__loading inline-editor__skeleton" role="status" aria-label="جارٍ تحميل الصفحة" aria-busy="true" dir="rtl">
+  if (loadingPage) return <div className={`inline-editor__loading inline-editor__skeleton${wide ? ' is-wide' : ''}`} role="status" aria-label="جارٍ تحميل الصفحة" aria-busy="true" dir="rtl">
     <div className="inline-editor__skeleton-bar" aria-hidden="true"><i /><i /></div>
     <div className="inline-editor__skeleton-page" aria-hidden="true"><b className="is-avatar" /><b className="is-name" /><b className="is-line" /><b className="is-line is-short" />{[0, 1, 2].map(item => <b key={item} className="is-button" />)}</div>
     <div className="inline-editor__skeleton-dock" aria-hidden="true">{[0, 1, 2, 3, 4].map(item => <i key={item} />)}</div>
   </div>;
-  return <div ref={workspace} className={`inline-editor${preview ? ' is-preview' : ''}${hasEdits ? ' is-editing' : ''}${panel && !panelClosing ? ' has-panel' : ''}${expanded ? ' is-panel-expanded' : ''}${assistant === 'peek' ? ' has-assistant-peek' : ''}${hint && !preview && !panel ? ' has-first-hint' : ''}`} dir="rtl" data-panel={panel ?? undefined} style={{ '--inline-tint': pageData.theme.background } as React.CSSProperties} onKeyDown={event => { if (panel && !discardOpen && event.key === 'Escape') { event.preventDefault(); void close(); } }}>
+  return <div ref={workspace} className={`inline-editor${wide ? ' is-wide' : ''}${preview ? ' is-preview' : ''}${hasEdits ? ' is-editing' : ''}${panel && !panelClosing && !wide ? ' has-panel' : ''}${expanded && !wide ? ' is-panel-expanded' : ''}${assistant === 'peek' ? ' has-assistant-peek' : ''}${hint && !preview && !panel ? ' has-first-hint' : ''}`} dir="rtl" data-panel={panel ?? undefined} style={{ '--inline-tint': pageData.theme.background } as React.CSSProperties} onKeyDown={event => { if (panel && !wide && !discardOpen && event.key === 'Escape') { event.preventDefault(); void close(); } }}>
     <header className="inline-editor__toolbar">
       <div className="inline-editor__tools">
         {/* Editor constitution, step 1 (owner, 23 Dec 2026): the bar follows the page's state.
@@ -458,16 +527,18 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
             Back only shows when nothing is unsaved, so no «save first?» prompt is needed. */}
         {onBack && !hasEdits && <button type="button" aria-label="العودة" disabled={saving || mediaBusy} onClick={() => { if (draftPending) { setError(''); setLeaveOpen(true); } else void leave(onBack, true); }}><ChevronRight size={20} /></button>}
         <h1 className="sr-only">{preview ? 'معاينة' : 'محرر الصفحة'}</h1>
-        {hasEdits && !preview && <div className="inline-editor__history" role="group" aria-label="سجل التعديلات المحلية">
-          <button type="button" aria-label="تراجع عن التعديل" disabled={!canUndo || saving || mediaBusy} onClick={undo}><Undo2 size={19} /></button>
-          <button type="button" aria-label="إعادة التعديل" disabled={!canRedo || saving || mediaBusy} onClick={redo}><Redo2 size={19} /></button>
+        {wide && <span className="inline-editor__address"><b>{pageData.name || 'صفحتك'}</b>{pageData.username && <bdi dir="ltr">{pageHost(pageData.username)}</bdi>}</span>}
+        {(hasEdits || wide) && !preview && <div className="inline-editor__history" role="group" aria-label="سجل التعديلات المحلية">
+          <button type="button" aria-label="تراجع عن التعديل" title="تراجع" disabled={!canUndo || saving || mediaBusy} onClick={undo}><Undo2 size={19} /></button>
+          <button type="button" aria-label="إعادة التعديل" title="إعادة" disabled={!canRedo || saving || mediaBusy} onClick={redo}><Redo2 size={19} /></button>
           {/* Editor constitution step 43: see the whole page before saving. */}
-          <button type="button" aria-label="معاينة الصفحة قبل الحفظ" title="معاينة" disabled={saving || mediaBusy} onClick={() => void leave(() => { setPreview(true); setPanel(null); })}><Eye size={19} /></button>
+          {!wide && <button type="button" aria-label="معاينة الصفحة قبل الحفظ" title="معاينة" disabled={saving || mediaBusy} onClick={() => void leave(() => { setPreview(true); setPanel(null); })}><Eye size={19} /></button>}
         </div>}
-        {!preview && !hasEdits && <button type="button" className="inline-editor__preview-action" aria-label="معاينة الصفحة" title="معاينة" disabled={saving || mediaBusy} onClick={() => void leave(() => { setPreview(true); setPanel(null); })}><Eye size={18} aria-hidden="true" /></button>}
-        {!preview && !hasEdits && !(canPublish && !draftPending) && <button type="button" className="inline-editor__share-action" aria-label="مشاركة الصفحة" title="مشاركة" disabled={mediaBusy} onClick={() => open('sharing')}><Share2 size={18} aria-hidden="true" /></button>}
+        {!preview && !hasEdits && !wide && <button type="button" className="inline-editor__preview-action" aria-label="معاينة الصفحة" title="معاينة" disabled={saving || mediaBusy} onClick={() => void leave(() => { setPreview(true); setPanel(null); })}><Eye size={18} aria-hidden="true" /></button>}
+        {!preview && !hasEdits && !wide && !(canPublish && !draftPending) && <button type="button" className="inline-editor__share-action" aria-label="مشاركة الصفحة" title="مشاركة" disabled={mediaBusy} onClick={() => open('sharing')}><Share2 size={18} aria-hidden="true" /></button>}
       </div>
       <div className="inline-editor__tools">
+        {wide && !preview && <button type="button" className="inline-editor__preview-action" title="شوف صفحتك مثل ما يشوفها الزائر على الكمبيوتر" disabled={saving || mediaBusy} onClick={() => void leave(() => setPreview(true))}><Eye size={18} aria-hidden="true" /><span>معاينة</span></button>}
         {preview && <button type="button" aria-label="تحرير الصفحة" onClick={() => setPreview(false)}><Pencil size={18} />تحرير</button>}
         {preview ? null : hasEdits ? <>
           <button type="button" className="inline-editor__cancel" disabled={saving || mediaBusy} onClick={() => { setError(''); setDiscardOpen(true); }}>إلغاء</button>
@@ -485,30 +556,30 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
       </div>
     </header>
     <p className="sr-only" role="status" aria-live="polite">{hasEdits ? 'تعديلات لم تُحفظ بعد' : 'لا توجد تعديلات محلية معلقة'}</p>
-    {error && !panel && <p className="inline-editor__error" role="alert">{error}</p>}
+    {error && (!panel || wide) && <p className="inline-editor__error" role="alert">{error}</p>}
     {/* Editor constitution step 35: the draft state lives inside «نشر التعديلات» instead of a bar over the page. */}
     {!preview && <p className="sr-only">اضغط على أي عنصر لتعديله، أو أضف محتوى جديدًا.</p>}
-    <div className="inline-editor__stage">
-    <main ref={pageElement} inert={panel ? true : undefined} className={`inline-editor__page${preview ? ' is-preview' : ''}`}>
-      <PageView data={preview ? pageData : panel && STYLE_PANELS.has(panel) ? withSampleLinks(editorPreview(pageData)) : editorPreview(pageData)} variant="public" showIncomplete={!preview && !panel}
-        selectedItemId={preview || panel ? null : selected}
-        onIdentityClick={preview ? undefined : field => { setSelected(field); if (field === 'image') setPhotoMenu(n => n + 1); open(field); }}
-        onItemClick={preview ? undefined : id => { const node = panel ? null : document.querySelector<HTMLElement>(`.inline-editor__page [data-item-id="${CSS.escape(id)}"]`); if (node) { /* Owner, 23 Dec 2026: one tap opens the item menu, like the long press. */ const box = node.getBoundingClientRect(); if (hint) dismissHint(); if (pressTip) dismissPressTip(); setItemMenu({ id, top: box.bottom, box: { left: box.left, top: box.top, width: box.width, height: box.height } }); return; } setSelected(id); setFocusId(id); open('content'); }}
-        onItemLongPress={preview || panel ? undefined : (id, box) => { if (hint) dismissHint(); if (pressTip) dismissPressTip(); setItemMenu({ id, top: box.bottom, box: { left: box.left, top: box.top, width: box.width, height: box.height } }); }}>
+    <div ref={stageElement} className="inline-editor__stage">
+    <main ref={pageElement} inert={panel && !wide ? true : undefined} className={`inline-editor__page${preview ? ' is-preview' : ''}`}>
+      <PageView data={preview ? pageData : panel && STYLE_PANELS.has(panel) ? withSampleLinks(editorPreview(pageData)) : editorPreview(pageData)} variant="public" showIncomplete={!preview && (!panel || (wide && !STYLE_PANELS.has(panel)))}
+        selectedItemId={wide ? ringed : preview || panel ? null : selected}
+        onIdentityClick={preview ? undefined : field => { if (wide) { editIdentity(field); return; } setSelected(field); if (field === 'image') setPhotoMenu(n => n + 1); open(field); }}
+        onItemClick={preview ? undefined : id => { if (wide) { pickItem(id); return; } const node = panel ? null : document.querySelector<HTMLElement>(`.inline-editor__page [data-item-id="${CSS.escape(id)}"]`); if (node) { /* Owner, 23 Dec 2026: one tap opens the item menu, like the long press. */ const box = node.getBoundingClientRect(); if (hint) dismissHint(); if (pressTip) dismissPressTip(); setItemMenu({ id, top: box.bottom, box: { left: box.left, top: box.top, width: box.width, height: box.height } }); return; } setSelected(id); setFocusId(id); open('content'); }}
+        onItemLongPress={preview || (panel && !wide) ? undefined : (id, box) => { if (!pageData.links.some(link => link.id === id)) return; if (hint) dismissHint(); if (pressTip) dismissPressTip(); setItemMenu({ id, top: box.bottom, box: { left: box.left, top: box.top, width: box.width, height: box.height } }); }}>
         {/* Editor constitution step 14: an empty page invites the first button instead of showing nothing. */}
-        {!preview && !panel && !pageData.links.some(link => link.url || link.linkType === 'file' || ['heading', 'text'].includes(link.display?.kind ?? '')) && <button type="button" className="inline-editor__empty-invite" style={{ color: addStyle.color }} aria-haspopup="menu" onClick={() => setAddMenu(true)}>
+        {!preview && (!panel || (wide && !STYLE_PANELS.has(panel))) && !pageData.links.some(link => link.url || link.linkType === 'file' || ['heading', 'text'].includes(link.display?.kind ?? '')) && <button type="button" className="inline-editor__empty-invite" style={{ color: addStyle.color }} aria-haspopup={wide ? undefined : 'menu'} onClick={() => { if (wide) addContent('link'); else setAddMenu(true); }}>
           <b>صفحتك تنتظر أول زر</b><span>واتساب، موقعك، حساباتك…</span><i><Plus size={16} aria-hidden="true" />أضف أول زر</i>
         </button>}
       </PageView>
     </main>
-    {panel && !panelClosing && !expanded && <button type="button" className="inline-editor__preview-dismiss" aria-label="تكبير معاينة الصفحة وإغلاق لوحة الأدوات" disabled={saving || mediaBusy} onClick={() => void close()} />}
+    {panel && !wide && !panelClosing && !expanded && <button type="button" className="inline-editor__preview-dismiss" aria-label="تكبير معاينة الصفحة وإغلاق لوحة الأدوات" disabled={saving || mediaBusy} onClick={() => void close()} />}
     </div>
     {savedFlash === 'draft' && <p className="inline-editor__toast inline-editor__toast--draft" role="status"><b>انحفظت لك فقط</b><span>زوارك ما يشوفونها إلا بعد «نشر التعديلات»</span></p>}
     {savedFlash === 'live' && <div className="inline-editor__toast inline-editor__toast--live" role="status"><b><Check size={17} aria-hidden="true" />انتشرت! زوارك يشوفونها الحين</b><button type="button" onClick={() => { setSavedFlash(null); open('sharing'); }}><Share2 size={15} aria-hidden="true" />شارك رابطك</button></div>}
     {itemMenu && menuItem && <div className={`inline-editor__item-menu-backdrop${itemMenu.box ? ' is-spotlight' : ''}`} onClick={() => setItemMenu(null)} onContextMenu={event => { event.preventDefault(); setItemMenu(null); }}>
       {/* Step 51: the pressed item stays bright and ringed while everything else dims. */}
       {itemMenu.box && <span className="inline-editor__item-spotlight" aria-hidden="true" style={{ left: itemMenu.box.left - 6, top: itemMenu.box.top - 6, width: itemMenu.box.width + 12, height: itemMenu.box.height + 12 }} />}
-      <div className="inline-editor__item-menu" role="menu" aria-label={`أوامر «${menuItem.title || 'العنصر'}»`} style={{ top: Math.min(itemMenu.top + 8, (typeof window === 'undefined' ? 800 : window.innerHeight) - (canOpenLink ? 376 : 330)) }} onClick={event => event.stopPropagation()}>
+      <div className="inline-editor__item-menu" role="menu" aria-label={`أوامر «${menuItem.title || 'العنصر'}»`} style={{ top: Math.min(itemMenu.top + 8, (typeof window === 'undefined' ? 800 : window.innerHeight) - (canOpenLink ? 376 : 330)), ...(wide && itemMenu.box ? { insetInline: 'auto', left: itemMenu.box.left + itemMenu.box.width / 2 - 130 } : {}) }} onClick={event => event.stopPropagation()}>
         {/* Editor constitution step 46: check where a button goes without publishing first. */}
         {canOpenLink && <a role="menuitem" className="inline-editor__item-menu-link" href={menuItem.url} target="_blank" rel="noopener noreferrer" onClick={() => setItemMenu(null)}>فتح الرابط<ExternalLink size={18} aria-hidden="true" /></a>}
         <button type="button" role="menuitem" onClick={() => itemAction('edit')}>تعديل<Pencil size={18} aria-hidden="true" /></button>
@@ -519,7 +590,7 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
         <button type="button" role="menuitem" className="is-danger" onClick={() => itemAction('delete')}>حذف<Trash2 size={18} aria-hidden="true" /></button>
       </div>
     </div>}
-    {showPressTip && !preview && !panel && !itemMenu && <div className="inline-editor__press-tip" role="note"><Hand size={20} aria-hidden="true" /><span>اضغط على أي زر: تعدّله، تنقله، تكرره، تخفيه أو تحذفه.</span><button type="button" onClick={dismissPressTip}>فهمت</button></div>}
+    {showPressTip && !wide && !preview && !panel && !itemMenu && <div className="inline-editor__press-tip" role="note"><Hand size={20} aria-hidden="true" /><span>اضغط على أي زر: تعدّله، تنقله، تكرره، تخفيه أو تحذفه.</span><button type="button" onClick={dismissPressTip}>فهمت</button></div>}
     {leaveOpen && <div className="inline-editor__item-menu-backdrop inline-editor__leave-backdrop" onClick={() => setLeaveOpen(false)}>
       <div className="inline-editor__leave-sheet" role="dialog" aria-modal="true" aria-labelledby="inline-leave-title" onClick={event => event.stopPropagation()}>
         <div className="inline-editor__leave-group">
@@ -531,7 +602,7 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
         <button type="button" className="inline-editor__leave-cancel" onClick={() => setLeaveOpen(false)}>إلغاء</button>
       </div>
     </div>}
-    {shareMenu && !panel && <div className="inline-editor__item-menu-backdrop" onClick={() => setShareMenu(false)}>
+    {shareMenu && (!panel || wide) && <div className="inline-editor__item-menu-backdrop" onClick={() => setShareMenu(false)}>
       <div className="inline-editor__item-menu inline-editor__share-menu" role="menu" aria-label="مشاركة صفحتك" onClick={event => event.stopPropagation()}>
         <button type="button" role="menuitem" onClick={() => void shareAction('send')}>إرسال الرابط…<Share2 size={18} aria-hidden="true" /></button>
         <button type="button" role="menuitem" onClick={() => void shareAction('copy')}>نسخ الرابط<Copy size={18} aria-hidden="true" /></button>
@@ -548,13 +619,13 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     {!LAUNCH_HIDDEN.superOnwan && assistant !== 'off' && !preview && <EditorAssistant open={assistant === 'open'} onOpen={() => { setPanel(null); setAssistant('open'); }} onMinimize={() => setAssistant('peek')} onEnd={() => setAssistant('off')} />}
     {!preview && assistant !== 'open' && <footer className="inline-editor__dock">
       <nav className="inline-editor__design-tools" aria-label="أدوات الهوية">
-        {designTools.map(({ id, label, Icon }) => <button type="button" key={id} aria-haspopup="dialog" onClick={() => open(id)}>
+        {designTools.map(({ id, label, Icon }) => <button type="button" key={id} data-section={id} aria-haspopup={wide ? undefined : 'dialog'} aria-current={wide && section === id ? 'true' : undefined} onClick={() => wide ? openSection(id) : open(id)}>
           <span className={`inline-editor__tool-art inline-editor__tool-art--${id}`} aria-hidden="true" >
             {/* Editor constitution step 37 (owner, 23 Dec 2026): plain symbols only, no live photo or theme previews in the dock. */}
             <Icon size={25} strokeWidth={1.6} />
           </span><span>{label}</span>
           {id === 'settings' && !localOnly && attentionCount(account) > 0 && <b className="inline-editor__badge" aria-label={`${attentionCount(account)} يحتاج انتباهك`}>{attentionCount(account).toLocaleString('ar-SA')}</b>}
-        </button>).flatMap((button, index) => index === 2
+        </button>).flatMap((button, index) => index === 2 && !wide
           // Editor constitution step 5: the most frequent action, always in the middle of the dock.
           ? [<button type="button" key="add" className="inline-editor__dock-add" aria-label={addMenu ? 'إغلاق قائمة الإضافة' : 'إضافة محتوى'} aria-haspopup="menu" aria-expanded={addMenu} onClick={() => setAddMenu(value => !value)}>{addMenu ? <X size={24} aria-hidden="true" /> : <Plus size={24} aria-hidden="true" />}</button>, button]
           : [button])}
@@ -563,16 +634,16 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
     </footer>}
 
     {!localOnly && <TemporaryPasswordGate />}
-    <dialog ref={dialog} className="inline-editor__dialog" aria-labelledby="inline-panel-title" onCancel={event => { event.preventDefault(); void close(); }} onClick={event => { if (event.target === event.currentTarget) void close(); }}>
+    <dialog ref={dialog} className="inline-editor__dialog" aria-labelledby="inline-panel-title" onCancel={event => { event.preventDefault(); void close(); }} onClick={event => { if (event.target === event.currentTarget && !wide) void close(); }}>
       <div className="inline-editor__sheet">
         <header className="inline-editor__sheet-header"><div><button type="button" className="inline-editor__handle" aria-label={expanded ? 'تصغير لوحة الأدوات' : 'توسيع لوحة الأدوات'} aria-expanded={expanded} onClick={() => { if (!dragged.current) setExpanded(!expanded); dragged.current = false; }} onPointerDown={event => { dragged.current = false; dragStart.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerUp={event => { if (dragStart.current !== null && Math.abs(event.clientY - dragStart.current) > 24) { dragged.current = true; setExpanded(event.clientY < dragStart.current); dragStart.current = null; } }} onPointerCancel={() => { dragStart.current = null; }} /><div ref={setTemplateControls} className="inline-editor__template-controls" hidden={panel !== 'templates' || !localOnly} />{inDesign && <button type="button" className="inline-editor__sheet-back" onClick={() => push('design', 'back')}><ChevronRight size={20} aria-hidden="true" />التصميم</button>}<h2 className={panel === 'templates' && localOnly ? 'sr-only' : undefined} id="inline-panel-title">{panel === 'content' && contentTitle ? contentTitle : panel ? TITLES[panel] : 'أدوات الصفحة'}</h2></div>
           {/* Editor constitution step 7: «تم» says «I'm finished», the arrow only said «shrink». */}
-          <button type="button" className="inline-editor__done" onPointerUp={event => { event.preventDefault(); void close(); }} onClick={() => void close()} disabled={saving} aria-busy={closeWhenReady || undefined}>{closeWhenReady ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />جارٍ الرفع…</> : 'تم'}</button></header>
+          {(!wide || (panel === 'content' && contentTitle)) && <button type="button" className="inline-editor__done" onPointerUp={event => { event.preventDefault(); void close(); }} onClick={() => void close()} disabled={saving} aria-busy={closeWhenReady || undefined}>{closeWhenReady ? <><Loader2 size={15} className="animate-spin" aria-hidden="true" />جارٍ الرفع…</> : 'تم'}</button>}</header>
         {mediaBusy && <p role="status" className="px-4 py-2 text-sm text-[#737373]">جارٍ تجهيز الوسائط…</p>}
-        {error && <p className="inline-editor__error" role="alert">{error}</p>}
+        {error && !wide && <p className="inline-editor__error" role="alert">{error}</p>}
         <fieldset disabled={saving} className="inline-editor__sheet-scroll" data-builder-panel-scroll>
           <div hidden={panel !== 'content'}>
-            <LinkEditor key={contentEpoch} onTitle={setContentTitle} onDeleted={deleted} mobileOverview inline draftSave externalSave onBusyChange={mediaState} focusId={focusId} onFocused={() => setFocusId(null)} addRequest={addRequest} listRequest={listRequest} onCommitted={() => { void close(); }} />
+            <LinkEditor key={contentEpoch} onTitle={setContentTitle} onDeleted={deleted} mobileOverview inline draftSave externalSave onBusyChange={mediaState} focusId={focusId} onFocused={() => setFocusId(null)} addRequest={addRequest} listRequest={listRequest} onCommitted={() => { if (!wide) void close(); }} onEditing={setEditingItem} leaveRequest={leaveForm} />
           </div>
           {panel === 'name' && <label className="inline-editor__field">اسم الصفحة<input {...doneKey} ref={sheetInput} value={pageData.name} maxLength={80} onChange={event => updatePageData({ name: event.target.value })} /></label>}
           {panel === 'bio' && <div className="inline-editor__field"><label>نبذة الصفحة</label><FormattingTextarea value={pageData.bio} format={pageData.typography?.bioFormat} onChange={(bio, bioFormat) => updatePageData({ bio, typography: { ...pageData.typography, bioFormat } })} className="w-full resize-none rounded-xl border border-[#ddd8cb] bg-white p-3 text-base" aria-label="نبذة الصفحة" maxLength={300} rows={5} /></div>}
@@ -611,7 +682,7 @@ export function InlinePageEditor({ localOnly = false, savedLabel, onAdvanced, on
       <h2 id="inline-discard-title">إلغاء التعديلات؟</h2>
       <p>ترجع الصفحة لآخر حفظ. الصفحة المنشورة ما تتغير.</p>
       {error && <p role="alert">{error}</p>}
-      <button type="button" className="inline-editor__discard-confirm" disabled={saving} onClick={() => void discardDraftChanges().then(() => { setContentEpoch(value => value + 1); setError(''); setDiscardOpen(false); if (panel) void close(); }).catch(problem => setError(problem instanceof Error ? problem.message : 'تعذر استرجاع النسخة المحلية.'))}>تجاهل التعديلات</button>
+      <button type="button" className="inline-editor__discard-confirm" disabled={saving} onClick={() => void discardDraftChanges().then(() => { setContentEpoch(value => value + 1); setError(''); setDiscardOpen(false); if (panel && !wide) void close(); }).catch(problem => setError(problem instanceof Error ? problem.message : 'تعذر استرجاع النسخة المحلية.'))}>تجاهل التعديلات</button>
       </div>
       <button type="button" className="inline-editor__action-cancel" autoFocus onClick={() => setDiscardOpen(false)}>متابعة التعديل</button>
     </dialog>

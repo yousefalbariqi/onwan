@@ -1,4 +1,5 @@
 import { doneKey, linkKeyboard } from '../lib/keyboard';
+import { useMedia, WIDE_CHAT } from '../lib/wideChat';
 import './mobileContent.css';
 import { AutoSaveStatus } from './AutoSaveStatus';
 import { contentBack, type ContentScreen } from '../../../shared/contentNavigation';
@@ -374,7 +375,7 @@ function Advanced({ children, label = 'خيارات إضافية' }: { children:
 // `onPendingChange`: the editor window is told while a form holds unadded
 // input, so closing it never drops that input silently.
 // `focusId` (note 22): an item tapped in the preview opens here for completing.
-export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef, externalSave = false, draftSave = false, inline = false, mobileOverview = false, addRequest, listRequest, onCommitted, onBusyChange, onDeleted, onTitle }: { onTitle?: (title: string | null) => void; onDeleted?: (title: string) => void; onBusyChange?: (busy: boolean) => void; mobileOverview?: boolean; inline?: boolean; addRequest?: { requestId: number; afterId: string | null; kind?: ContentKind }; listRequest?: number; onCommitted?: () => void; saveActionRef?: MutableRefObject<(() => Promise<void>) | null>; externalSave?: boolean; draftSave?: boolean; onPendingChange?: (pending: boolean) => void; focusId?: string | null; onFocused?: () => void } = {}) {
+export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef, externalSave = false, draftSave = false, inline = false, mobileOverview = false, addRequest, listRequest, onCommitted, onBusyChange, onDeleted, onTitle, onEditing, leaveRequest }: { /** The item whose form is open, or null on the list. */ onEditing?: (id: string | null) => void; /** Each new number acts like the form's own «رجوع». */ leaveRequest?: number; onTitle?: (title: string | null) => void; onDeleted?: (title: string) => void; onBusyChange?: (busy: boolean) => void; mobileOverview?: boolean; inline?: boolean; addRequest?: { requestId: number; afterId: string | null; kind?: ContentKind }; listRequest?: number; onCommitted?: () => void; saveActionRef?: MutableRefObject<(() => Promise<void>) | null>; externalSave?: boolean; draftSave?: boolean; onPendingChange?: (pending: boolean) => void; focusId?: string | null; onFocused?: () => void } = {}) {
   const { pageData, saveDraft, saving, draftState, conflict, updatePageData, addLink, removeLink, updateLink, moveLink, reorderLink } = usePageContext();
   const links = pageData.links;
   const limitReached = links.length >= MAX_LINKS;
@@ -409,7 +410,9 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
-  const autoFocusFields = typeof window !== 'undefined' && !window.matchMedia('(min-width: 1024px)').matches;
+  const beside = useMedia(WIDE_CHAT) && inline && mobileOverview; // the tools stand beside the page
+  // In the wide editor the field is ready to type with a mouse; touch waits for a tap, so no keyboard jumps up.
+  const autoFocusFields = typeof window !== 'undefined' && (beside ? window.matchMedia('(pointer: fine)').matches : !window.matchMedia('(min-width: 1024px)').matches);
 
   // Each new screen starts at its top (not on first opening the panel).
   const firstScreen = useRef(true);
@@ -1086,6 +1089,9 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
     : `${kindInfo.label} جديد${form.kind === 'group' ? 'ة' : ''}`;
   useEffect(() => { onTitle?.(formTitle); }, [formTitle]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onTitle?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const editingId = screen.name === 'form' ? editing?.id ?? null : null;
+  useEffect(() => { onEditing?.(editingId); }, [editingId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (leaveRequest && screen.name === 'form') leaveForm(); }, [leaveRequest]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <Panel className={mobileOverview ? 'mobile-content-panel' : undefined}>
@@ -1148,7 +1154,7 @@ export function LinkEditor({ onPendingChange, focusId, onFocused, saveActionRef,
         </div>}
         {contentQuery && platformsFor(contentQuery).length === 0 && !KINDS.some(item => `${item.label} ${item.hint}`.includes(contentQuery.trim())) && (() => { const parsed = parseLinkInput(contentQuery); return !parsed || 'error' in parsed; })() && <p role="status" className="mobile-content__hint">لا يوجد نوع مطابق. جرّب زر، ملف، نص أو مجموعة.</p>}
         {/* Editor phase 4: «إضافة» shows only what can be added; the list stays in «المحتوى». */}
-        {screen.name !== 'choose' && <>
+        {(beside || screen.name !== 'choose') && <>
         <header className="mobile-content__list-heading"><h3>المحتوى <span>{links.length}</span></h3><button type="button" aria-pressed={ordering} onClick={() => { setOrdering(!ordering); setActionsFor(null); }}>{ordering ? 'تم' : 'ترتيب بالأسهم'}</button></header>
         {limitReached && <p role="status" className="mobile-content__hint">وصلت إلى الحد ({MAX_LINKS}). احذف عنصرًا لتضيف غيره.</p>}
         {!links.length && <p className="mobile-content__empty">أضف أول محتوى لصفحتك من الخيارات أعلاه.</p>}

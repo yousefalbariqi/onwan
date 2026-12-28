@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 export const WIDE_CHAT = '(min-width: 1024px), (min-width: 768px) and (min-height: 500px)';
 
 export function useMedia(query: string) {
-  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
   useEffect(() => {
     const media = window.matchMedia(query);
     const update = () => setOn(media.matches);

@@ -1,0 +1,120 @@
+/* The page editor on laptop, desktop and tablet (owner, 28 Dec 2026): sections, their
+   tools and the live page side by side. Everything sits under .is-wide, which the editor
+   adds itself; the phone's sheet layout in inlinePageEditor.css is never touched. */
+.inline-editor.is-wide {
+  --inline-toolbar: 64px; --inline-dock: 0px;
+  --w-ground: #F2F1ED; --w-panel: #F8F7F4; --w-bar: #fff; --w-line: #E4E1D9; --w-ink: #1b1b18; --w-soft: #66635b; --w-pick: #FFF0E8; --w-accent: #C2410C; --w-hover: #0000000a;
+  position: fixed; inset: var(--wide-top, 0px) 0 auto; height: var(--wide-height, 100dvh); min-height: 0; padding: 0; overflow: hidden;
+  background: var(--w-ground) !important; color: var(--w-ink);
+}
+body:has(.inline-editor.is-wide:not(.is-preview)) { overflow: hidden; }
+.inline-editor.is-wide:not(.is-preview) {
+  display: grid; grid-template: auto minmax(0, 1fr) / 92px clamp(340px, 31vw, 440px) minmax(0, 1fr);
+  grid-template-areas: 'bar bar bar' 'nav panel stage';
+}
+
+/* Top bar */
+.inline-editor.is-wide .inline-editor__toolbar { position: relative; grid-area: bar; min-height: 0; height: calc(var(--inline-toolbar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 20px 0; border-bottom: 1px solid var(--w-line); background: var(--w-bar) !important; }
+.is-wide .inline-editor__tools { gap: 8px; }
+.inline-editor.is-wide .inline-editor__toolbar button { min-height: 40px; min-width: 40px; padding-inline: 14px; font-size: 14px; }
+.is-wide .inline-editor__address { display: flex; flex-direction: column; min-width: 0; max-width: 240px; margin-inline-end: 12px; font: 600 12px/1.5 'Cairo', sans-serif; color: var(--w-soft); }
+.is-wide .inline-editor__address > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-wide .inline-editor__address b { color: var(--w-ink); font-size: 15px; font-weight: 700; }
+.is-wide .inline-editor__address bdi { text-align: right; }
+.is-wide .inline-editor__history { display: flex; gap: 2px; padding-inline-start: 12px; border-inline-start: 1px solid var(--w-line); }
+.inline-editor.is-wide .inline-editor__toolbar .inline-editor__history button { min-width: 40px; padding-inline: 8px; }
+.inline-editor.is-wide .inline-editor__toolbar .inline-editor__preview-action { font-size: 14px; padding-inline: 14px; color: inherit; }
+.inline-editor.is-wide .inline-editor__toolbar :is(.inline-editor__history button, .inline-editor__preview-action):hover:not(:disabled) { background: var(--w-hover); }
+.is-wide .inline-editor__toolbar button:disabled { opacity: .4; cursor: default; }
+.is-wide .inline-editor__toolbar .inline-editor__publish-now { height: 46px; padding-inline: 20px; }
+
+/* Sections */
+.inline-editor.is-wide .inline-editor__dock { position: static; grid-area: nav; display: block; height: auto; padding: 14px 8px; overflow-y: auto; border: 0; border-inline-end: 1px solid var(--w-line); box-shadow: none; background: var(--w-bar) !important; }
+.inline-editor.is-wide .inline-editor__design-tools { flex-direction: column; align-items: stretch; gap: 6px; padding: 0; overflow: visible; }
+.inline-editor.is-wide .inline-editor__design-tools > button { flex: none; width: 100%; margin: 0; padding: 7px 2px 8px; border-radius: 14px; color: var(--w-soft); font-size: 12.5px; }
+.is-wide .inline-editor__design-tools > button::before, .is-wide .inline-editor__design-tools > button::after { display: none; }
+.is-wide .inline-editor__design-tools > button:hover { background: var(--w-hover); }
+.inline-editor.is-wide .inline-editor__design-tools > button[aria-current='true'] { background: var(--w-pick); color: var(--w-accent); font-weight: 700; }
+.inline-editor.is-wide .inline-editor__tool-art { height: 30px; background: transparent; color: inherit; }
+
+/* The section's tools */
+.inline-editor.is-wide .inline-editor__dialog { --sheet-ground: var(--w-panel); position: relative; inset: auto; grid-area: panel; z-index: 36; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border-radius: 0; border-inline-end: 1px solid var(--w-line); box-shadow: none; background: var(--w-panel) !important; }
+.inline-editor.is-wide .inline-editor__dialog .inline-editor__sheet { animation: none; }
+.is-wide .inline-editor__handle { display: none !important; }
+.is-wide .inline-editor__dialog .inline-editor__sheet-header { min-height: 66px; margin-inline: 20px; padding: 14px 0 8px; }
+.is-wide .inline-editor__dialog .inline-editor__sheet-header h2 { max-width: 100%; font-size: 21px; font-weight: 800; }
+.is-wide .inline-editor__dialog .inline-editor__sheet-header > .inline-editor__done { width: auto; height: 38px; padding: 0 18px; background: #111; color: #fff; }
+.is-wide .inline-editor__sheet-scroll { scrollbar-width: thin; padding-bottom: 32px; }
+.is-wide .inline-editor__dialog :is(.identity-editor, .background-settings, .mobile-content-panel) { padding-inline: 20px; }
+.is-wide .inline-editor__dialog .inline-editor__templates { padding-inline: 20px; }
+.is-wide .inline-editor__dialog .mobile-content__row { cursor: default; }
+.is-wide .inline-editor__dialog .mobile-content__item:hover { border-color: #d8d4c8; }
+.is-wide .mobile-content__grip { cursor: grab; }
+.is-wide .inline-editor__dialog :is(button, a, select, [role='switch']):focus-visible { outline: 2px solid #ff6b2c; outline-offset: 2px; }
+
+/* The live page, drawn as a phone */
+.inline-editor.is-wide:not(.is-preview) .inline-editor__stage { grid-area: stage; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; background: var(--w-ground) !important; }
+.inline-editor.is-wide:not(.is-preview) .inline-editor__page { --w: 410px; --h: calc(var(--wide-phone, 700px) + 20px); box-sizing: border-box; width: var(--w); max-width: none; height: var(--h); margin: calc(var(--h) * (var(--wide-scale, .8) - 1) / 2) calc(var(--w) * (var(--wide-scale, .8) - 1) / 2); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; border: 10px solid #1b1b18; border-radius: 50px; transform: scale(var(--wide-scale, .8)); box-shadow: 0 24px 60px #221f1830; transition: none; }
+/* Buttons that grow under the mouse would leave their ring behind. */
+.is-wide:not(.is-preview) .inline-editor__page [data-item-id] > :hover { transform: none; scale: none; }
+#root .inline-editor.is-wide:not(.is-preview) .inline-editor__page > div.min-h-screen { min-height: var(--wide-phone, 700px); }
+#root .inline-editor.is-wide:not(.is-preview) .inline-editor__page > div > div.min-h-screen { min-height: var(--wide-phone, 700px); }
+/* The page's own rules look at the window's width; inside the drawn phone it keeps the phone's. */
+.is-wide:not(.is-preview) .inline-editor__page .sm\:px-8 { padding-inline: 16px; }
+.is-wide:not(.is-preview) .inline-editor__page .sm\:aspect-\[3\.2\/1\] { aspect-ratio: 2.4 / 1; }
+.is-wide:not(.is-preview) .inline-editor__page .sm\:min-h-\[400px\] { min-height: 340px; }
+.is-wide:not(.is-preview) .inline-editor__page .sm\:p-6 { padding: 16px; }
+.is-wide .inline-editor__page [data-item-id].is-selected { outline: 3px solid #0a84ff; outline-offset: 3px; }
+
+/* What a visitor sees on a computer */
+.inline-editor.is-wide.is-preview { overflow-y: auto; }
+.inline-editor.is-wide.is-preview .inline-editor__toolbar { position: sticky; top: 0; z-index: 40; }
+.is-wide.is-preview .inline-editor__page { max-width: none; border-radius: 0 !important; }
+#root .inline-editor.is-wide.is-preview .inline-editor__page > div.min-h-screen { min-height: calc(100dvh - var(--inline-toolbar)); }
+
+/* Menus, messages and questions */
+.is-wide .inline-editor__item-menu-backdrop { background: transparent; }
+.is-wide .inline-editor__item-spotlight { display: none; }
+.is-wide .inline-editor__item-menu button:hover:not(:disabled), .is-wide .inline-editor__item-menu a:hover { background: var(--w-hover); }
+.is-wide .inline-editor__item-menu :is(button, a) { min-height: 42px; }
+.is-wide .inline-editor__share-menu { inset-inline: auto 20px; }
+.is-wide .inline-editor__leave-backdrop { align-items: center; background: rgba(17,17,17,.32); }
+.inline-editor.is-wide:not(.is-preview) > :is(.inline-editor__toast, .inline-editor__undo-toast) { inset-inline: calc(92px + clamp(340px, 31vw, 440px)) 0; inset-block-end: 28px; max-width: min(460px, calc(100vw - 92px - clamp(340px, 31vw, 440px) - 32px)); }
+.is-wide > .inline-editor__error { position: fixed; z-index: 76; inset: calc(var(--inline-toolbar) + 12px) 0 auto; width: max-content; max-width: min(520px, calc(100vw - 48px)); margin: 0 auto; border-radius: 14px; box-shadow: 0 8px 28px #0002; }
+.inline-editor.is-wide .inline-editor__discard.inline-editor__action-sheet { inset: 0; width: 380px; height: fit-content; margin: auto; padding: 0; }
+body:has(.inline-editor.is-wide) .image-sheet { align-items: center; }
+body:has(.inline-editor.is-wide) .image-sheet__handle { display: none; }
+
+/* Loading */
+.is-wide.inline-editor__skeleton { display: grid; grid-template: 64px minmax(0, 1fr) / 92px clamp(340px, 31vw, 440px) minmax(0, 1fr); }
+.is-wide .inline-editor__skeleton-bar { grid-column: 1 / -1; height: 64px; }
+.is-wide .inline-editor__skeleton-dock { grid-area: 2 / 1; flex-direction: column; justify-content: flex-start; gap: 26px; height: auto; padding: 24px 0; border: 0; }
+.is-wide .inline-editor__skeleton-page { grid-area: 2 / 3; align-self: center; justify-self: center; width: 340px; height: min(690px, 86%); border-radius: 40px; overflow: hidden; }
+
+/* iPad held upright and small windows */
+@media (max-width: 1023.98px) {
+  .inline-editor.is-wide:not(.is-preview) { grid-template-columns: 76px clamp(320px, 42vw, 380px) minmax(0, 1fr); }
+  .inline-editor.is-wide .inline-editor__toolbar { padding-inline: 14px; }
+  .is-wide .inline-editor__address { max-width: 150px; margin-inline-end: 4px; }
+  .inline-editor.is-wide:not(.is-preview) > :is(.inline-editor__toast, .inline-editor__undo-toast) { inset-inline: 0; max-width: calc(100vw - 32px); }
+}
+@media (max-height: 680px) {
+  .inline-editor.is-wide { --inline-toolbar: 56px; }
+  .is-wide .inline-editor__dialog .inline-editor__sheet-header { min-height: 54px; padding-top: 8px; }
+  .inline-editor.is-wide .inline-editor__dock { padding-top: 8px; }
+  .inline-editor.is-wide .inline-editor__design-tools { gap: 2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .is-wide .inline-editor__design-tools > button, .is-wide .mobile-content__item { transition: background-color .15s, color .15s, border-color .15s; }
+}
+@media (prefers-color-scheme: dark) {
+  .inline-editor.is-wide { --w-ground: #000; --w-panel: #1c1c1e; --w-bar: #1c1c1e; --w-line: #38383a; --w-ink: #f5f5f7; --w-soft: #a1a1a6; --w-pick: #3a2312; --w-accent: #ffb27a; --w-hover: #ffffff14; }
+  .inline-editor.is-wide:not(.is-preview) .inline-editor__page { border-color: #2c2c2e; box-shadow: none; }
+  .is-wide .inline-editor__dialog .mobile-content__item:hover { border-color: #636366 !important; }
+  .is-wide .inline-editor__dialog :is(.inline-editor__sheet-scroll > div, .mobile-content-panel, .mobile-content, .identity-editor, .background-settings, .style-editor--single) { background: transparent !important; }
+  .is-wide .inline-editor__dialog :is(.mobile-content__icon, .mobile-content__list-heading h3 span) { background: #3a3a3c; color: #f5f5f7; }
+  .is-wide .inline-editor__dialog .mobile-content__list-heading { border-color: #38383a; }
+  .is-wide .inline-editor__dialog :is(.mobile-content__more, .mobile-content__list-heading > button) { color: #ffb27a; }
+  .is-wide .inline-editor__dialog .inline-editor__sheet-header > .inline-editor__done { background: #f5f5f7 !important; color: #000 !important; }
+  .inline-editor.is-wide .inline-editor__toolbar .inline-editor__preview-action { background: transparent; }
+}
