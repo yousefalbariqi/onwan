@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronLeft, Gift } from 'lucide-react';
 import { OnwanMark } from '../components/OnwanLogo';
 import { BRAND_PATHS } from '../lib/brandIcons';
+// Thmanyah: local preview only until its owner permits web use; Cairo elsewhere.
+import { fontCss } from '../partner/PartnerPublic';
 import { signupWithCode, signupWithoutCode } from '../lib/activation';
 import { CODE_WHATSAPP } from '../lib/site';
 import { ACTIVATION_LENGTH, cleanActivationCode, formatActivationCode } from '../../../shared/activationCode';
@@ -54,6 +56,7 @@ export default function CodeEntry() {
   };
 
   return <div className="code-entry" dir="rtl">
+    <style>{fontCss}</style>
     <main className="code-entry__card">
       <div className="code-entry__logo"><OnwanMark className="code-entry__mark" /><span>عنوان</span></div>
       {!offer && <Gift className="code-entry__gift" size={52} strokeWidth={1.6} aria-hidden="true" />}

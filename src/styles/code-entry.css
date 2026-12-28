@@ -1,6 +1,6 @@
 /* code.onwan.link: the shop buyer's welcome screen. */
 html.is-code-entry, html.is-code-entry body { background: #0b0b0c; }
-.code-entry { position: relative; min-height: 100dvh; display: flex; justify-content: center; background: radial-gradient(60rem 34rem at 50% -4rem, #2b211b, #0b0b0c 70%); color: #fff; font-family: 'Cairo', 'Tajawal', sans-serif; padding: max(28px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom)); }
+.code-entry { position: relative; min-height: 100dvh; display: flex; justify-content: center; background: radial-gradient(60rem 34rem at 50% -4rem, #2b211b, #0b0b0c 70%); color: #fff; font-family: 'Thmanyah Sans', 'Cairo', 'Tajawal', sans-serif; padding: max(28px, env(safe-area-inset-top)) 22px max(22px, env(safe-area-inset-bottom)); }
 .code-entry a, .code-entry button { -webkit-tap-highlight-color: transparent; }
 .code-entry__card { width: 100%; max-width: 420px; display: flex; flex-direction: column; text-align: center; animation: code-entry-in .5s cubic-bezier(.22, 1, .36, 1); }
 .code-entry__logo { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 26px; font-weight: 700; line-height: 1; }
@@ -8,7 +8,7 @@ html.is-code-entry, html.is-code-entry body { background: #0b0b0c; }
 /* The mark's ink card needs an edge on a dark ground. */
 .code-entry__mark g:last-child rect:first-child { stroke: #55555c; stroke-width: 3; }
 .code-entry__gift { margin: 34px auto 12px; color: #ff6b2c; }
-.code-entry h1 { font-size: 27px; font-weight: 800; line-height: 1.4; }
+.code-entry h1 { font-family: 'Thmanyah Display', 'Cairo', sans-serif; font-size: 27px; font-weight: 800; line-height: 1.4; }
 .code-entry h1.is-close { margin-top: 26px; }
 .code-entry__lead { color: #c5c5c9; font-size: 16px; margin-top: 4px; }
 .code-entry form { margin: 28px 0 24px; text-align: right; }

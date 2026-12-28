@@ -16,6 +16,13 @@ function vercelApiDevPlugin(): Plugin {
       for (const [key, value] of Object.entries(loadEnv('development', process.cwd(), ''))) {
         if (process.env[key] === undefined) process.env[key] = value;
       }
+      // Thmanyah for `npm run dev` only; never part of a build (local-fonts/README.md).
+      server.middlewares.use('/_local-fonts', (req, res, next) => {
+        const file = path.resolve(__dirname, 'local-fonts/thmanyah', path.basename(new URL(req.url ?? '/', 'http://localhost').pathname))
+        if (!file.endsWith('.woff2') || !fs.existsSync(file)) return next()
+        res.setHeader('Content-Type', 'font/woff2')
+        fs.createReadStream(file).pipe(res)
+      })
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? '/', 'http://localhost')
 
