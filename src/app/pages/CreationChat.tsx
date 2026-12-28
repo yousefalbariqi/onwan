@@ -32,6 +32,9 @@ import { ChatLinkSheet } from '../components/ChatLinkSheet';
 import type { CreationCategory } from '../lib/creationStart';
 import '../components/mobileHeaderEditor.css';
 import '../../styles/creation-chat.css';
+import '../../styles/creation-chat-wide.css';
+import { OnwanMark } from '../components/OnwanLogo';
+import { WIDE_CHAT, chatHead, useMedia } from '../lib/wideChat';
 
 // Side test screen (owner request, 10 Dec 2026): signup as a short chat under
 // the live phone. No header, no back, no progress: the phone shows what is
@@ -95,7 +98,14 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // WhatsApp's «يكتب…» dots: each question arrives after a short typing pause,
   // and the choices show only once it has finished.
   const [botTyping, setBotTyping] = useState(false);
+  // Laptop, desktop and tablet (owner, 28 Dec 2026): one question in a card beside the
+  // page. `fine` is a mouse or trackpad: only then does a field take focus by itself.
+  const wide = useMedia(WIDE_CHAT);
+  const fine = useMedia('(hover: hover) and (pointer: fine)');
+  const wideNow = useRef(wide); wideNow.current = wide;
   const say = (texts: string[]) => {
+    // The card changes in one step; dots would only make it shrink and grow again.
+    if (wideNow.current) { setBotTyping(false); setMessages(items => [...items, ...texts.map(text => ({ from: 'bot' as const, text }))]); return; }
     let delay = 0;
     setBotTyping(true);
     texts.forEach((text, index) => {
@@ -145,13 +155,14 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     let check = 0, waiting = false;
     const typingField = (el: Element | null) => !!el && root.current?.contains(el) === true && /^(INPUT|TEXTAREA)$/.test(el.tagName) && (el as HTMLInputElement).type !== 'file' && (el as HTMLInputElement).type !== 'checkbox';
     const rise = (event: FocusEvent) => {
-      if (!typingField(event.target as Element) || (event.target as Element).closest('.creation-chat__input') || (viewport?.height ?? window.innerHeight) < window.innerHeight * .8) return;
+      // A laptop has no on-screen keyboard to make room for, and a tablet reports its own.
+      if (wideNow.current || !typingField(event.target as Element) || (event.target as Element).closest('.creation-chat__input') || (viewport?.height ?? window.innerHeight) < window.innerHeight * .8) return;
       root.current?.style.setProperty('--chat-height', `${window.innerHeight - guess}px`);
       window.clearTimeout(check); waiting = true;
       check = window.setTimeout(() => { waiting = false; fit(); }, 700); // no keyboard came (hardware keyboard): undo
     };
     const fall = () => window.setTimeout(() => {
-      if (typingField(document.activeElement)) return;
+      if (wideNow.current || typingField(document.activeElement)) return;
       window.clearTimeout(check);
       waiting = false;
       root.current?.style.setProperty('--chat-height', `${reserve.current ? window.innerHeight - guess : window.innerHeight}px`);
@@ -160,6 +171,15 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     document.addEventListener('focusin', rise); document.addEventListener('focusout', fall);
     const fit = () => {
       const height = viewport?.height ?? window.innerHeight;
+      if (wideNow.current) {
+        // Only a real on-screen keyboard (touch, not a trackpad zoom) shortens the wide layout.
+        const up = window.matchMedia('(any-pointer: coarse)').matches && (viewport?.scale ?? 1) < 1.05 && height < window.innerHeight * .8 && typingField(document.activeElement);
+        window.clearTimeout(check); waiting = false;
+        if (up) { root.current?.style.setProperty('--chat-height', `${height}px`); root.current?.style.setProperty('--chat-top', `${viewport?.offsetTop ?? 0}px`); }
+        else { root.current?.style.removeProperty('--chat-height'); root.current?.style.removeProperty('--chat-top'); }
+        setKeyboard(up);
+        return;
+      }
       // While the predicted rise runs, a full-height reading is the keyboard not yet reported.
       if (waiting && height >= window.innerHeight * .8) return;
       waiting = false;
@@ -232,11 +252,12 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const spacer = useRef<HTMLDivElement>(null);
   const settleTimer = useRef(0);
   const messageCount = useRef(0);
+  const messageTotal = useRef(0); messageTotal.current = messages.length;
   const settle = () => {
     window.clearTimeout(settleTimer.current);
     settleTimer.current = window.setTimeout(() => {
       const box = list.current, room = spacer.current; if (!box || !room) return;
-      const active = document.activeElement as HTMLElement | null;
+      const active = wideNow.current ? null : document.activeElement as HTMLElement | null;
       const row = active?.closest<HTMLElement>('.creation-chat__accounts label');
       if (row) {
         // The focused account's name row goes to the top, so its field and the
@@ -253,15 +274,11 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
         box.scrollTop = box.scrollHeight;
         return;
       }
-      // Wide screens (desktop, iPad landscape; note 80): a plain chat anchored on the
-      // field, history above — nothing rises, keyboard or not.
-      // Note 81: the chat reads top-down like a document and the field follows the
-      // last question; the sheet scrolls so the newest part sits in the upper middle.
-      if (window.matchMedia('(min-width: 1024px)').matches) {
+      // Wide card (28 Dec 2026): a new question starts from its top; nothing else moves.
+      if (wideNow.current) {
         room.style.height = '0px';
-        const sheet = box.parentElement; if (!sheet) return;
-        const end = sheet.scrollHeight - parseFloat(getComputedStyle(sheet).paddingBottom || '0');
-        sheet.scrollTo({ top: Math.max(0, end - sheet.clientHeight * .7), behavior: 'smooth' });
+        const count = messageTotal.current;
+        if (count !== messageCount.current) { messageCount.current = count; box.scrollTop = 0; }
         return;
       }
       // Messages-style (22 Dec 2026): no empty room under the chat. The newest part
@@ -321,7 +338,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     const next = Math.min(step + 1, STEPS.length - 1);
     setMessages(items => [...items, { from: 'me', text: reply, image }]);
     const chosen = STEPS[0].cards?.find(card => card.label === reply)?.id ?? kind;
-    if (step === 0) setKind(chosen);
+    if (step === 0) { setKind(chosen); if (chosen !== kind) setThemeId(''); }
     // The name comes next: open the keyboard inside this tap (iOS allows it only here);
     // it rises while the short dots run.
     // The bio waits for «أكتب بنفسي» so the phone stays in full view (owner, 10 Dec 2026).
@@ -394,7 +411,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     // The keyboard goes down: the look comes next as taps.
     (document.activeElement as HTMLElement | null)?.blur();
     setText('');
-    say(['اختر شكل صفحتك 🎨\nاضغط على أي شكل وشوفه على صفحتك فوق.']);
+    say([`اختر شكل صفحتك 🎨\n${wide ? 'اضغط على أي شكل وشوفه على صفحتك.' : 'اضغط على أي شكل وشوفه على صفحتك فوق.'}`]);
     setTheming(true);
   };
   const toEmail = () => {
@@ -658,13 +675,12 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // Owner (22 Dec 2026): tap the preview to see the whole page; the chat drops to
   // a strip at the bottom (like Apple Maps' sheet). Tap the strip to bring it back.
   const [peek, setPeek] = useState(false);
-  const lowerChat = () => { if (window.innerWidth >= 1024 || reserve.current) return; (document.activeElement as HTMLElement | null)?.blur(); setPeek(true); };
+  const lowerChat = () => { if (wide || reserve.current) return; (document.activeElement as HTMLElement | null)?.blur(); setPeek(true); };
   const looks = creationTemplates(templateGroup(kind));
   const [themeId, setThemeId] = useState('');
   const [allLooks, setAllLooks] = useState(false);
   // Two rows first: seven looks and «+N المزيد»; «تخصيص لاحقًا» sits under the approve button (owner, 10 Dec 2026).
   // Desktop (note 80): room for every look, so no «المزيد».
-  const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches;
   const shownLooks = allLooks || wide ? looks : looks.slice(0, 7);
   const customizeLater = () => show('هذي بداية بس 🎨 بعد ما تخلص تقدر تخصص صفحتك كاملة: الألوان والخطوط والخلفية وشكل الأزرار.');
   const activeTheme = looks.find(look => look.id === themeId) ?? looks[0];
@@ -1041,9 +1057,81 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     return { ...base, profileStyle: { ...base.profileStyle, ...persona.style } };
   };
 
-  const nameHold = (current.field === 'name' || (current.field === 'bio' && (bioMode === 'ask' || bioMode === 'idea')) || (saveMode === 'email' && !sending) || saveMode === 'code' || saveMode === 'link') && !botTyping && window.innerWidth < 1024;
-  useEffect(() => { reserve.current = nameHold; refit.current(); }, [nameHold]);
-  return <div ref={root} className={`creation-chat${nameHold ? ' is-hold is-keyboard is-bio' : ''}${barFocus ? ' is-top' : ''}${peek ? ' is-peek' : ''}${finale ? ' is-finale' : ''}${theming ? ' is-themes' : ''}${barFocus || keyboard || focused ? ` is-keyboard${barFocus || current.field || saveMode === 'email' || saveMode === 'code' || saveMode === 'link' ? ' is-bio' : ''}${tall ? ' is-tall' : ''}` : ''}`} dir="rtl">
+  const nameHold = (current.field === 'name' || (current.field === 'bio' && (bioMode === 'ask' || bioMode === 'idea')) || (saveMode === 'email' && !sending) || saveMode === 'code' || saveMode === 'link') && !botTyping && !wide;
+  useEffect(() => { reserve.current = nameHold; refit.current(); }, [nameHold, wide]);
+
+  // ── Wide layout ──
+  const stage = theming ? 5 : saveMode ? 6 : Math.min(step, STEPS.length - 1);
+  // A shop buyer gives the email first and picks the link last, so theirs is one step longer.
+  const total = onGift ? 6 : activation ? 8 : 7;
+  const at = activation ? (saveMode && !owned ? 1 : stage + 2) : Math.min(stage + 1, total);
+  const canGoBack = wide && !botTyping && !sending && (theming || (!saveMode && step > 0 && !done) || (saveMode === 'email' && !activation));
+  // One question back, with what was answered still in place.
+  const stepBack = () => {
+    const to = stage - 1;
+    setMessages(items => [...items, { from: 'me', text: 'رجوع' }]);
+    setLinkMode('menu'); setSaveMode(null); setTheming(to === 5);
+    if (to === 5) { setStep(4); setText(''); show('اختر شكل صفحتك 🎨\nاضغط على أي شكل وشوفه على صفحتك.'); return; }
+    setBioMode('ask'); setText(to === 4 ? bio : to === 3 ? name : ''); setStep(to);
+    show(askOf(to));
+  };
+  const linkCount = added.length + queued.length;
+  const linkNames = [...added.map(link => link.title), ...queued.map(platformLabel)];
+  const chips = stage === 6 ? [] : [
+    stage > 0 && kind && STEPS[0].cards?.find(card => card.id === kind)?.label,
+    stage > 1 && photo && 'الصورة ✓',
+    stage > 2 && linkCount > 0 && (linkCount < 3 ? linkNames.join('، ') : `${linkNames[0]} و${linkCount - 1} غيره`),
+    stage > 3 && name, stage > 4 && bio && 'النبذة ✓',
+  ].filter(Boolean) as string[];
+  const head = wide ? (() => {
+    if (saveMode === 'email' && sending) return { status: '', title: 'نرسل لك الرمز…', notes: [email] };
+    if (saveMode === 'code') return { status: '', title: codeOk ? 'تم التحقق ✓' : 'اكتب رمز التحقق', notes: [`أرسلناه إلى \u2068${email}\u2069`] };
+    if (saveMode === 'saving') return { status: '', title: 'تم التحقق ✓', notes: ['نحفظ صفحتك…'] };
+    if (saveMode === 'fix') return { status: '', title: 'تقصد هذا البريد؟', notes: [] };
+    if (saveMode === 'refused') return { status: '', title: 'رمزك ما يعمل', notes: [] };
+    if (saveMode === 'activate') return { status: '', title: activating ? 'نفعّل صفحتك…' : 'باقي التفعيل', notes: [] };
+    const words = chatHead(messages);
+    if (stage === 0 && !kind) words.notes = [...words.notes, 'خطوات بسيطة، وتشوف صفحتك تنبني قدامك.'];
+    if (!saveMode && !theming && current.field === 'name') words.notes = [...words.notes, kind === 'personal' ? 'يظهر في أعلى صفحتك، وتقدر تغيّره بعدين.' : 'يظهر اسم نشاطك في أعلى صفحتك، وتقدر تغيّره بعدين.'];
+    if (!saveMode && !theming && current.field === 'bio') words.notes = [...words.notes, 'اختيارية، وتظهر تحت اسمك.'];
+    if (saveMode === 'email') words.notes = [...words.notes, 'نرسل لك عليه رمز تحقق، ولا يظهر في صفحتك.'];
+    return words;
+  })() : null;
+  // With a mouse, the question's field is ready to type in; a tablet waits for the tap.
+  useEffect(() => {
+    if (!wide || !fine) return;
+    if (showInput && !sending) input.current?.focus({ preventScroll: true });
+    else if (saveMode === 'link') root.current?.querySelector<HTMLInputElement>('.creation-chat__slug-box input')?.focus({ preventScroll: true });
+  }, [wide, fine, showInput, sending, step, saveMode, bioMode, linkMode]);
+  // A window over the card: focus goes in, stays in, and returns to the button that opened it.
+  const windowOpen = Boolean(acct || sheet || termsSheet);
+  useEffect(() => {
+    if (!wide || !windowOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const behind = [...(root.current?.querySelectorAll<HTMLElement>('.creation-chat__sheet, .creation-chat__top') ?? [])];
+    behind.forEach(element => { element.inert = true; });
+    const dialog = root.current?.querySelector<HTMLElement>('.creation-chat__csheet, .creation-chat__legal');
+    // On a tablet the window itself takes focus, so the keyboard waits for a tap.
+    if (dialog) dialog.tabIndex = -1;
+    (fine && dialog?.querySelector<HTMLElement>('input[dir]') || dialog)?.focus({ preventScroll: true });
+    return () => { behind.forEach(element => { element.inert = false; }); opener?.focus?.({ preventScroll: true }); };
+  }, [wide, windowOpen]);
+  useEffect(() => { if (wide && fine && cdraft && !cdraft.id) root.current?.querySelector<HTMLElement>('.creation-chat__csheet input:not([type=file])')?.focus({ preventScroll: true }); }, [Boolean(cdraft)]);
+  useEffect(() => {
+    if (!wide || !windowOpen) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || photoCrop) return;
+      if (askDelete) setAskDelete(false); else if (acct) closeAcct(); else if (sheet) closeSheet(); else setTermsSheet(false);
+    };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  });
+  return <div ref={root} className={wide ? `creation-chat is-wide${keyboard ? ' is-kbd' : ''}${finale ? ' is-finale' : ''}` : `creation-chat${nameHold ? ' is-hold is-keyboard is-bio' : ''}${barFocus ? ' is-top' : ''}${peek ? ' is-peek' : ''}${finale ? ' is-finale' : ''}${theming ? ' is-themes' : ''}${barFocus || keyboard || focused ? ` is-keyboard${barFocus || current.field || saveMode === 'email' || saveMode === 'code' || saveMode === 'link' ? ' is-bio' : ''}${tall ? ' is-tall' : ''}` : ''}`} dir="rtl">
+    {wide && <header className="creation-chat__top">
+      <span className="creation-chat__logo"><OnwanMark /><b>عنوان</b></span>
+      <span className="creation-chat__steps" role="img" aria-label={`الخطوة ${at} من ${total}`}>{Array.from({ length: total }, (_, index) => <i key={index} className={index < at ? 'is-on' : ''} />)}<span>{at} من {total}</span></span>
+      {!onGift && !activation && !saveMode && current.cards && !botTyping ? <a href="/login">عندك حساب؟ <b>سجّل دخولك</b></a> : <span />}
+    </header>}
     <section className="creation-chat__stage" aria-label="معاينة صفحتك" onClick={() => { if (!peek && !photoHintOn && !showcasing) lowerChat(); }}>
       <div className={`creation-chat__phone${saveMode === 'link' ? ' is-browser' : ''}${opening === 'in' ? ' is-opening' : ''}`}>
         {saveMode === 'link' && <div className="creation-chat__browser" dir="ltr" aria-hidden="true">
@@ -1059,6 +1147,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       </div>
       {(hintOn || bioHintOn || photoHintOn) && <span className={`creation-chat__pointer${bioHintOn ? ' is-bio' : ''}${photoHintOn ? ' is-photo' : ''}`} aria-hidden="true">هنا</span>}
       {photoHintOn && <span ref={glow} className="creation-chat__photo-glow" aria-hidden="true" />}
+      {wide && <small className="creation-chat__caption">{showcasing ? 'أمثلة من صفحات عنوان' : 'صفحتك تتغيّر وأنت تكتب'}</small>}
     </section>
     <input id={uploadId} type="file" accept="image/*" hidden onChange={event => { void pickPhoto(event.target.files?.[0]); event.target.value = ''; }} />
     {cropping && photo && <ProfileImageSheet uploadId={uploadId} startAtCrop minZoom={0.3}
@@ -1251,17 +1340,28 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
         <span aria-hidden="true" />{peek && <b>اضغط للرجوع للمحادثة</b>}
       </button>
       <div ref={list} className="creation-chat__messages" role="log" aria-live="polite" onTouchStart={pullStart} onTouchMove={pullMove}>
-        {messages.map((message, index) => message.image
+        {head && !(botTyping && !messages.length) && <div className="creation-chat__head-wide">
+          {(canGoBack || chips.length > 0) && <div className="creation-chat__done">
+            {canGoBack && <button type="button" onClick={stepBack}><ChevronRight size={18} aria-hidden="true" />رجوع</button>}
+            {chips.map(chip => <span key={chip} dir="auto">{chip}</span>)}
+          </div>}
+          {!botTyping && <>
+            {head.status && <p className="creation-chat__status">{head.status}</p>}
+            <h1>{head.title.replace('👋 ', '👋\n')}</h1>
+            {head.notes.map(note => <p key={note}>{note}</p>)}
+          </>}
+        </div>}
+        {!wide && messages.map((message, index) => message.image
           ? <img key={index} className="creation-chat__bubble is-me creation-chat__photo" src={message.image} alt="صورتك" />
           : <p key={index} className={`creation-chat__bubble is-${message.from}`}>{message.text.split(/\*\*(.+?)\*\*/).map((part, i) => i % 2 ? <strong key={i} className="creation-chat__ask">{part}</strong> : part)}</p>)}
         {botTyping && <p className="creation-chat__bubble is-bot creation-chat__dots" aria-label="يكتب…"><span /><span /><span /></p>}
-        {current.photo && !botTyping && <div className="creation-chat__upload">
+        {current.photo && !botTyping && <div className="creation-chat__upload" onDragOver={event => { if (wide) event.preventDefault(); }} onDrop={event => { if (!wide) return; event.preventDefault(); void pickPhoto(event.dataTransfer.files?.[0]); }}>
           <label htmlFor={uploadId}>
             <span className="creation-chat__upload-icon" aria-hidden="true"><Plus size={68} strokeWidth={2.4} /></span>
-            <b>أضف صورتك أو شعارك</b>
-            <small>أي مقاس، وحنا نضبطها لصفحتك.</small>
+            <b>{wide && photo ? 'غيّر الصورة' : 'أضف صورتك أو شعارك'}</b>
+            <small>{wide && fine ? 'اسحبها هنا أو اضغط للاختيار. أي مقاس، وحنا نضبطها.' : 'أي مقاس، وحنا نضبطها لصفحتك.'}</small>
           </label>
-          <button type="button" onClick={() => answer('تخطي')}>تخطي</button>
+          {wide && photo ? <button type="button" onClick={() => answer('صورتي', photo)}>التالي</button> : <button type="button" onClick={() => answer('تخطي')}>تخطي</button>}
         </div>}
         {current.field === 'bio' && !botTyping && bioMode === 'pick' && <div className="creation-chat__bio-actions">
           <button type="button" className="is-pill" onClick={askIdea}><Sparkles size={17} />ابتكر لي</button>
@@ -1270,7 +1370,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
         </div>}
         {/* The typing run (22 Dec 2026): the bio opens ready to type; these keep the keyboard up. */}
         {/* Owner (28 Dec 2026): the bio is optional again. On a phone the button sits under the field. */}
-        {current.field === 'bio' && !saveMode && !nameHold && !botTyping && bioMode === 'ask' && !text.trim() && <div className="creation-chat__bio-actions">
+        {current.field === 'bio' && !saveMode && !nameHold && !wide && !botTyping && bioMode === 'ask' && !text.trim() && <div className="creation-chat__bio-actions">
           <button type="button" onClick={skipBio}>تخطي</button>
         </div>}
         {current.field === 'bio' && !botTyping && (bioMode === 'mine' || bioMode === 'suggest') && <div className={`creation-chat__bio-card${bioMode === 'mine' ? ' is-attached' : ''}`}>
@@ -1351,7 +1451,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           <div className="creation-chat__pick-content">
             {CONTENT_CARDS.map(card => { const count = itemsOf(card.kind).length; const item = count ? { title: count === 1 ? itemsOf(card.kind)[0].title : `${count} ${card.many}` } : undefined; return <button key={card.kind} type="button" className={item ? 'is-on' : ''} onClick={() => openSheet(card.kind)}>
               {card.kind === 'video' ? <SocialIcon platform="youtube" size={22} /> : <card.Icon size={22} color={card.color} aria-hidden="true" />}
-              <span>{card.label}</span><small>{item ? item.title : card.hint}</small>
+              <span>{card.label}</span><small>{item ? item.title : wide ? card.hint.replace('جوالك', 'جهازك') : card.hint}</small>
               {item && <Check className="creation-chat__pick-tick" size={14} strokeWidth={3} aria-hidden="true" />}
             </button>; })}
           </div>
@@ -1399,7 +1499,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
         </div>}
         {/* 11 Dec 2026 (owner): someone who already has an account can leave from
             the first question only; once they answer, the chat no longer offers it. */}
-        {!onGift && current.cards && !typing && !botTyping && <a className="creation-chat__login" href="/login">عندك حساب؟ <b>سجّل دخولك</b></a>}
+        {!onGift && !wide && current.cards && !typing && !botTyping && <a className="creation-chat__login" href="/login">عندك حساب؟ <b>سجّل دخولك</b></a>}
         <div ref={spacer} className="creation-chat__room" aria-hidden="true" />
       </div>
       {!botTyping && (current.chips.length > 0 || (current.other && !typing)) && <div className="creation-chat__chips">
@@ -1412,7 +1512,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       {(((saveMode === 'code' || saveMode === 'saving') && !botTyping) || (saveMode === 'link' && !botTyping)) && <div className="creation-chat__dock is-card">
         {(saveMode === 'code' || saveMode === 'saving') && !botTyping && <div className="creation-chat__bio-card creation-chat__code">
           <p className="creation-chat__code-note">{saveMode === 'saving' ? 'تم التحقق ✓ جارٍ حفظ صفحتك…' : codeOk ? 'تم التحقق ✓' : <>أدخل الرمز المرسل إلى <bdi dir="ltr">{email}</bdi> 📩</>}</p>
-          <VerificationCodeInput autoFocus={codeFocus} value={code} onChange={value => { setCode(value); setCodeError(''); if (value.length === 4 && value !== code) void saveNow(value); }} invalid={Boolean(codeError) && !codeOk} success={codeOk} disabled={sending || Boolean(verified.current)} />
+          <VerificationCodeInput autoFocus={codeFocus || (wide && fine)} value={code} onChange={value => { setCode(value); setCodeError(''); if (value.length === 4 && value !== code) void saveNow(value); }} invalid={Boolean(codeError) && !codeOk} success={codeOk} disabled={sending || Boolean(verified.current)} />
           {codeError && <p role="alert" className="creation-chat__error">{codeError}</p>}
           {saveMode === 'saving' ? null : verified.current ? <button type="button" className="creation-chat__bio-go" disabled={sending} onClick={() => void saveNow('')}>إعادة محاولة الحفظ</button> : <div className="creation-chat__code-row">
             <button type="button" disabled={sending || wait > 0} onClick={() => void sendCode(email)}>{wait > 0 ? `إعادة الإرسال بعد ${wait} ثانية` : 'إعادة إرسال الرمز'}</button>
@@ -1441,9 +1541,10 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           // The bio takes a few lines like WhatsApp (owner, 11 Dec 2026): the return
           // key starts a new line, the field grows to three lines, the arrow sends.
           ? <textarea ref={input as never} rows={1} value={text}
+            onKeyDown={event => { if (wide && fine && event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }}
             onTouchEnd={event => { if (document.activeElement !== event.currentTarget) { event.preventDefault(); event.currentTarget.focus({ preventScroll: true }); } }}
             onFocus={() => { snapToField(); requestAnimationFrame(snapToField); }}
-            onChange={event => { setText(event.target.value); const el = event.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, nameHold ? 132 : 96)}px`; setTall(el.scrollHeight > 56); }}
+            onChange={event => { setText(event.target.value); const el = event.target; el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight, nameHold ? 132 : wide ? 160 : 96)}px`; setTall(el.scrollHeight > 56); }}
             placeholder={current.placeholder} enterKeyHint="enter" maxLength={300} />
           : <input ref={input} value={text}
           // A plain tap lets iOS pan the page toward the field and drift back,
@@ -1453,14 +1554,15 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           onFocus={() => { snapToField(); requestAnimationFrame(snapToField); }} onBlur={() => { if (!text.trim() && !current.field) setTyping(false); }} onChange={event => setText(event.target.value)} placeholder={emailBar ? 'name@gmail.com' : urlBar ? (linkMode === 'url' ? 'https://example.com' : 'مثال: متجري') : current.placeholder} dir={emailBar || (current.links && linkMode === 'url') ? 'ltr' : undefined} type={emailBar ? 'email' : 'text'} autoComplete={emailBar ? 'email' : current.field === 'name' && kind === 'personal' ? 'name' : 'off'} spellCheck={emailBar || (current.links && linkMode === 'url') ? false : undefined}
           inputMode={emailBar ? 'email' : current.links && linkMode === 'url' ? 'url' : undefined} autoCapitalize={emailBar || (current.links && linkMode === 'url') ? 'off' : undefined} autoCorrect={emailBar || (current.links && linkMode === 'url') ? 'off' : undefined} enterKeyHint="send" maxLength={current.field === 'bio' ? 300 : 80} />}
         {/* The page's bio rule: 300 characters at most, counted as in the editor. */}
-        {current.field === 'bio' && bioMode === 'ask' && text && !nameHold && <span className={`creation-chat__count${text.length >= 280 ? ' is-near' : ''}`} dir="ltr">{text.length}/300</span>}
+        {current.field === 'bio' && bioMode === 'ask' && text && !nameHold && !wide && <span className={`creation-chat__count${text.length >= 280 ? ' is-near' : ''}`} dir="ltr">{text.length}/300</span>}
         {/* As in WhatsApp: the send arrow appears once there is something to send. */}
         {nameHold && !keyboard && createPortal(<div className="creation-chat__kbd-room" aria-hidden="true" onClick={() => input.current?.focus()} />, document.body)}
-        <button type="submit" aria-label="إرسال" className={(text.trim() && !botTyping) || nameHold ? 'is-ready' : ''} disabled={!text.trim() || botTyping}><SendHorizontal size={20} fill="currentColor" /></button>
+        <button type="submit" aria-label={wide ? undefined : 'إرسال'} className={(text.trim() && !botTyping) || nameHold ? 'is-ready' : ''} disabled={!text.trim() || botTyping || (wide && sending)}>{wide ? emailBar ? 'أرسل الرمز' : 'التالي' : <SendHorizontal size={20} fill="currentColor" />}</button>
       </form>
+      {wide && fine && showInput && !sending && <p className="creation-chat__enter">{current.field === 'bio' && !emailBar && !urlBar ? 'اضغط \u2068Enter\u2069 للتالي، ولسطر جديد \u2068Shift + Enter\u2069' : 'أو اضغط Enter من لوحة المفاتيح'}</p>}
       {nameHold && saveMode === 'email' && <p className="creation-chat__hold-note">نرسل لك عليه رمز تحقق، ولا يظهر في صفحتك.</p>}
       {nameHold && !saveMode && current.field === 'name' && <p className="creation-chat__hold-note">{kind === 'personal' ? 'يظهر اسمك في أعلى صفحتك، وتقدر تغيّره بعدين.' : 'يظهر اسم نشاطك في أعلى صفحتك، وتقدر تغيّره بعدين.'}</p>}
-      {nameHold && !saveMode && current.field === 'bio' && bioMode === 'ask' && <div className="creation-chat__hold-ai">
+      {(nameHold || (wide && !botTyping && !theming)) && !saveMode && current.field === 'bio' && bioMode === 'ask' && <div className="creation-chat__hold-ai">
         <div className="creation-chat__hold-row">{text.trim() ? <span /> : <button type="button" onClick={skipBio}>تخطي النبذة</button>}<span className={text.length >= 280 ? 'is-near' : ''} dir="ltr">{text.length}/300</span></div>
         {/* The AI bio help is off until it is better (owner, 23 Dec 2026). */}
       </div>}
