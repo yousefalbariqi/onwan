@@ -19,11 +19,12 @@ import Renewal from './pages/Renewal';
 import AdminApp from './admin/AdminApp';
 import StaffPageEditor from './admin/StaffPageEditor';
 import { GiftNew } from './admin/GiftPages';
+import CodeEntry from './pages/CodeEntry';
 import GiftClaim from './pages/GiftClaim';
 import SiteLegal from './pages/SiteLegal';
 import PartnerPortal from './partner/PartnerPortal';
 import { PartnerApply, PayOrder, Welcome } from './partner/PartnerPublic';
-import { getCustomHost, getSubdomainUsername, isAdminHost, isLocalHost, isPartnerHost, isPartnersApplyHost, PARTNER_HOST, PARTNERS_APPLY_HOST, ROOT_DOMAIN } from './lib/site';
+import { getCustomHost, getSubdomainUsername, isAdminHost, isCodeHost, isLocalHost, isPartnerHost, isPartnersApplyHost, PARTNER_HOST, PARTNERS_APPLY_HOST, ROOT_DOMAIN } from './lib/site';
 import { Home } from 'lucide-react';
 
 // On name.onwan.link — or on the entity's own domain (DOMAIN-03) — the root
@@ -133,7 +134,15 @@ const partnerRoutes = [
   ] },
 ];
 
-export const router = createBrowserRouter(isPartnersApplyHost() ? partnersApplyRoutes : isPartnerHost() ? partnerRoutes : isAdminHost() ? [
+// code.onwan.link: a Salla shop buyer enters their code, nothing else.
+const codeRoutes = [
+  { path: '/', errorElement: <ErrorBoundary />, children: [
+    { index: true, element: <CodeEntry /> },
+    { path: '*', element: <Navigate to="/" replace /> },
+  ] },
+];
+
+export const router = createBrowserRouter(isCodeHost() ? codeRoutes : isPartnersApplyHost() ? partnersApplyRoutes : isPartnerHost() ? partnerRoutes : isAdminHost() ? [
   { path: '/', element: <PageProvider><Outlet /></PageProvider>, errorElement: <ErrorBoundary />, children: [
     { index: true, element: <AdminApp /> },
     { path: 'edit/:userId', element: <StaffPageEditor /> },
@@ -211,6 +220,11 @@ export const router = createBrowserRouter(isPartnersApplyHost() ? partnersApplyR
       {
         path: 'admin/gift/new',
         element: isLocalHost() ? <GiftNew /> : <AdminRedirect />,
+      },
+      {
+        // The same screen as code.onwan.link, for local and preview hosts.
+        path: 'code',
+        element: <CodeEntry />,
       },
       {
         // Gift pages (phase 46): the recipient's link.

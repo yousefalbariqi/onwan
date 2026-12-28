@@ -19,6 +19,8 @@ import { createGuestPageSource } from '../lib/creationDraftSource';
 import { ApiError, accountCall, checkUsername, signup } from '../lib/api';
 import { createPortal, flushSync } from 'react-dom';
 import { useSubscriptionPrices, priceLabel } from '../lib/subscriptionPrices';
+import { forgetActivationCode, takeActivationCode } from '../lib/activation';
+import { CODE_WHATSAPP } from '../lib/site';
 import { startGeideaPopup } from './SubscriptionCheckout';
 import '../../styles/pay-sheet.css';
 import { setSessionToken } from '../lib/session';
@@ -99,8 +101,10 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   };
   // A card the owner just asked for by a tap comes at once, no dots (owner, 10 Dec 2026).
   const show = (text: string) => setMessages(items => [...items, { from: 'bot', text }]);
+  // A code bought in the Salla shop (28 Dec 2026): the same chat, with no plans or payment at the end.
+  const [activation, setActivation] = useState(() => onGift ? null : takeActivationCode());
   const started = useRef(false);
-  useEffect(() => { if (started.current) return; started.current = true; say(onGift ? ['جهّز صفحة العميل 🎁\nكل شيء ما عدا اسم الرابط والبريد، هذولي يختارهم صاحب الصفحة.', STEPS[0].ask] : [`حياك الله 👋 ${STEPS[0].ask}`]); }, []);
+  useEffect(() => { if (started.current) return; started.current = true; say(onGift ? ['جهّز صفحة العميل 🎁\nكل شيء ما عدا اسم الرابط والبريد، هذولي يختارهم صاحب الصفحة.', STEPS[0].ask] : activation ? [`رمزك مقبول ✓ واشتراكك سنة مدفوع.\n${STEPS[0].ask}`] : [`حياك الله 👋 ${STEPS[0].ask}`]); }, []);
   const [text, setText] = useState('');
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
@@ -399,7 +403,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     flushSync(() => { setText(''); setSaveMode('email'); });
     say(['اكتب بريدك 📧', 'عشان نحفظ صفحتك وترجع تكمل تصميمك بأي وقت 💾']);
   };
-  const skipBio = () => { setMessages(items => [...items, { from: 'me', text: 'تخطي' }]); finishBio(''); };
+  const skipBio = () => { setText(''); setMessages(items => [...items, { from: 'me', text: 'تخطي' }]); finishBio(''); };
 
   // Links (owner's design, 10 Dec 2026): a menu of four, a grid of accounts,
   // then ONE card with every chosen account's field, filled top to bottom with
@@ -608,7 +612,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     if (onGift) { onGift(mergeWithDefaults(pageToSave(links))); return; }
     try { await createGuestPageSource().saveDraft!(mergeWithDefaults({ ...pageToSave(links), username: slug })); } catch { /* The account step asks again if this copy is lost. */ }
     if (fresh.length) { const count = fresh.length === 1 ? 'حساب واحد' : fresh.length === 2 ? 'حسابين' : `${fresh.length} حسابات`; show(`تمت إضافة ${count} ✓`); }
-    setSaveMode('terms'); show('آخر شيء قبل الباقة ✍️\nوافق على الشروط وسياسة الخصوصية.');
+    setSaveMode('terms'); show(activation ? 'آخر خطوة ✍️\nوافق على الشروط وسياسة الخصوصية، وتنطلق صفحتك.' : 'آخر شيء قبل الباقة ✍️\nوافق على الشروط وسياسة الخصوصية.');
   };
   const nextField = (id: ChatPlatform) => {
     const at = picked.indexOf(id);
@@ -685,7 +689,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
 
   // Saving with the same cloud calls as the old email screen: send a code,
   // verify it (green boxes), then save this page to the verified mailbox.
-  type SaveMode = null | 'email' | 'fix' | 'code' | 'saving' | 'done' | 'existing' | 'link' | 'accounts' | 'terms' | 'plan';
+  type SaveMode = null | 'email' | 'fix' | 'code' | 'saving' | 'done' | 'existing' | 'link' | 'accounts' | 'terms' | 'activate' | 'plan';
   const [saveMode, setSaveMode] = useState<SaveMode>(null);
   const [email, setEmail] = useState('');
   const [fixedEmail, setFixedEmail] = useState('');
@@ -772,9 +776,9 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     setOpening('go');
     await new Promise(resolve => window.setTimeout(resolve, 1100));
     setOpening('in'); window.setTimeout(() => setOpening('no'), 700);
-    show('اخترت رابطك ✓\nيتفعّل بعد ما تختار باقتك.');
+    show(activation ? 'اخترت رابطك ✓' : 'اخترت رابطك ✓\nيتفعّل بعد ما تختار باقتك.');
     if (pendingTyping) { setSaveMode('accounts'); openAccounts(); return; }
-    setSaveMode('terms'); show('آخر شيء قبل الباقة ✍️\nوافق على الشروط وسياسة الخصوصية.');
+    setSaveMode('terms'); show(activation ? 'آخر خطوة ✍️\nوافق على الشروط وسياسة الخصوصية، وتنطلق صفحتك.' : 'آخر شيء قبل الباقة ✍️\nوافق على الشروط وسياسة الخصوصية.');
   };
   // Plan step (prices decided 25 Oct 2026). Paying needs an account, so the
   // choice is kept and the account screen comes next, then payment with it picked.
@@ -802,6 +806,31 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     } catch (problem) {
       setFinale(false);
       setTrialError(problem instanceof Error ? problem.message : 'ما قدرنا نطلق صفحتك، جرّب مرة ثانية.');
+    }
+  };
+  // The shop code takes the place of the plan step. The server checks it again
+  // and publishes; a refused code says why, then offers help or the plans.
+  const [activating, setActivating] = useState(false);
+  const [activateError, setActivateError] = useState('');
+  const [codeRefused, setCodeRefused] = useState(false);
+  const activateWithCode = async (shopCode: string) => {
+    setActivating(true); setActivateError('');
+    const began = Date.now();
+    try {
+      await accountCall('checkout.redeem', { code: shopCode });
+      forgetActivationCode();
+      (document.activeElement as HTMLElement | null)?.blur();
+      setFinale(true);
+      window.setTimeout(() => { window.location.href = '/builder?welcome=1'; }, Math.max(2600, 3400 - (Date.now() - began)));
+    } catch (problem) {
+      setActivating(false);
+      const message = problem instanceof Error ? problem.message : 'ما قدرنا نفعّل صفحتك، جرّب مرة ثانية.';
+      if (problem instanceof ApiError && (problem.code === 'activation_used' || problem.code === 'activation_invalid')) {
+        forgetActivationCode(); setCodeRefused(true);
+        setActivateError(problem.code === 'activation_used' ? message : 'رمزك ما عاد يعمل.');
+        return;
+      }
+      setActivateError(message);
     }
   };
   // Real payment in the chat (owner, 11 Dec 2026): the Geidea drop-in (Apple Pay
@@ -850,6 +879,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       setSessionToken(result.token);
       clearCreationSession();
       setMessages(items => [...items, { from: 'me', text: 'أوافق على الشروط ✓' }]);
+      if (activation) { setSaveMode('activate'); void activateWithCode(activation); return; }
       setSaveMode('plan');
       show('حسابك جاهز ✓'); show('الخطوة الأخيرة: اختر باقتك 💳');
     } catch (problem) {
@@ -1157,7 +1187,10 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           <button type="button" onClick={skipBio}>تخطي</button>
         </div>}
         {/* The typing run (22 Dec 2026): the bio opens ready to type; these keep the keyboard up. */}
-        {/* 23 Dec 2026: the bio is required (no «تخطي»); the AI help sits under the field. */}
+        {/* Owner (28 Dec 2026): the bio is optional again. On a phone the button sits under the field. */}
+        {current.field === 'bio' && !saveMode && !nameHold && !botTyping && bioMode === 'ask' && !text.trim() && <div className="creation-chat__bio-actions">
+          <button type="button" onClick={skipBio}>تخطي</button>
+        </div>}
         {current.field === 'bio' && !botTyping && (bioMode === 'mine' || bioMode === 'suggest') && <div className={`creation-chat__bio-card${bioMode === 'mine' ? ' is-attached' : ''}`}>
           {bioMode === 'suggest' && <h4><Sparkles size={17} />النبذة المقترحة</h4>}
           {/* Their own text is the bubble right above: only its actions here. */}
@@ -1188,6 +1221,16 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           <button type="button" className="creation-chat__terms-read" onClick={() => setTermsSheet(true)}>اقرأ الشروط</button>
           {termsBusy && <p className="creation-chat__slug-status">جارٍ إنشاء حسابك…</p>}
           {termsError && <p role="alert" className="creation-chat__error">{termsError}</p>}
+        </div>}
+        {saveMode === 'activate' && <div className="creation-chat__bio-card">
+          {activating ? <p className="creation-chat__slug-status" role="status">نجهّز صفحتك…</p> : <>
+            {activateError && <p role="alert" className="creation-chat__error">{activateError}</p>}
+            <p className="creation-chat__slug-status">صفحتك وحسابك محفوظين.</p>
+            {codeRefused
+              ? <a className="creation-chat__bio-go creation-chat__link-btn" href={`https://wa.me/${CODE_WHATSAPP}?text=${encodeURIComponent('مرحبًا، رمز اشتراكي من سلة ما تفعّل.')}`} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a>
+              : <button type="button" className="creation-chat__bio-go" onClick={() => activation && void activateWithCode(activation)}>جرّب مرة ثانية</button>}
+            {codeRefused && <button type="button" className="creation-chat__bio-back" onClick={() => { setActivation(null); setSaveMode('plan'); }}>أكمل باختيار باقة</button>}
+          </>}
         </div>}
         {saveMode === 'existing' && !botTyping && <div className="creation-chat__bio-card">
           <a className="creation-chat__bio-go creation-chat__link-btn" href={`/login?email=${encodeURIComponent(email)}`}>تسجيل الدخول</a>
@@ -1332,6 +1375,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       {nameHold && !saveMode && current.field === 'name' && <p className="creation-chat__hold-note">{kind === 'personal' ? 'يظهر اسمك في أعلى صفحتك، وتقدر تغيّره بعدين.' : 'يظهر اسم نشاطك في أعلى صفحتك، وتقدر تغيّره بعدين.'}</p>}
       {nameHold && !saveMode && current.field === 'bio' && bioMode === 'ask' && <div className="creation-chat__hold-ai">
         <div className="creation-chat__hold-row"><p className="creation-chat__hold-note">تظهر تحت اسمك في صفحتك.</p><span className={text.length >= 280 ? 'is-near' : ''} dir="ltr">{text.length}/300</span></div>
+        {!text.trim() && <button type="button" onClick={skipBio}>تخطي النبذة</button>}
         {/* The AI bio help is off until it is better (owner, 23 Dec 2026). */}
       </div>}
     </section>

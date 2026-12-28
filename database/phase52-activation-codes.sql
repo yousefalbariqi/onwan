@@ -1,16 +1,16 @@
 -- Phase 52: activation codes sold in the Salla shop (owner, 28 Dec 2026). Re-runnable.
 -- A buyer enters the code on code.onwan.link, builds the page in the chat, and
 -- the page goes live for a year with no payment step. Each code works once.
--- Only the SHA-256 of a code is stored: the plain codes are shown one time, when
--- the manager creates them, so reading this table never gives a working code.
+-- The dates below are the code's history; later states get their own column.
 create table if not exists activation_codes (
   id uuid primary key default gen_random_uuid(),
-  code_hash char(64) not null unique,
-  -- The last four characters, so support can recognise a code.
-  hint char(4) not null,
+  code varchar(20) not null unique,
   batch text not null,
   created_by uuid references staff(id) on delete set null,
   created_at timestamptz not null default now(),
+  -- First time the buyer entered it on the welcome screen.
+  entered_at timestamptz,
+  -- The page went live with it.
   used_at timestamptz,
   user_id uuid references users(id) on delete set null,
   revoked_at timestamptz

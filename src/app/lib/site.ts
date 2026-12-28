@@ -44,6 +44,9 @@ export function isPartnersApplyHost() {
 // code.onwan.link: where a buyer from the Salla shop enters their code.
 export const CODE_HOST = `code.${ROOT_DOMAIN}`;
 
+// The number the shop's buyers write to (owner, 28 Dec 2026): 055 904 6799.
+export const CODE_WHATSAPP = '966559046799';
+
 export function isCodeHost() {
   return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === CODE_HOST;
 }

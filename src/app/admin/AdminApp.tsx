@@ -1,5 +1,6 @@
 import { SectionHeader, TileGrid } from './DataView';
 import { Subscriptions } from './Subscriptions';
+import { ActivationCodes } from './ActivationCodes';
 import { GiftPages } from './GiftPages';
 import { Home } from './Home';
 import { useEffect, useState } from 'react';
@@ -16,12 +17,13 @@ import { AuditLog, DiscountCodes, Prices, StaffAdmin } from './Settings';
 import { Button, ErrorNote, Field, inputClass } from './ui';
 import { PasswordInput } from '../components/PasswordInput';
 
-type Section = 'me' | 'gifts' | 'home' | 'subscriptions' | 'payments' | 'customers' | 'partners' | 'reviews' | 'requests' | 'reports' | 'design' | 'nfc' | 'domains' | 'prices' | 'figures' | 'staff' | 'audit';
+type Section = 'me' | 'gifts' | 'codes' | 'home' | 'subscriptions' | 'payments' | 'customers' | 'partners' | 'reviews' | 'requests' | 'reports' | 'design' | 'nfc' | 'domains' | 'prices' | 'figures' | 'staff' | 'audit';
 
 const SECTIONS: { id: Section; label: string; managerOnly?: boolean }[] = [
   { id: 'home', label: 'الرئيسية' },
   { id: 'customers', label: 'العملاء' },
   { id: 'gifts', label: 'الصفحات المُهداة' },
+  { id: 'codes', label: 'أكواد سلة', managerOnly: true },
   { id: 'subscriptions', label: 'الاشتراكات' },
   { id: 'partners', label: 'الشركاء' },
   { id: 'reviews', label: 'مراجعة المحتوى' },
@@ -172,6 +174,7 @@ export default function AdminApp() {
         {keep('customers', <div hidden={Boolean(customerId)}><Customers onOpen={setCustomerId} /></div>)}
         {keep('home', <Home staff={staff} onGo={target => { setSection(target); setCustomerId(null); }} onOpen={openCustomer} />)}
         {keep('gifts', <GiftPages onOpenCustomer={openCustomer} />)}
+        {keep('codes', <ActivationCodes onOpenCustomer={openCustomer} />)}
         {keep('subscriptions', <Subscriptions onOpen={openCustomer} />)}
         {keep('partners', <Partners staff={staff} onOpenCustomer={openCustomer} />)}
         {keep('reviews', <Reviews onOpen={openCustomer} />)}

@@ -1,7 +1,7 @@
-// Activation codes from the Salla shop: 12 characters, shown as XXXX-XXXX-XXXX.
+// Activation codes from the Salla shop: 6 letters and digits, shown as XXX-XXX.
 // No 0/O, 1/I/L or U, so a code read from a phone or paper is not mistyped.
 export const ACTIVATION_ALPHABET = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
-export const ACTIVATION_LENGTH = 12;
+export const ACTIVATION_LENGTH = 6;
 
 // Whatever was typed or pasted: Arabic digits, spaces, dashes and small letters are fine.
 export function cleanActivationCode(value: unknown) {
@@ -16,5 +16,5 @@ export function isActivationCode(clean: string) {
 }
 
 export function formatActivationCode(clean: string) {
-  return clean.slice(0, ACTIVATION_LENGTH).replace(/(.{4})(?=.)/g, '$1-');
+  return clean.slice(0, ACTIVATION_LENGTH).replace(/(.{3})(?=.)/g, '$1-');
 }
