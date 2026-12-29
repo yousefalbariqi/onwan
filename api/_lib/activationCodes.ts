@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { alertOwner } from './alerts.js';
 import { pool } from './db.js';
+import { sendNoticeEmail } from './email.js';
 import { HttpError } from './http.js';
 import { getEnv } from './runtime.js';
 import { audit, requireText, type Handler } from './admin.js';
@@ -75,14 +76,34 @@ export function checkActivationCode(raw: unknown, who: string) {
 
 const otherEmail = () => new HttpError(409, 'هذا الرمز مرتبط ببريد ثاني. اكتب البريد اللي بدأت فيه.', 'activation_bound');
 
+// Owner, 29 Dec 2026: support hears once about each code accepted for an email.
+// Never throws: the buyer goes on even when the mail service is down.
+export async function notifyCodeAccepted(code: string, email: string) {
+  const shown = formatActivationCode(code);
+  const sent = await sendNoticeEmail(getEnv('SUPPORT_EMAIL') || 'support@onwan.link', `كود سلة مقبول: ${shown}`, [
+    'عميل أدخل كود سلة، وتم قبوله وربطه ببريده.',
+    `الكود: ${shown}`,
+    `بريد العميل: ${email}`,
+    `الوقت: ${new Date().toLocaleString('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'medium', timeStyle: 'short' })} (بتوقيت الرياض)`,
+    'تفاصيله في الإدارة: «أكواد سلة».',
+  ], `salla-code-accepted:${code}`);
+  if (!sent) console.error('[salla-code] support notice was not sent');
+}
+
 // The buyer has just proved this email: from here on the code is theirs alone.
-export function bindActivationCode(raw: unknown, email: string, who: string) {
-  return limited(who, async () => {
+export async function bindActivationCode(raw: unknown, email: string, who: string) {
+  const accepted = await limited(who, async () => {
     const row = usable(await find(raw, pool));
-    const bound = await pool.query(`update activation_codes set email = $2, entered_at = coalesce(entered_at, now())
-      where id = $1 and (email is null or email = $2) and used_at is null and revoked_at is null`, [row.id, email]);
-    if (!bound.rowCount) throw otherEmail();
+    // Only the request that ties the code gets a row here, so a return visit or
+    // two requests at once cannot notify twice.
+    const first = await pool.query(`update activation_codes set email = $2, entered_at = coalesce(entered_at, now())
+      where id = $1 and email is null and used_at is null and revoked_at is null`, [row.id, email]);
+    if (first.rowCount) return row.code;
+    const again = await pool.query('select 1 from activation_codes where id = $1 and email = $2 and used_at is null and revoked_at is null', [row.id, email]);
+    if (!again.rowCount) throw otherEmail();
+    return null;
   });
+  if (accepted) await notifyCodeAccepted(accepted, email);
 }
 
 // The checkout's code box takes both kinds. Anything shaped like a shop code is
@@ -112,7 +133,7 @@ export async function spendActivationCode(client: Queryable, raw: unknown, userI
   const row = usable(await find(raw, client, true));
   if (row.email && !(await client.query('select 1 from users where id = $1 and email = $2', [userId, row.email])).rowCount) throw otherEmail();
   await client.query('update activation_codes set entered_at = coalesce(entered_at, now()), used_at = now(), user_id = $2 where id = $1', [row.id, userId]);
-  return row.code;
+  return { code: row.code, wasBound: Boolean(row.email) };
 }
 
 export const activationAdminHandlers: Record<string, Handler> = {

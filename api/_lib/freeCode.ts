@@ -5,7 +5,7 @@
 // The codes themselves are rows in discount_codes (PAY-03).
 // 28 Dec 2026: codes bought in the Salla shop (phase52) are spent here too, so a
 // page is activated in one place whichever code it came with.
-import { isShopCode, spendActivationCode, spentByUser } from './activationCodes.js';
+import { isShopCode, notifyCodeAccepted, spendActivationCode, spentByUser } from './activationCodes.js';
 import { pool } from './db.js';
 import { HttpError } from './http.js';
 import { activateSubscription, getAccountSummary, getPlans, normalizeDiscountCode } from './account.js';
@@ -65,10 +65,12 @@ export async function redeemFreeCode(params: any, user: SessionUser) {
   if (await spentByUser(params.code, user.id)) return { state: 'published', username: (await getPageDataByUserId(user.id))?.username, account: await getAccountSummary(user.id) };
   const bought = await isShopCode(params.code, `user:${user.id}`);
   const client = await pool.connect(); let username: string | undefined;
+  let spent: Awaited<ReturnType<typeof spendActivationCode>> | undefined;
   try {
     await client.query('begin');
     const check = await eligible(client, user.id, { lock: true, bought });
-    const code = bought ? `SALLA-${await spendActivationCode(client, params.code, user.id)}` : (await freeCode(client, params.code, user.id, true)).code;
+    if (bought) spent = await spendActivationCode(client, params.code, user.id);
+    const code = spent ? `SALLA-${spent.code}` : (await freeCode(client, params.code, user.id, true)).code;
     const page = (await client.query('select status,draft_json from pages where user_id=$1 for update', [user.id])).rows[0];
     const data = page?.draft_json ?? await getPageDataByUserId(user.id, client);
     if (!page || page.status === 'suspended' || !check.name || !data?.name?.trim() || data.editorForm) throw new HttpError(409, 'أكمل صفحتك واختر رابطها واحفظها أولًا.');
@@ -83,6 +85,8 @@ export async function redeemFreeCode(params: any, user: SessionUser) {
     username = (await getPageDataByUserId(user.id, client))?.username;
     await client.query('commit');
   } catch (error) { await client.query('rollback'); throw error; } finally { client.release(); }
+  // Entered at the checkout by an existing account: it never passed the email step, which notifies.
+  if (spent && !spent.wasBound) await notifyCodeAccepted(spent.code, user.email ?? user.phone);
   if (username) await purgePublicPage(username).catch(() => undefined);
   return { state: 'published', username, account: await getAccountSummary(user.id) };
 }

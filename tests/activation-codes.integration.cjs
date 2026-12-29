@@ -23,6 +23,14 @@ test('shop codes: limits, one use, and activation with no payment', { skip: !url
   const run = (action, params = {}) => app.activationAdminHandlers[action].run(params, staff, {});
   const refused = code => error => error.code === code;
   let people = 0;
+  // No live mail: what would have gone to Resend is kept here.
+  process.env.RESEND_API_KEY = 're_local_test'; delete process.env.SUPPORT_EMAIL;
+  const mails = []; let mailDown = false; const realFetch = global.fetch;
+  global.fetch = async (url, init) => {
+    assert.match(String(url), /^https:\/\/api\.resend\.com\/emails/);
+    mails.push({ ...JSON.parse(init.body), key: new Headers(init.headers).get('idempotency-key') });
+    return mailDown ? new Response('{"name":"application_error","message":"down"}', { status: 500 }) : Response.json({ id: 'local' });
+  };
   const customer = async () => {
     const n = ++people;
     const id = (await db.query('insert into users (email, email_verified_at) values ($1, now()) returning id', [`buyer${n}@example.com`])).rows[0].id;
@@ -135,6 +143,34 @@ test('shop codes: limits, one use, and activation with no payment', { skip: !url
       assert.ok(visitor.token);
     });
 
+    await t.test('support hears once when a code is accepted for an email', async () => {
+      await db.query('delete from login_failures'); mails.length = 0;
+      const code = next();
+      await app.checkActivationCode(code, 'ip:h');
+      assert.equal(mails.length, 0, 'typing the code alone is not yet tied to an email');
+      await Promise.all([1, 2, 3].map(() => app.bindActivationCode(code, 'notify@example.com', 'ip:h')));
+      await app.bindActivationCode(code, 'notify@example.com', 'ip:h');
+      await assert.rejects(app.bindActivationCode(code, 'thief@example.com', 'ip:h'), refused('activation_bound'));
+      await assert.rejects(app.bindActivationCode('ZZZZZZ', 'thief@example.com', 'ip:h'), refused('activation_invalid'));
+      assert.equal(mails.length, 1);
+      assert.deepEqual(mails[0].to, ['support@onwan.link']);
+      assert.ok(mails[0].subject.includes(code) && mails[0].html.includes('notify@example.com') && mails[0].key);
+
+      const bound = await customer(); await db.query("update users set email = 'notify@example.com' where id = $1", [bound.id]);
+      await app.redeemFreeCode({ code }, { ...bound, email: 'notify@example.com' });
+      assert.equal(mails.length, 1, 'activation of a tied code is not a second notice');
+
+      const direct = await customer(); const other = next();
+      await app.redeemFreeCode({ code: other }, { ...direct, email: 'direct@example.com' });
+      assert.equal(mails.length, 2, 'an existing account at the checkout');
+      assert.ok(mails[1].html.includes('direct@example.com') && mails[1].subject.includes(other));
+
+      mailDown = true; const third = next();
+      await app.bindActivationCode(third, 'down@example.com', 'ip:h');
+      mailDown = false;
+      assert.equal((await run('activationCodes.list')).codes.find(row => row.code === third).email, 'down@example.com', 'a mail failure never stops the buyer');
+    });
+
     await t.test('a cancelled code stops working; a used one cannot be cancelled', async () => {
       const row = codes.pop(); await run('activationCodes.revoke', { id: row.id });
       await assert.rejects(app.checkActivationCode(row.code, 'ip:f'), refused('activation_invalid'));
@@ -142,5 +178,5 @@ test('shop codes: limits, one use, and activation with no payment', { skip: !url
       const used = (await run('activationCodes.list')).codes.find(item => item.usedAt);
       await assert.rejects(run('activationCodes.revoke', { id: used.id }));
     });
-  } finally { await db.end(); await app.appPool.end?.(); }
+  } finally { global.fetch = realFetch; await db.end(); await app.appPool.end?.(); }
 });
