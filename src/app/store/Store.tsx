@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, BadgeCheck, ChartNoAxesColumn, Check, ContactRound, Link2, Minus, Nfc, Palette, Plus, QrCode, ShieldCheck, ShoppingBag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, ChartNoAxesColumn, Check, ContactRound, Link2, MessageCircle, Minus, Nfc, Palette, Plus, QrCode, ShieldCheck, ShoppingBag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
 import { OnwanMark } from '../components/OnwanLogo';
 import { CODE_WHATSAPP, isStoreHost, ROOT_DOMAIN } from '../lib/site';
 import { MAX_QUANTITY, STORE_PRODUCTS, storeProduct, type StoreProductId } from '../../../shared/store';
+import { PageDemo } from './PageDemo';
 import { StoreCheckout } from './StoreCheckout';
 import { StoreOrder } from './StoreOrder';
 import { amount, Money, PRODUCT_COPY, Shot, ShopProvider, useShop } from './shop';
 
 const SITE = `https://${ROOT_DOMAIN}`;
-const HELP = `https://wa.me/${CODE_WHATSAPP}?text=${encodeURIComponent('مرحبًا، عندي سؤال عن متجر عنوان.')}`;
+const whatsapp = (text: string) => `https://wa.me/${CODE_WHATSAPP}?text=${encodeURIComponent(text)}`;
+const HELP = whatsapp('مرحبًا، عندي سؤال عن متجر عنوان.');
 
 export function PayMarks() {
   return <span className="st-marks" role="img" aria-label="مدى وفيزا وماستركارد وApple Pay">
@@ -57,7 +59,7 @@ function BuyButtons({ id, quantity = 1 }: { id: StoreProductId; quantity?: numbe
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const ready = Boolean(catalog?.open && catalog.products.find(item => item.id === id)?.available);
-  if (catalog && !ready) return <div className="st-buy"><button type="button" className="st-btn" disabled>غير متوفرة حاليًا</button></div>;
+  if (catalog && !ready) return <div className="st-buy"><a className="st-btn" href={whatsapp(`مرحبًا، بلّغوني إذا توفرت ${storeProduct(id)!.name}.`)} target="_blank" rel="noopener noreferrer"><MessageCircle size={19} />بلّغني إذا توفرت</a></div>;
   return <div className="st-buy">
     <button type="button" className="st-btn is-accent" disabled={!ready} onClick={() => {
       // «اشترِ الآن» never doubles what is already in the cart.
@@ -167,31 +169,50 @@ function ProductCard({ id }: { id: StoreProductId }) {
 
 function Home() {
   const { catalog } = useShop();
+  const cardsRef = useRef<HTMLElement>(null); const [past, setPast] = useState(false);
+  // Phones: once the cards are scrolled past, the price and the buy button stay within reach.
+  useEffect(() => {
+    const watch = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    watch.observe(cardsRef.current!); return () => watch.disconnect();
+  }, []);
   const prices = catalog?.products.flatMap(product => product.available && product.price !== null ? [product.price] : []) ?? [];
   const nfc = onSale(catalog, 'nfc-card'); const offer = offerOf(catalog, 'wallet-card');
   const cards = [...STORE_PRODUCTS].sort((a, b) => Number(onSale(catalog, b.id)) - Number(onSale(catalog, a.id)) || (nfc ? 0 : Number(a.physical) - Number(b.physical)));
   return <>
-    <section className="st-hero st-wrap">
+    <section className="st-hero">
       <div className="st-hero__copy">
         {offer !== null && <span className="st-badge is-offer">عرض الافتتاح</span>}
-        <h1>كل ما يعرّف بك في <span>بطاقة واحدة</span></h1>
-        <p>بطاقة أعمال ذكية {nfc ? 'تقرّبها من جوال عميلك' : 'في محفظة جوالك: يمسح عميلك رمزها'}، ويوصل لرقمك وأعمالك وروابطك في لحظة.</p>
-        <div className="st-hero__go"><Link to="/#cards" className="st-btn is-accent">اشترِ بطاقتك<ArrowLeft size={19} /></Link>
+        <h1><span>بطاقة واحدة</span> تفتح كل شيء عنك</h1>
+        <p>رقمك وواتسابك وأعمالك في صفحة باسمك. {nfc ? 'قرّب بطاقتك من جوال عميلك' : 'يمسح عميلك رمز بطاقتك'}، وتنفتح له.</p>
+        <div className="st-hero__go"><Link to="/#cards" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowLeft size={19} /></Link>
           {prices.length > 0 && <span className="st-from">{prices.length > 1 && 'تبدأ من '}<Money value={Math.min(...prices)} />{offer !== null && <del><span className="st-sr">بدلًا من </span>{amount(offer)}</del>}</span>}</div>
       </div>
-      <div className="st-hero__art"><Shot name={nfc ? 'hero' : 'wallet'} eager alt={nfc ? 'بطاقة عنوان السوداء بجانب جوال مفتوح على صفحة صاحبها' : 'بطاقة عنوان الرقمية ورمز QR داخل محفظة الجوال'} sizes="(min-width: 900px) 700px, 100vw" /></div>
+      <div className="st-hero__art">
+        <figure className={nfc ? 'is-nfc' : 'is-wallet'}><Shot name={nfc ? 'nfc' : 'wallet'} eager alt={nfc ? 'بطاقة عنوان السوداء' : 'بطاقة عنوان الرقمية ورمز QR داخل محفظة الجوال'} sizes="(min-width: 900px) 520px, 75vw" /><figcaption>بطاقتك</figcaption></figure>
+        <ArrowLeft className="st-hero__to" size={24} aria-hidden="true" />
+        <figure className="is-page"><img src="/store/page.webp" width="530" height="1100" alt="صفحة باسم صاحب البطاقة فيها واتساب وأعماله وأسعاره وموقعه" decoding="async" /><figcaption>اللي يشوفه عميلك</figcaption></figure>
+      </div>
     </section>
 
-    <section id="cards" className="st-wrap st-section">
+    <section id="cards" ref={cardsRef} className="st-wrap st-section st-shop">
       <div className="st-title"><h2>اختر بطاقتك</h2><p>مع كل بطاقة صفحة باسمك لمدة سنة.{nfc && ' وبطاقة NFC تجمع لك البطاقة الملموسة وبطاقة المحفظة.'}</p></div>
       <div className="st-cards">{cards.map(product => <ProductCard key={product.id} id={product.id} />)}</div>
       <ul className="st-trust"><li><BadgeCheck size={21} />صفحة لمدة سنة مع كل بطاقة</li><li><Zap size={21} />رمز التفعيل بعد الدفع مباشرة</li><li><ShieldCheck size={21} />دفع آمن عبر جيديا</li></ul>
     </section>
 
-    <section className="st-page"><div className="st-wrap">
-      <div className="st-page__art"><Shot name={nfc ? 'tap' : 'hero'} alt="صفحة عنوان مفتوحة على جوال صاحبها" /></div>
-      <div><h2>مع كل بطاقة، صفحة كاملة باسمك</h2>
-        <ul>{FEATURES.map(([Icon, title, text]) => <li key={title}><Icon size={24} strokeWidth={1.8} aria-hidden="true" /><div><b>{title}</b><span>{text}</span></div></li>)}</ul></div>
+    <section className="st-ways" aria-labelledby="st-ways-title"><div className="st-wrap">
+      <h2 id="st-ways-title">شاركها بالطريقة اللي تناسبك</h2>
+      <ul>
+        <li><div className="st-way is-card"><Shot name={nfc ? 'nfc' : 'wallet'} alt="" sizes="(min-width: 900px) 400px, 80vw" /></div><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وقت ما تقابل عميلك.'}</p></li>
+        <li><div className="st-way is-qr"><img src="/store/qr-counter.jpg" alt="رمز QR على كاونتر مقهى" width="800" height="1000" loading="lazy" decoding="async" /></div><h3>باركود</h3><p>اطبعه على الكاونتر أو التغليف أو إعلانك.</p></li>
+        <li><div className="st-way is-link" aria-hidden="true"><span>عطني رقمك وأعمالك</span><span>تفضّل، كل شيء هنا<b dir="ltr">khalid.onwan.link</b></span></div><h3>رابط</h3><p>أرسله في الواتساب، أو حطه في حساباتك.</p></li>
+      </ul>
+    </div></section>
+
+    <section className="st-page" aria-labelledby="st-page-title"><div className="st-wrap">
+      <div className="st-page__head"><h2 id="st-page-title">عدّل صفحتك متى ما تبي، وبطاقتك ما تتغير</h2><p>تغيّر رقمك أو أسعارك؟ عدّلها من جوالك، ويشوف عميلك الجديد من نفس البطاقة. جرّبها:</p></div>
+      <PageDemo />
+      <ul className="st-features">{FEATURES.map(([Icon, title, text]) => <li key={title}><Icon size={24} strokeWidth={1.8} aria-hidden="true" /><div><b>{title}</b><span>{text}</span></div></li>)}</ul>
     </div></section>
 
     <section id="steps" className="st-wrap st-section">
@@ -207,6 +228,7 @@ function Home() {
       <div><h2>الأسئلة الشائعة</h2><p>عندك سؤال ثاني؟</p><a className="st-btn is-line" href={HELP} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a></div>
       <div>{faq(catalog?.renewalPrice, nfc).map(([question, answer]) => <details key={question}><summary>{question}<Plus size={20} aria-hidden="true" /></summary><p>{answer}</p></details>)}</div>
     </section>
+    {prices.length > 0 && past && <div className="st-bar"><span><small>{prices.length > 1 ? 'بطاقات عنوان، تبدأ من' : cards[0].name}</small><Money value={Math.min(...prices)} /></span><Link to="/#cards" className="st-btn is-accent">اشترِ بطاقتك</Link></div>}
   </>;
 }
 
