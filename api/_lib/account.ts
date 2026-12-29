@@ -108,8 +108,21 @@ export async function getAccountSummary(userId: string) {
   };
 }
 
+// Who came through store.onwan.link pays the yearly price shown there, not the site's.
+async function storeRenewalPrice(userId: string): Promise<number | null> {
+  try {
+    const { rows } = await pool.query(`select value from settings where key = 'store_renewal_price'
+      and exists (select 1 from activation_codes where user_id = $1 and used_at is not null and store_order_id is not null)`, [userId]);
+    return typeof rows[0]?.value === 'number' ? rows[0].value : null;
+  } catch (error) {
+    if (['42P01', '42703'].includes((error as { code?: string }).code ?? '')) return null; // before phase54
+    throw error;
+  }
+}
+
 export async function getPlans(userId?: string) {
   const referral = userId ? await getReferralOffer(userId) : null;
+  const store = userId && !referral ? await storeRenewalPrice(userId) : null;
   const result = await pool.query<{ plan: Plan; price_sar: string | null; discount_percent: string | null }>(
     'select plan, price_sar, discount_percent from plans order by plan desc',
   );
@@ -117,9 +130,9 @@ export async function getPlans(userId?: string) {
   const demo = demoPricesOn();
   return result.rows.map((row) => ({
     plan: row.plan,
-    priceSar: referral ? (referral[`sale_${row.plan}`] == null ? null : Number(referral[`sale_${row.plan}`])) : row.price_sar === null ? (demo ? DEMO_PRICES[row.plan] : null) : Number(row.price_sar),
+    priceSar: store !== null && row.plan === 'annual' ? store : referral ? (referral[`sale_${row.plan}`] == null ? null : Number(referral[`sale_${row.plan}`])) : row.price_sar === null ? (demo ? DEMO_PRICES[row.plan] : null) : Number(row.price_sar),
     // PAY-02: the general discount the manager put on this plan, if any.
-    discountPercent: referral ? null : row.discount_percent === null ? null : Number(row.discount_percent),
+    discountPercent: referral || (store !== null && row.plan === 'annual') ? null : row.discount_percent === null ? null : Number(row.discount_percent),
   }));
 }
 

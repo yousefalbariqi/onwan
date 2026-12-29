@@ -1,15 +1,19 @@
 -- Phase 54: Onwan's own shop, store.onwan.link (owner, 29 Dec 2026). Additive and re-runnable.
 -- Needs phase52 and phase53: every paid item gives the buyer one activation code.
--- Prices start empty on purpose: a product cannot be bought until the manager sets its price.
+-- Opening prices (owner, 29 Dec 2026): each card 39, delivery 27 an order, renewal 39 a year.
+-- The NFC card opens as «غير متوفرة»: the manager puts it on sale when it is ready.
+-- The manager changes them in the panel; running this file again never overwrites that.
 create table if not exists store_products (
   id text primary key check (id in ('nfc-card','wallet-card')),
   price_sar numeric(10,2) check (price_sar > 0),
   is_active boolean not null default true,
   updated_at timestamptz not null default now()
 );
-insert into store_products (id) values ('nfc-card'), ('wallet-card') on conflict do nothing;
+insert into store_products (id, price_sar, is_active) values ('nfc-card', 39, false), ('wallet-card', 39, true) on conflict do nothing;
+insert into settings (key, value) values ('store_shipping_price', '27'), ('store_renewal_price', '39') on conflict do nothing;
 
--- One row per order. The settings key 'store_shipping_price' holds the delivery fee.
+-- One row per order. The settings key 'store_shipping_price' holds the delivery fee,
+-- and 'store_renewal_price' what a shop buyer pays for each year after the first.
 create table if not exists store_orders (
   id uuid primary key default gen_random_uuid(),            -- sent to Geidea as merchantReferenceId
   order_number bigint generated always as identity (start with 1001) unique,

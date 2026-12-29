@@ -6,7 +6,7 @@ import { makeActivationCodes, visitorKey } from './activationCodes.js';
 import { audit, requireText, type Handler } from './admin.js';
 import { alertOwner } from './alerts.js';
 import { pool } from './db.js';
-import { demoPricesOn } from './demoPrices.js';
+import { DEMO_PRICES, demoPricesOn } from './demoPrices.js';
 import { sendAdminEmail, sendStoreOrderEmail } from './email.js';
 import { createGeideaSession, failureReason, findGeideaOrders, geideaConfig, geideaPages, readGeideaOrder } from './geidea.js';
 import { HttpError } from './http.js';
@@ -16,9 +16,10 @@ import { formatActivationCode } from '../../shared/activationCode.js';
 import { checkCustomer, MAX_QUANTITY, needsShipping, saudiMobile, STORE_PRODUCTS, storeProduct, storeTotals, type StoreCatalog, type StoreCustomer, type StoreLine } from '../../shared/store.js';
 
 const SHIPPING_KEY = 'store_shipping_price';
+const RENEWAL_KEY = 'store_renewal_price';
 const MAX_ORDERS_PER_VISITOR = 12; // in fifteen minutes
 // TEST PRICES ONLY, under the same DEMO_PRICES switch as the rest (demoPrices.ts).
-const DEMO = { 'nfc-card': 199, 'wallet-card': 149, shipping: 25 } as const;
+const DEMO = { 'nfc-card': 39, 'wallet-card': 39, shipping: 27, renewal: 39 } as const;
 
 const storeOrigin = () => getEnv('STORE_ORIGIN') || `https://store.${getEnv('ROOT_DOMAIN') || 'onwan.link'}`;
 const codeOrigin = () => `https://code.${getEnv('ROOT_DOMAIN') || 'onwan.link'}`;
@@ -27,23 +28,28 @@ const missingTable = (error: unknown) => (error as { code?: string } | null)?.co
 
 export async function getCatalog(): Promise<StoreCatalog & { demoPrices: boolean }> {
   const demo = demoPricesOn();
-  let rows: { id: string; price: number | null; is_active: boolean }[] = []; let shipping: number | null = null;
+  let rows: { id: string; price: number | null; is_active: boolean }[] = []; let shipping: number | null = null; let renewal: number | null = null; let site: number | null = null;
   try {
-    const [products, setting] = await Promise.all([
+    const [products, setting, annual] = await Promise.all([
       pool.query('select id, price_sar::float as price, is_active from store_products'),
-      pool.query('select value from settings where key = $1', [SHIPPING_KEY]),
+      pool.query('select key, value from settings where key = any($1)', [[SHIPPING_KEY, RENEWAL_KEY]]),
+      pool.query("select (price_sar * (1 - coalesce(discount_percent, 0) / 100.0))::float as price from plans where plan = 'annual'"),
     ]);
     rows = products.rows;
-    if (typeof setting.rows[0]?.value === 'number') shipping = setting.rows[0].value;
+    const amount = (key: string) => { const value = setting.rows.find(row => row.key === key)?.value; return typeof value === 'number' ? value : null; };
+    shipping = amount(SHIPPING_KEY); renewal = amount(RENEWAL_KEY);
+    site = annual.rows[0]?.price ?? null;
   } catch (error) { if (!missingTable(error)) throw error; } // before phase54 the shop is only a window
-  if (demo) shipping ??= DEMO.shipping;
+  if (demo) { shipping ??= DEMO.shipping; renewal ??= DEMO.renewal; site ??= DEMO_PRICES.annual; }
   const products = STORE_PRODUCTS.map(product => {
     const row = rows.find(item => item.id === product.id);
     const price = row ? row.price ?? (demo ? DEMO[product.id] : null) : null;
-    return { ...product, price, available: Boolean(row?.is_active && price !== null && (!product.physical || shipping !== null)) };
+    // The price struck out beside the offer is a real one: what the same year costs on onwan.link today.
+    const listPrice = !product.physical && site !== null && price !== null && site > price ? Math.round(site * 100) / 100 : null;
+    return { ...product, price, listPrice, available: Boolean(row?.is_active && price !== null && (!product.physical || shipping !== null)) };
   });
   const payable = geideaConfig() !== null;
-  return { open: payable && products.some(product => product.available), shippingPrice: shipping, products, demoPrices: demo };
+  return { open: payable && products.some(product => product.available), shippingPrice: shipping, renewalPrice: renewal, products, demoPrices: demo };
 }
 
 function readLines(value: unknown): StoreLine[] {
@@ -246,6 +252,15 @@ export const storeAdminHandlers: Record<string, Handler> = {
       const value = price(params.price, true);
       await pool.query('insert into settings (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now()', [SHIPPING_KEY, JSON.stringify(value)]);
       await audit(staff, 'store.setShipping', { type: 'setting', id: SHIPPING_KEY, label: 'شحن المتجر' }, { value });
+      return { ok: true };
+    },
+  },
+  'store.setRenewal': {
+    access: 'manager',
+    run: async (params, staff) => {
+      const value = price(params.price);
+      await pool.query('insert into settings (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value, updated_at = now()', [RENEWAL_KEY, JSON.stringify(value)]);
+      await audit(staff, 'store.setRenewal', { type: 'setting', id: RENEWAL_KEY, label: 'تجديد مشتري المتجر' }, { value });
       return { ok: true };
     },
   },

@@ -11,7 +11,8 @@ export type StoreLine = { id: StoreProductId; quantity: number };
 export type StoreCatalog = {
   open: boolean;
   shippingPrice: number | null;
-  products: { id: StoreProductId; name: string; physical: boolean; price: number | null; available: boolean }[];
+  renewalPrice: number | null;
+  products: { id: StoreProductId; name: string; physical: boolean; price: number | null; listPrice: number | null; available: boolean }[];
 };
 
 export const storeProduct = (id: unknown) => STORE_PRODUCTS.find(product => product.id === id);

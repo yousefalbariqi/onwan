@@ -462,7 +462,7 @@ const handlers: Record<string, Handler> = {
   // SUB-05 / PAY-01: a renewal invoice never extends the subscription by
   // itself. The future payment webhook (or staff confirmation) must do that.
   'renewal.quote': async (_params, user) => {
-    const [account, plans] = await Promise.all([getAccountSummary(user.id), getPlans()]);
+    const [account, plans] = await Promise.all([getAccountSummary(user.id), getPlans(user.id)]);
 
     if (!account?.subscription) {
       throw new HttpError(409, 'لا يوجد اشتراك يمكن تجديده لهذا الحساب.');

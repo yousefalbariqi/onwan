@@ -12,7 +12,7 @@ type Order = {
   geideaId: string | null; paidAt: string | null; emailedAt: string | null; createdAt: string; codes: { code: string; used: boolean; revoked: boolean; username: string | null }[];
 };
 type Product = { id: StoreProductId; name: string; price: number | null; active: boolean };
-type Data = { ready: boolean; paymentReady: boolean; environment: 'test' | 'live' | null; catalog: { shippingPrice: number | null; products: Product[] }; orders: Order[] };
+type Data = { ready: boolean; paymentReady: boolean; environment: 'test' | 'live' | null; catalog: { shippingPrice: number | null; renewalPrice: number | null; products: Product[] }; orders: Order[] };
 
 const SHIPPING = { none: 'بدون شحن', preparing: 'بانتظار الشحن', shipped: 'مشحون', delivered: 'وصل' };
 type Filter = 'paid' | 'ship' | 'open' | 'all';
@@ -33,10 +33,10 @@ function ProductPrice({ product, onDone }: { product: Product; onDone: () => unk
     {save.error && <div className="col-span-3"><ErrorNote message={save.error} /></div>}
   </form>;
 }
-function ShippingPrice({ value, onDone }: { value: number | null; onDone: () => unknown }) {
+function FeePrice({ action, label, min, value, onDone }: { action: 'store.setShipping' | 'store.setRenewal'; label: string; min: string; value: number | null; onDone: () => unknown }) {
   const [price, setPrice] = useState(value?.toString() ?? ''); const save = useAction(onDone);
-  return <form className="grid grid-cols-[1fr_auto] items-end gap-3" onSubmit={event => { event.preventDefault(); void save.run(() => adminCall('store.setShipping', { price })); }}>
-    <Field label="رسوم الشحن للطلب كامل (ريال، 0 = مجاني)"><input className={inputClass} type="number" inputMode="decimal" min="0" step="0.01" placeholder="لم تُحدد" value={price} onChange={event => setPrice(event.target.value)} /></Field>
+  return <form className="grid grid-cols-[1fr_auto] items-end gap-3" onSubmit={event => { event.preventDefault(); void save.run(() => adminCall(action, { price })); }}>
+    <Field label={label}><input className={inputClass} type="number" inputMode="decimal" min={min} step="0.01" placeholder="لم يُحدد" value={price} onChange={event => setPrice(event.target.value)} /></Field>
     <Button tone="primary" type="submit" disabled={save.busy || price === ''}>{save.busy ? 'نحفظ…' : 'حفظ'}</Button>
     {save.error && <div className="col-span-2"><ErrorNote message={save.error} /></div>}
   </form>;
@@ -93,7 +93,7 @@ export function StoreAdmin({ isManager }: { isManager: boolean }) {
     <SectionHeader title="المتجر" count={count('paid')} action={<a className="text-sm font-semibold underline underline-offset-4" dir="ltr" href={`https://${STORE_HOST}`} target="_blank" rel="noopener noreferrer">{STORE_HOST}</a>} />
     {data && !data.paymentReady && <ErrorNote message="بوابة جيديا غير مهيأة على الخادم، فالشراء متوقف." />}
     {data?.environment === 'test' && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">جيديا على الوضع التجريبي: لا تصل مبالغ حقيقية، والطلبات تصدر رموزًا تعمل.</p>}
-    {isManager && data && <div className="mb-5"><Card title="الأسعار"><div className="grid gap-5 lg:grid-cols-2">{data.catalog.products.map(product => <ProductPrice key={product.id} product={product} onDone={reload} />)}<ShippingPrice value={data.catalog.shippingPrice} onDone={reload} /></div>
+    {isManager && data && <div className="mb-5"><Card title="الأسعار"><div className="grid gap-5 lg:grid-cols-2">{data.catalog.products.map(product => <ProductPrice key={product.id} product={product} onDone={reload} />)}<FeePrice action="store.setShipping" label="رسوم الشحن للطلب كامل (ريال، 0 = مجاني)" min="0" value={data.catalog.shippingPrice} onDone={reload} /><FeePrice action="store.setRenewal" label="تجديد السنة لمشتري المتجر (ريال)" min="0.01" value={data.catalog.renewalPrice} onDone={reload} /></div>
       <p className="mt-4 text-sm text-gray-600">المنتج بدون سعر يظهر «السعر قريبًا» ولا يُشترى. وبطاقة NFC تحتاج رسوم الشحن أيضًا.</p></Card></div>}
     <StatCards stats={[stat('paid', 'مدفوعة', 'green'), stat('ship', 'بانتظار الشحن', 'amber'), stat('open', 'لم تكتمل'), stat('all', 'الكل')]} />
     <ErrorNote message={error} />

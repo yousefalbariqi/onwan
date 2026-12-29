@@ -6,7 +6,7 @@ import { CODE_WHATSAPP, isStoreHost, ROOT_DOMAIN } from '../lib/site';
 import { MAX_QUANTITY, STORE_PRODUCTS, storeProduct, type StoreProductId } from '../../../shared/store';
 import { StoreCheckout } from './StoreCheckout';
 import { StoreOrder } from './StoreOrder';
-import { Money, PRODUCT_COPY, Shot, ShopProvider, useShop } from './shop';
+import { amount, Money, PRODUCT_COPY, Shot, ShopProvider, useShop } from './shop';
 
 const SITE = `https://${ROOT_DOMAIN}`;
 const HELP = `https://wa.me/${CODE_WHATSAPP}?text=${encodeURIComponent('مرحبًا، عندي سؤال عن متجر عنوان.')}`;
@@ -29,15 +29,21 @@ export function Stepper({ id, value, onChange, min = 1 }: { id: StoreProductId; 
 function Price({ id }: { id: StoreProductId }) {
   const { catalog, catalogError } = useShop();
   if (!catalog) return catalogError ? <span className="st-soon">تعذر تحميل السعر</span> : <span className="st-price is-loading" aria-label="نحمّل السعر" />;
-  const price = catalog.products.find(item => item.id === id)?.price ?? null;
-  return price === null ? <span className="st-soon">السعر قريبًا</span> : <Money className="st-price" value={price} />;
+  const item = catalog.products.find(product => product.id === id);
+  if (!item?.available || item.price === null) return <span className="st-soon">غير متوفرة حاليًا</span>;
+  return <span className="st-prices"><Money className="st-price" value={item.price} />{item.listPrice !== null && <del><span className="st-sr">بدلًا من </span>{amount(item.listPrice)}</del>}</span>;
 }
+
+// The phone card and the NFC card are sold together or alone; the page's words follow what is on sale.
+const onSale = (catalog: ReturnType<typeof useShop>['catalog'], id: StoreProductId) => Boolean(catalog?.products.find(item => item.id === id)?.available);
+const offerOf = (catalog: ReturnType<typeof useShop>['catalog'], id: StoreProductId) => { const item = catalog?.products.find(product => product.id === id); return item?.available && item.listPrice !== null ? item.listPrice : null; };
 
 // What the price does not include, said beside it and not first in the cart.
 function PriceNote({ id }: { id: StoreProductId }) {
   const { catalog } = useShop();
-  const shipping = catalog?.shippingPrice;
-  return <small className="st-price-note">{!storeProduct(id)!.physical ? 'بدون شحن' : shipping == null ? 'تحتاج شحن' : shipping > 0 ? <>+ الشحن <Money value={shipping} /></> : 'الشحن مجاني'} · بدون تجديد تلقائي</small>;
+  if (catalog && !onSale(catalog, id)) return null;
+  const shipping = catalog?.shippingPrice; const renewal = catalog?.renewalPrice;
+  return <small className="st-price-note">{!storeProduct(id)!.physical ? 'بدون شحن' : shipping == null ? 'تحتاج شحن' : shipping > 0 ? <>+ الشحن <Money value={shipping} /></> : 'الشحن مجاني'} · {renewal == null ? 'بدون تجديد تلقائي' : <>التجديد اختياري بـ<Money value={renewal} /> للسنة</>}</small>;
 }
 
 export function ManyNote({ id, quantity }: { id: StoreProductId; quantity: number }) {
@@ -51,7 +57,7 @@ function BuyButtons({ id, quantity = 1 }: { id: StoreProductId; quantity?: numbe
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const ready = Boolean(catalog?.open && catalog.products.find(item => item.id === id)?.available);
-  if (catalog && !ready) return <div className="st-buy"><button type="button" className="st-btn" disabled>يتوفر قريبًا</button></div>;
+  if (catalog && !ready) return <div className="st-buy"><button type="button" className="st-btn" disabled>غير متوفرة حاليًا</button></div>;
   return <div className="st-buy">
     <button type="button" className="st-btn is-accent" disabled={!ready} onClick={() => {
       // «اشترِ الآن» never doubles what is already in the cart.
@@ -134,20 +140,21 @@ const FEATURES: [typeof Link2, string, string][] = [
   [WalletCards, 'بطاقة في المحفظة', 'أضفها إلى Apple Wallet أو Google Wallet.'],
   [ChartNoAxesColumn, 'إحصائيات الزيارات', 'اعرف كم شخص زار صفحتك.'],
 ];
-const FAQ: [string, string][] = [
-  ['وش الفرق بين البطاقتين؟', 'بطاقة NFC تعطيك الطريقتين: بطاقة ملموسة تقرّبها من الجوال، ومعها بطاقة لمحفظة جوالك. والرقمية للمحفظة فقط، وبدون شحن. الصفحة ومزاياها نفسها، فما تحتاج تشتري الاثنتين لنفس الشخص.'],
-  ['وش يصير بعد السنة؟', 'ما نخصم منك شيئًا تلقائيًا. إذا حاب تكمل، تجدد من حسابك وتبقى صفحتك وبطاقتك تشتغل بنفس الرابط.'],
-  ['متى تنشحن بطاقة NFC؟', 'بعد ما تفعّل صفحتك برمز التفعيل. نربط البطاقة بصفحتك أولًا ثم نشحنها، فكل ما فعّلت أسرع بدأنا أسرع.'],
+const faq = (renewal: number | null | undefined, nfc: boolean): [string, string][] => ([
+  nfc && ['وش الفرق بين البطاقتين؟', 'بطاقة NFC تعطيك الطريقتين: بطاقة ملموسة تقرّبها من الجوال، ومعها بطاقة لمحفظة جوالك. والرقمية للمحفظة فقط، وبدون شحن. الصفحة ومزاياها نفسها، فما تحتاج تشتري الاثنتين لنفس الشخص.'],
+  ['وش يصير بعد السنة؟', `ما نخصم منك شيئًا تلقائيًا. إذا حاب تكمل، تجدد من حسابك${renewal == null ? '' : ` بـ${amount(renewal)} ريال للسنة`} وتبقى صفحتك وبطاقتك تشتغل بنفس الرابط.`],
+  nfc && ['متى تنشحن بطاقة NFC؟', 'بعد ما تفعّل صفحتك برمز التفعيل. نربط البطاقة بصفحتك أولًا ثم نشحنها، فكل ما فعّلت أسرع بدأنا أسرع.'],
   ['وش أستلم بعد الدفع؟', 'رمز تفعيل من ست خانات لكل بطاقة، يظهر لك مباشرة ونرسله على بريدك. تدخله في code.onwan.link وتجهّز صفحتك.'],
-  ['هل يحتاج عميلي تطبيق؟', 'لا. تنفتح الصفحة في متصفح جواله. وبطاقة NFC تحتاج جوالًا يدعم التقنية، ومن غيرها يمسح رمز QR بالكاميرا.'],
+  ['هل يحتاج عميلي تطبيق؟', `لا. يمسح رمز QR بكاميرا جواله، وتنفتح صفحتك في المتصفح.${nfc ? ' وبطاقة NFC تحتاج جوالًا يدعم التقنية.' : ''}`],
   ['أقدر أعدّل صفحتي بعد ما أنشرها؟', 'نعم، في أي وقت من الجوال أو الكمبيوتر، والرابط والبطاقة ما يتغيرون.'],
   ['أقدر أشتري أكثر من بطاقة؟', 'نعم. كل بطاقة لها رمز تفعيل مستقل وصفحة مستقلة، فتقدر تهديها أو توزعها على فريقك. البطاقة الثانية ما تكون نسخة احتياطية لنفس الصفحة.'],
-];
+] as (false | [string, string])[]).filter(item => item !== false);
 
 function ProductCard({ id }: { id: StoreProductId }) {
-  const copy = PRODUCT_COPY[id]; const product = storeProduct(id)!;
-  return <article className={`st-card is-${id}`}>
-    <Link to={`/product/${id}`} className="st-card__art" tabIndex={-1} aria-hidden="true"><Shot name={copy.images[0].src} alt="" /><span className="st-badge">{product.physical ? <Truck size={16} /> : <Zap size={16} />}{copy.badge}</span></Link>
+  const copy = PRODUCT_COPY[id]; const product = storeProduct(id)!; const { catalog } = useShop();
+  const gone = Boolean(catalog) && !onSale(catalog, id);
+  return <article className={`st-card is-${id}${gone ? ' is-gone' : ''}`}>
+    <Link to={`/product/${id}`} className="st-card__art" tabIndex={-1} aria-hidden="true"><Shot name={copy.images[0].src} alt="" />{offerOf(catalog, id) !== null ? <span className="st-badge is-offer">عرض الافتتاح</span> : !gone && <span className="st-badge">{product.physical ? <Truck size={16} /> : <Zap size={16} />}{copy.badge}</span>}</Link>
     <div className="st-card__body">
       <div className="st-card__top"><h3><Link to={`/product/${id}`}>{product.name}</Link></h3><Price id={id} /></div>
       <PriceNote id={id} />
@@ -161,25 +168,28 @@ function ProductCard({ id }: { id: StoreProductId }) {
 function Home() {
   const { catalog } = useShop();
   const prices = catalog?.products.flatMap(product => product.available && product.price !== null ? [product.price] : []) ?? [];
+  const nfc = onSale(catalog, 'nfc-card'); const offer = offerOf(catalog, 'wallet-card');
+  const cards = [...STORE_PRODUCTS].sort((a, b) => Number(onSale(catalog, b.id)) - Number(onSale(catalog, a.id)) || (nfc ? 0 : Number(a.physical) - Number(b.physical)));
   return <>
     <section className="st-hero st-wrap">
       <div className="st-hero__copy">
+        {offer !== null && <span className="st-badge is-offer">عرض الافتتاح</span>}
         <h1>كل ما يعرّف بك في <span>بطاقة واحدة</span></h1>
-        <p>بطاقة أعمال ذكية: تقرّبها من جوال عميلك، ويوصل لرقمك وأعمالك وروابطك في لحظة.</p>
+        <p>بطاقة أعمال ذكية {nfc ? 'تقرّبها من جوال عميلك' : 'في محفظة جوالك: يمسح عميلك رمزها'}، ويوصل لرقمك وأعمالك وروابطك في لحظة.</p>
         <div className="st-hero__go"><Link to="/#cards" className="st-btn is-accent">اشترِ بطاقتك<ArrowLeft size={19} /></Link>
-          {prices.length > 0 && <span className="st-from">تبدأ من <Money value={Math.min(...prices)} /></span>}</div>
+          {prices.length > 0 && <span className="st-from">{prices.length > 1 && 'تبدأ من '}<Money value={Math.min(...prices)} />{offer !== null && <del><span className="st-sr">بدلًا من </span>{amount(offer)}</del>}</span>}</div>
       </div>
-      <div className="st-hero__art"><Shot name="hero" eager alt="بطاقة عنوان السوداء بجانب جوال مفتوح على صفحة صاحبها" sizes="(min-width: 900px) 700px, 100vw" /></div>
+      <div className="st-hero__art"><Shot name={nfc ? 'hero' : 'wallet'} eager alt={nfc ? 'بطاقة عنوان السوداء بجانب جوال مفتوح على صفحة صاحبها' : 'بطاقة عنوان الرقمية ورمز QR داخل محفظة الجوال'} sizes="(min-width: 900px) 700px, 100vw" /></div>
     </section>
 
     <section id="cards" className="st-wrap st-section">
-      <div className="st-title"><h2>اختر بطاقتك</h2><p>مع كل بطاقة صفحة باسمك لمدة سنة. وبطاقة NFC تجمع لك البطاقة الملموسة وبطاقة المحفظة.</p></div>
-      <div className="st-cards">{STORE_PRODUCTS.map(product => <ProductCard key={product.id} id={product.id} />)}</div>
+      <div className="st-title"><h2>اختر بطاقتك</h2><p>مع كل بطاقة صفحة باسمك لمدة سنة.{nfc && ' وبطاقة NFC تجمع لك البطاقة الملموسة وبطاقة المحفظة.'}</p></div>
+      <div className="st-cards">{cards.map(product => <ProductCard key={product.id} id={product.id} />)}</div>
       <ul className="st-trust"><li><BadgeCheck size={21} />صفحة لمدة سنة مع كل بطاقة</li><li><Zap size={21} />رمز التفعيل بعد الدفع مباشرة</li><li><ShieldCheck size={21} />دفع آمن عبر جيديا</li></ul>
     </section>
 
     <section className="st-page"><div className="st-wrap">
-      <div className="st-page__art"><Shot name="tap" alt="بطاقة عنوان قريبة من جوال وصفحة صاحبها مفتوحة" /></div>
+      <div className="st-page__art"><Shot name={nfc ? 'tap' : 'hero'} alt="صفحة عنوان مفتوحة على جوال صاحبها" /></div>
       <div><h2>مع كل بطاقة، صفحة كاملة باسمك</h2>
         <ul>{FEATURES.map(([Icon, title, text]) => <li key={title}><Icon size={24} strokeWidth={1.8} aria-hidden="true" /><div><b>{title}</b><span>{text}</span></div></li>)}</ul></div>
     </div></section>
@@ -188,14 +198,14 @@ function Home() {
       <div className="st-title"><h2>من الشراء إلى المشاركة</h2></div>
       <ol className="st-steps">
         <li><h3>اشترِ بطاقتك</h3><p>أضفها للسلة، واكتب جوالك وبريدك، وادفع.</p></li>
-        <li><h3>فعّل صفحتك</h3><p>أدخل رمز التفعيل وجاوب على أسئلة بسيطة، وتجهز صفحتك. بطاقة NFC نشحنها لك بعد هذه الخطوة.</p></li>
-        <li><h3>شارك عنوانك</h3><p>قرّب بطاقتك من الجوال، أو افتحها من محفظتك.</p></li>
+        <li><h3>فعّل صفحتك</h3><p>أدخل رمز التفعيل وجاوب على أسئلة بسيطة، وتجهز صفحتك.{nfc && ' بطاقة NFC نشحنها لك بعد هذه الخطوة.'}</p></li>
+        <li><h3>شارك عنوانك</h3><p>{nfc ? 'قرّب بطاقتك من الجوال، أو افتحها من محفظتك.' : 'افتح بطاقتك من محفظة جوالك، ويمسح عميلك الرمز.'}</p></li>
       </ol>
     </section>
 
     <section id="faq" className="st-wrap st-section st-faq">
       <div><h2>الأسئلة الشائعة</h2><p>عندك سؤال ثاني؟</p><a className="st-btn is-line" href={HELP} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a></div>
-      <div>{FAQ.map(([question, answer]) => <details key={question}><summary>{question}<Plus size={20} aria-hidden="true" /></summary><p>{answer}</p></details>)}</div>
+      <div>{faq(catalog?.renewalPrice, nfc).map(([question, answer]) => <details key={question}><summary>{question}<Plus size={20} aria-hidden="true" /></summary><p>{answer}</p></details>)}</div>
     </section>
   </>;
 }
@@ -206,21 +216,21 @@ function Product() {
   useEffect(() => { setShown(0); setQuantity(1); }, [id]);
   if (!product) return <Navigate to="/" replace />;
   const copy = PRODUCT_COPY[product.id]; const other = STORE_PRODUCTS.find(item => item.id !== product.id)!;
-  const image = copy.images[shown] ?? copy.images[0];
+  const image = copy.images[shown] ?? copy.images[0]; const { catalog } = useShop(); const gone = Boolean(catalog) && !onSale(catalog, product.id); const offer = offerOf(catalog, product.id);
   return <div className="st-wrap st-product">
     <nav className="st-crumbs" aria-label="مسار الصفحة"><Link to="/">المتجر</Link><span aria-hidden="true">/</span><span>{product.name}</span></nav>
     <div className={`st-gallery is-${product.id}`}>
       <div className="st-gallery__main"><Shot key={image.src} name={image.src} alt={image.alt} eager /></div>
       <div className="st-gallery__thumbs">{copy.images.map((item, index) => <button key={item.src} type="button" aria-pressed={index === shown} aria-label={`الصورة ${index + 1}: ${item.alt}`} onClick={() => setShown(index)}><Shot name={item.src} alt="" sizes="96px" /></button>)}</div>
-      <small>الصور توضيحية.{product.physical && ' السعر لبطاقة واحدة.'}</small>
+      <small>الصور توضيحية.{product.physical && !gone && ' السعر لبطاقة واحدة.'}</small>
     </div>
     <div className="st-info">
-      <span className="st-badge">{product.physical ? <Truck size={16} /> : <Zap size={16} />}{copy.badge}</span>
+      {offer !== null ? <span className="st-badge is-offer">عرض الافتتاح</span> : !gone && <span className="st-badge">{product.physical ? <Truck size={16} /> : <Zap size={16} />}{copy.badge}</span>}
       <h1>{product.name}</h1>
       <Price id={product.id} /><PriceNote id={product.id} />
       <p className="st-info__lead">{copy.short}</p>
       <p>{copy.long} {copy.suits}</p>
-      <div className="st-info__qty"><b>الكمية</b><Stepper id={product.id} value={quantity} onChange={setQuantity} /></div>
+      {!gone && <div className="st-info__qty"><b>الكمية</b><Stepper id={product.id} value={quantity} onChange={setQuantity} /></div>}
       <ManyNote id={product.id} quantity={quantity} />
       <BuyButtons id={product.id} quantity={quantity} />
       <PayMarks />

@@ -12,7 +12,7 @@ test('shop: checkout, payment proof, codes and delivery', { skip: !url }, async 
   assert.ok(['localhost', '127.0.0.1'].includes(target.hostname) && target.pathname.startsWith('/onwan_test_'));
   Object.assign(process.env, { DATABASE_URL: url, SESSION_SECRET: 'local-test-only', RESEND_API_KEY: 're_local_test', GEIDEA_PUBLIC_KEY: 'pk', GEIDEA_API_PASSWORD: 'pw', GEIDEA_ENVIRONMENT: 'live', ADMIN_EMAIL: 'owner@example.com' });
   delete process.env.DEMO_PRICES; delete process.env.STORE_ORIGIN; delete process.env.GEIDEA_RETURN_ORIGIN;
-  const { outputFiles } = buildSync({ stdin: { contents: `export * from './api/_lib/store.ts'; export { checkActivationCode } from './api/_lib/activationCodes.ts'; export { pool as appPool } from './api/_lib/db.ts'; export { default as callback } from './api/geidea/callback.ts';`, resolveDir: process.cwd() },
+  const { outputFiles } = buildSync({ stdin: { contents: `export * from './api/_lib/store.ts'; export { getPlans } from './api/_lib/account.ts'; export { checkActivationCode } from './api/_lib/activationCodes.ts'; export { pool as appPool } from './api/_lib/db.ts'; export { default as callback } from './api/geidea/callback.ts';`, resolveDir: process.cwd() },
     bundle: true, platform: 'node', format: 'cjs', write: false, external: ['pg', 'cloudflare:sockets', 'pg-native'], logLevel: 'error' });
   const module = { exports: {} }; new Function('require', 'module', 'exports', outputFiles[0].text)(require, module, module.exports);
   const app = module.exports; const db = new Pool({ connectionString: url, max: 4 });
@@ -36,7 +36,7 @@ test('shop: checkout, payment proof, codes and delivery', { skip: !url }, async 
   const codesOf = async id => (await db.query('select code from activation_codes where store_order_id = $1', [id])).rowCount;
   const refused = code => error => error.code === code;
   try {
-    await db.query("truncate store_orders, activation_codes, login_failures, payments, ops_alerts cascade; update store_products set price_sar = null, is_active = true; delete from settings where key = 'store_shipping_price'");
+    await db.query("truncate store_orders, activation_codes, login_failures, payments, ops_alerts cascade; update store_products set price_sar = null, is_active = true; delete from settings where key in ('store_shipping_price','store_renewal_price')");
     const nfc = [{ id: 'nfc-card', quantity: 2 }], wallet = [{ id: 'wallet-card', quantity: 1 }];
 
     await t.test('nothing is sold before the manager sets a price', async () => {
@@ -95,6 +95,19 @@ test('shop: checkout, payment proof, codes and delivery', { skip: !url }, async 
       await admin('store.ship', { id: order.id, status: 'shipped', tracking: 'TRK1' });
       assert.equal((await admin('store.get')).orders.find(item => item.id === order.id).tracking, 'TRK1');
       const unpaid = (await admin('store.get')).orders.find(item => item.status !== 'paid'); await assert.rejects(admin('store.ship', { id: unpaid.id, status: 'shipped' }));
+    });
+    await t.test('a shop buyer renews at the shop price; everyone else at the site price', async () => {
+      await admin('store.setRenewal', { price: '39' }); assert.equal((await app.getCatalog()).renewalPrice, 39);
+      const offer = async () => (await app.getCatalog()).products.find(item => item.id === 'wallet-card').listPrice;
+      await db.query("insert into plans (plan, price_sar, discount_percent) values ('annual', 192.24, null) on conflict (plan) do update set price_sar = 192.24, discount_percent = null"); assert.equal(await offer(), 192.24);
+      await db.query("update plans set price_sar = 50 where plan = 'annual'"); assert.equal(await offer(), null, 'no struck price unless the site really costs more');
+      const user = async email => (await db.query('insert into users (email) values ($1) on conflict (email) do update set email = excluded.email returning id', [email])).rows[0].id;
+      const annual = async id => (await app.getPlans(id)).find(plan => plan.plan === 'annual').priceSar;
+      const [mine, other] = [await user('shop-renew@example.com'), await user('site-renew@example.com')];
+      await db.query("insert into plans (plan, price_sar) values ('annual', 192.24) on conflict (plan) do update set price_sar = excluded.price_sar");
+      const site = (await app.getPlans()).find(plan => plan.plan === 'annual').priceSar;
+      await db.query('update activation_codes set user_id = $1, used_at = now() where id = (select id from activation_codes where store_order_id is not null and user_id is null limit 1)', [mine]);
+      assert.equal(await annual(mine), 39); assert.equal(await annual(other), site); assert.notEqual(site, 39);
     });
     await t.test('one visitor cannot flood the shop with orders', async () => {
       const req = from(); for (let i = 0; i < 12; i += 1) await buy(wallet, 80.5, {}, req);
