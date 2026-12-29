@@ -5,7 +5,7 @@ import { Lock, ShoppingBag, Truck, X, Zap } from 'lucide-react';
 import { openGeidea } from '../lib/geideaPopup';
 import { checkCustomer, needsShipping, storeProduct, type StoreCustomer, type StoreErrors } from '../../../shared/store';
 import { ROOT_DOMAIN } from '../lib/site';
-import { PayMarks, Stepper, Totals } from './Store';
+import { ManyNote, PayMarks, Stepper, Totals } from './Store';
 import { amount, keepOrderKey, Money, PRODUCT_COPY, Shot, storeCall, StoreError, useShop } from './shop';
 
 const FORM_KEY = 'onwan_store_form';
@@ -84,7 +84,7 @@ export function StoreCheckout() {
     <aside className="st-summary" aria-label="ملخص الطلب"><h2>طلبك</h2>
       <ul>{lines.map(line => { const price = catalog?.products.find(item => item.id === line.id)?.price; return <li key={line.id}>
         <span className={`st-thumb is-${line.id}`}><Shot name={PRODUCT_COPY[line.id].images[0].src} alt="" sizes="72px" /></span>
-        <div><b>{storeProduct(line.id)!.name}</b><Stepper id={line.id} value={line.quantity} min={0} onChange={value => { if (!busy) setQuantity(line.id, value); }} /></div>
+        <div><b>{storeProduct(line.id)!.name}</b><Stepper id={line.id} value={line.quantity} min={0} onChange={value => { if (!busy) setQuantity(line.id, value); }} /><ManyNote id={line.id} quantity={line.quantity} /></div>
         {price != null && <Money value={price * line.quantity} />}</li>; })}</ul>
       <Totals />
       {catalog && !totals && <p className="st-error" role="alert">أحد المنتجات غير متاح الآن. ارجع للسلة واحذفه.</p>}

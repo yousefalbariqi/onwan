@@ -50,12 +50,13 @@ export function StoreOrder() {
     <h1>تم الدفع، شكرًا لك</h1>
     <p>طلبك رقم <b><bdi>{status.number}</bdi></b>{status.test && ' (عملية تجريبية)'}</p>
     {status.private ? <p className="st-note">أرسلنا رمز التفعيل وتفاصيل الطلب على بريدك. افتح الطلب من الرابط الموجود فيه.</p> : <>
+      {status.needsShipping && status.shippingStatus === 'preparing' && <p className="st-note is-todo"><Truck size={22} aria-hidden="true" /><span><b>{many ? 'بطاقاتك تنتظر تفعيل صفحاتها' : 'بطاقتك تنتظر تفعيل صفحتك'}</b> أدخل {many ? 'كل رمز' : 'الرمز'} وجهّز الصفحة، وبعدها نربط البطاقة ونشحنها لك.</span></p>}
       <section className="st-codes"><h2>{many ? 'رموز التفعيل، رمز لكل بطاقة' : 'رمز التفعيل'}</h2>
         {status.codes?.map(code => <button key={code} type="button" onClick={() => void copy(code)} aria-label={`نسخ الرمز ${code}`}><b dir="ltr">{code}</b><span>{copied === code ? <><Check size={17} />نُسخ</> : <><Copy size={17} />نسخ</>}</span></button>)}
         <a className="st-btn is-accent is-wide" href={activate}>فعّل صفحتك الآن<ArrowLeft size={19} /></a>
         <p>{status.emailed ? <>أرسلنا نسخة على <bdi>{status.email}</bdi></> : <>نرسل نسخة على <bdi>{status.email}</bdi>. احفظ الرمز عندك أيضًا.</>}</p>
       </section>
-      {status.needsShipping && <p className="st-note"><Truck size={22} aria-hidden="true" /><span><b>{SHIPPING[status.shippingStatus ?? ''] ?? 'نجهّز بطاقتك'}</b>{status.shippingStatus === 'preparing' && ' فعّل صفحتك أولًا، ثم نربط البطاقة بها ونشحنها.'}{status.tracking && <> رقم التتبع: <bdi>{status.tracking}</bdi></>}</span></p>}
+      {status.needsShipping && status.shippingStatus !== 'preparing' && <p className="st-note"><Truck size={22} aria-hidden="true" /><span><b>{SHIPPING[status.shippingStatus ?? ''] ?? 'نجهّز بطاقتك'}</b>{status.tracking && <> رقم التتبع: <bdi>{status.tracking}</bdi></>}</span></p>}
       <dl className="st-totals">{status.items?.map(item => <div key={item.id}><dt>{item.name}</dt><dd>× {item.quantity}</dd></div>)}<div className="is-total"><dt>المدفوع</dt><dd><Money value={status.total ?? 0} /></dd></div></dl>
     </>}
     <Link to="/" className="st-more">العودة للمتجر</Link>

@@ -88,7 +88,7 @@ export async function sendStoreOrderEmail(to: string, order: { number: string; n
         ${order.codes.map(code).join('')}
         <p>كل رمز يفعّل صفحة عنوان لمدة سنة، ويعمل مرة واحدة. لا تشاركه إلا مع صاحب البطاقة.</p>
         <p><a href="${escapeHtml(order.activationUrl)}" style="display:inline-block;padding:14px 28px;border-radius:12px;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;">فعّل صفحتك</a></p>
-        ${order.shipping ? '<p>نجهّز بطاقتك للشحن، وتقدر تفعّل صفحتك من الآن.</p>' : ''}
+        ${order.shipping ? '<p><b>بطاقتك تنتظر تفعيل صفحتك.</b> فعّلها بالرمز، وبعدها نربط البطاقة بها ونشحنها لك.</p>' : ''}
         <p><a href="${escapeHtml(order.orderUrl)}" style="color:#C2410C;">متابعة الطلب</a></p>
       </div>`,
     }, { idempotencyKey });
