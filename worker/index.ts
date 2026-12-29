@@ -18,6 +18,8 @@ import { retryGeideaFulfillment } from '../api/_lib/geidea.js';
 import { alertOwner } from '../api/_lib/alerts.js';
 import admin from '../api/admin.js';
 import gift from '../api/gift.js';
+import store from '../api/store.js';
+import { retryStoreOrders } from '../api/_lib/store.js';
 import partner from '../api/partner.js';
 import videoUpload from '../api/video-upload.js';
 import mediaUpload from '../api/media-upload.js';
@@ -49,6 +51,7 @@ export const routes: Record<string, (req: any, res: any) => Promise<void>> = {
   '/api/geidea/callback': geideaCallback,
   '/api/admin': admin,
   '/api/gift': gift,
+  '/api/store': store,
   '/api/partner': partner,
   '/api/wallet-pass': walletPass,
   '/api/google-wallet': googleWallet,
@@ -187,10 +190,14 @@ async function dispatch(request: Request, env: RuntimeEnv): Promise<Response> {
   const root = typeof env.ROOT_DOMAIN === 'string' ? env.ROOT_DOMAIN : 'onwan.link';
   const suffix = `.${root}`;
   const label = url.hostname.endsWith(suffix) ? url.hostname.slice(0, -suffix.length) : '';
-  if (path === '/' && label !== 'www' && label !== 'admin' && label !== 'partner' && label !== 'partners' && label !== 'code' && /^(?=.{1,30}$)(?!.*--)[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label)) {
+  if (path === '/' && label !== 'www' && label !== 'admin' && label !== 'partner' && label !== 'partners' && label !== 'code' && label !== 'store' && /^(?=.{1,30}$)(?!.*--)[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(label)) {
     // Override query values, just as the former host rewrite did.
     return cachedPublic(request, () => invokeHandler(request, publicPage, { render: 'html', username: label }));
   }
+  // store.onwan.link is its own small page; on a preview host (no subdomains) it is at /store.
+  const preview = !url.hostname.endsWith(root);
+  const shop = label === 'store' || (preview && (path === '/store' || path.startsWith('/store/')));
+  if (shop && !/\.[a-z0-9]+$/i.test(path)) return serveStatic(new Request(new URL('/store-app', url), request), env);
   return serveStatic(request, env);
 }
 
@@ -219,7 +226,7 @@ export default {
     const scope: RequestRuntime = { env };
     await withRuntime(scope, async () => {
       if(_event?.cron==='* * * * *') {
-        try { if(env.GEIDEA_PUBLIC_KEY) await retryGeideaFulfillment(); }
+        try { if(env.GEIDEA_PUBLIC_KEY) { await retryGeideaFulfillment(); await retryStoreOrders(); } }
         catch (error) { console.error('[payment-retry] failed', error); await alertOwner('cron.payment', 'فحص الدفعات التلقائي فشل (قاعدة البيانات أو Geidea)', error); }
         finally { await scope.pool?.end(); }
         return;

@@ -51,6 +51,17 @@ export function isCodeHost() {
   return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === CODE_HOST;
 }
 
+// store.onwan.link: Onwan's own shop. On a local or preview host it is at /store.
+export const STORE_HOST = `store.${ROOT_DOMAIN}`;
+
+export function isStoreHost() {
+  return typeof window !== 'undefined' && window.location.hostname.toLowerCase() === STORE_HOST;
+}
+
+export function storeLink(sub = '') {
+  return `${isStoreHost() ? '' : '/store'}${sub}` || '/';
+}
+
 type PartnerPlace = 'apply' | 'portal' | 'login' | 'new' | `edit/${string}`;
 
 // The right address for each partner screen: a path on its own host, a full
@@ -95,7 +106,7 @@ export function getSubdomainUsername() {
 
   const label = host.slice(0, -suffix.length);
 
-  return label && label !== 'www' && label !== 'nonprofit' && label !== 'admin' && label !== 'partner' && label !== 'partners' && label !== 'code' && USERNAME_PATTERN.test(label) ? label : null;
+  return label && label !== 'www' && label !== 'nonprofit' && label !== 'admin' && label !== 'partner' && label !== 'partners' && label !== 'code' && label !== 'store' && USERNAME_PATTERN.test(label) ? label : null;
 }
 
 // DOMAIN-03: the hostname when the app is opened on an entity's own domain

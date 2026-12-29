@@ -67,7 +67,7 @@ export default function CodeEntry() {
         <input ref={field} id={`${id}-code`} dir="ltr" value={formatActivationCode(code)} placeholder="XXX-XXX"
           onChange={event => { setCode(cleanActivationCode(event.target.value).slice(0, ACTIVATION_LENGTH)); setError(''); }}
           aria-invalid={Boolean(error)} aria-describedby={`${id}-note`} autoCapitalize="characters" autoComplete="one-time-code" autoCorrect="off" spellCheck={false} enterKeyHint="go" />
-        <p id={`${id}-note`} className={`code-entry__note${error ? ' is-error' : ''}`} role={error ? 'alert' : undefined}>{error || 'الرمز الذي استلمته بعد الشراء من سلة'}</p>
+        <p id={`${id}-note`} className={`code-entry__note${error ? ' is-error' : ''}`} role={error ? 'alert' : undefined}>{error || 'الرمز الذي استلمته بعد الشراء'}</p>
         <button type="submit" className="code-entry__go" disabled={busy}>{busy ? 'نتحقق من الرمز…' : misses ? 'جرّب مرة ثانية' : 'متابعة'}</button>
       </form>
       {offer && <section className="code-entry__offer">

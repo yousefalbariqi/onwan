@@ -14,6 +14,22 @@ type CodeRow = { id: string; code: string; used_at: string | null; revoked_at: s
 
 const newCode = () => Array.from({ length: ACTIVATION_LENGTH }, () => ACTIVATION_ALPHABET[crypto.randomInt(ACTIVATION_ALPHABET.length)]).join('');
 
+// A code that already exists is skipped and another is drawn in its place.
+export async function makeActivationCodes(db: Queryable, count: number, batch: string, from: { staffId?: string | null; storeOrderId?: string }) {
+  const made: string[] = [];
+  for (let round = 0; made.length < count && round < 10; round += 1) {
+    const fresh = new Set<string>();
+    while (fresh.size < count - made.length) fresh.add(newCode());
+    // The store column (phase54) is written only for shop orders, so Salla codes keep working before it.
+    const rows = await db.query(from.storeOrderId
+      ? 'insert into activation_codes (code, batch, store_order_id) select unnest($1::text[]), $2, $3 on conflict (code) do nothing returning code'
+      : 'insert into activation_codes (code, batch, created_by) select unnest($1::text[]), $2, $3 on conflict (code) do nothing returning code',
+    [[...fresh], batch, from.storeOrderId ?? from.staffId ?? null]);
+    made.push(...rows.rows.map(row => row.code as string));
+  }
+  return made;
+}
+
 // Owner, 28 Dec 2026: six wrong tries, then a quarter of an hour. Six characters
 // are short enough to guess from many addresses at once, so all wrong tries
 // together have a ceiling too.
@@ -85,7 +101,7 @@ export async function notifyCodeAccepted(code: string, email: string) {
     `الكود: ${shown}`,
     `بريد العميل: ${email}`,
     `الوقت: ${new Date().toLocaleString('ar-SA-u-ca-gregory-nu-latn', { timeZone: 'Asia/Riyadh', dateStyle: 'medium', timeStyle: 'short' })} (بتوقيت الرياض)`,
-    'تفاصيله في الإدارة: «أكواد سلة».',
+    'تفاصيله في الإدارة: «أكواد التفعيل».',
   ], `salla-code-accepted:${code}`);
   if (!sent) console.error('[salla-code] support notice was not sent');
 }
@@ -143,13 +159,7 @@ export const activationAdminHandlers: Record<string, Handler> = {
       const batch = requireText(params.batch, 'اكتب اسمًا للدفعة.', 2).slice(0, 80);
       const count = Number(params.count);
       if (!Number.isInteger(count) || count < 1 || count > 500) throw new HttpError(400, 'العدد من 1 إلى 500.');
-      // A code that already exists is skipped and another is drawn in its place.
-      let made = 0;
-      for (let round = 0; made < count && round < 10; round += 1) {
-        const fresh = new Set<string>();
-        while (fresh.size < count - made) fresh.add(newCode());
-        made += (await pool.query('insert into activation_codes (code, batch, created_by) select unnest($1::text[]), $2, $3 on conflict (code) do nothing', [[...fresh], batch, staff.id])).rowCount ?? 0;
-      }
+      const made = (await makeActivationCodes(pool, count, batch, { staffId: staff.id })).length;
       await audit(staff, 'activationCodes.create', { type: 'activation_codes', id: batch, label: `${batch} (${made})` });
       return { made };
     },

@@ -47,7 +47,7 @@ export function ActivationCodes({ onOpenCustomer }: { onOpenCustomer: (userId: s
   ];
 
   return <section>
-    <SectionHeader title="أكواد سلة" count={all?.length} action={<Button tone="primary" className="inline-flex items-center gap-1.5" onClick={() => setForm({ batch: 'سلة', count: '100' })}><Plus className="h-4 w-4" />أنشئ أكواد</Button>} />
+    <SectionHeader title="أكواد التفعيل" count={all?.length} action={<Button tone="primary" className="inline-flex items-center gap-1.5" onClick={() => setForm({ batch: 'سلة', count: '100' })}><Plus className="h-4 w-4" />أنشئ أكواد</Button>} />
     <p className="mb-4 text-sm text-gray-600">يدخل العميل رمزه في <b dir="ltr">{CODE_HOST}</b> ويحصل على اشتراك سنة. كل رمز يعمل مرة وحدة.</p>
     {form && <form className="mb-4 grid gap-3 rounded-xl border border-gray-200 bg-white p-4 sm:grid-cols-[1fr_8rem_auto_auto] sm:items-end" onSubmit={event => { event.preventDefault(); void create.run(() => adminCall('activationCodes.create', { batch: form.batch, count: Number(form.count) })); }}>
       <Field label="اسم الدفعة"><input className={inputClass} value={form.batch} maxLength={80} onChange={event => setForm({ ...form, batch: event.target.value })} /></Field>

@@ -73,6 +73,30 @@ export async function sendNoticeEmail(to: string, subject: string, lines: string
   }
 }
 
+// The shop's receipt: what was bought and the activation codes that came with it.
+export async function sendStoreOrderEmail(to: string, order: { number: string; name: string; items: { name: string; quantity: number }[]; total: string; codes: string[]; activationUrl: string; orderUrl: string; shipping: boolean }, idempotencyKey: string): Promise<boolean> {
+  const code = (value: string) => `<div dir="ltr" style="margin:8px 0;padding:14px;border-radius:12px;background:#F8F8F6;border:1px solid #C9C0B4;text-align:center;font-size:24px;font-weight:bold;letter-spacing:4px;">${escapeHtml(value)}</div>`;
+  try {
+    const { error } = await getResend().emails.send({
+      from: getFromEmail(), to: [to], subject: `طلبك ${order.number} من متجر عنوان`,
+      html: `<div dir="rtl" style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111111;line-height:1.8;">
+        <h2 style="margin:0 0 12px;">شكرًا ${escapeHtml(order.name)}، وصلنا طلبك</h2>
+        <p style="margin:0;">رقم الطلب: <b dir="ltr">${escapeHtml(order.number)}</b></p>
+        ${order.items.map(item => `<p style="margin:0;">${escapeHtml(item.name)} × ${item.quantity}</p>`).join('')}
+        <p style="margin:0 0 20px;">المدفوع: <b>${escapeHtml(order.total)} ريال</b></p>
+        <h3 style="margin:0;">${order.codes.length > 1 ? 'رموز التفعيل، رمز لكل بطاقة' : 'رمز التفعيل'}</h3>
+        ${order.codes.map(code).join('')}
+        <p>كل رمز يفعّل صفحة عنوان لمدة سنة، ويعمل مرة واحدة. لا تشاركه إلا مع صاحب البطاقة.</p>
+        <p><a href="${escapeHtml(order.activationUrl)}" style="display:inline-block;padding:14px 28px;border-radius:12px;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;">فعّل صفحتك</a></p>
+        ${order.shipping ? '<p>نجهّز بطاقتك للشحن، وتقدر تفعّل صفحتك من الآن.</p>' : ''}
+        <p><a href="${escapeHtml(order.orderUrl)}" style="color:#C2410C;">متابعة الطلب</a></p>
+      </div>`,
+    }, { idempotencyKey });
+    if (error) console.error('Failed to send store order email:', error.message);
+    return !error;
+  } catch (error) { console.error('Failed to send store order email:', error); return false; }
+}
+
 // Copy of reports/requests to the administration mailbox (PUB-03, REQ-01).
 // The record is already saved in the database, so a missing mailbox or a
 // failed send must not fail the visitor's request.

@@ -1,5 +1,6 @@
 import { giftAdminHandlers } from './gifts.js';
 import { activationAdminHandlers } from './activationCodes.js';
+import { storeAdminHandlers } from './store.js';
 import { getReferralOffer } from './partnerReferral.js';
 import { getEnv } from './runtime.js';
 import crypto from 'node:crypto';
@@ -1183,7 +1184,7 @@ async function loadStaff(req: any): Promise<Staff> {
 
 // The single place where the permissions matrix is enforced.
 export async function runAdminAction(req: any, action: string, params: any) {
-  const all = { ...giftAdminHandlers, ...activationAdminHandlers, ...handlers };
+  const all = { ...giftAdminHandlers, ...activationAdminHandlers, ...storeAdminHandlers, ...handlers };
   const handler = Object.prototype.hasOwnProperty.call(all, action) ? all[action] : null;
   const context: AdminContext = { origin: getOrigin(req) };
 

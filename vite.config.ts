@@ -71,13 +71,28 @@ function vercelApiDevPlugin(): Plugin {
   }
 }
 
+// The shop's own page (store-app.html): at /store on a dev host, as the Worker does.
+const storeDevPage: Plugin = {
+  name: 'store-dev-page',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      const { pathname } = new URL(req.url ?? '/', 'http://localhost')
+      if ((pathname === '/store' || pathname.startsWith('/store/')) && !path.extname(pathname)) req.url = '/store-app.html'
+      next()
+    })
+  },
+}
+
 export default defineConfig({
+  build: { rollupOptions: { input: { index: path.resolve(__dirname, 'index.html'), store: path.resolve(__dirname, 'store-app.html') } } },
   plugins: [
     // The React and Tailwind plugins are both required for Make, even if
     // Tailwind is not being actively used – do not remove them
     react(),
     tailwindcss(),
     vercelApiDevPlugin(),
+    storeDevPage,
   ],
   resolve: {
     alias: {

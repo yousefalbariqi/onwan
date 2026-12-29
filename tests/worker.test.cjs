@@ -566,3 +566,12 @@ test('manual payment ledger or audit failure rolls back activation and permits a
     assert.equal(h.state().audits.length, 1);
   }
 });
+test('store.onwan.link serves the shop, never a customer page, and only there', async () => {
+  for (const route of ['/', '/product/nfc-card', '/order']) assert.match(await (await call(route, { host: 'store.onwan.link' })).text(), /\/store-app</);
+  assert.match(await (await call('/store/hero-700.webp', { host: 'store.onwan.link' })).text(), /hero-700\.webp/);
+  assert.match(await (await call('/store/checkout', { host: 'preview.example.workers.dev' })).text(), /\/store-app</);
+  assert.doesNotMatch(await (await call('/store', { host: 'onwan.link' })).text(), /store-app/);
+  const catalog = await (await call('/api/store', { host: 'store.onwan.link' })).json();
+  assert.equal(catalog.open, false); assert.ok(catalog.products.every(product => product.price === null));
+  assert.equal((await call('/api/username/check?username=store')).status !== 200 || (await (await call('/api/username/check?username=store')).json()).status !== 'available', true);
+});

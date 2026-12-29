@@ -174,6 +174,7 @@ const PAYMENT_KINDS: Record<string, string> = {
   design: '«صمّم لي»',
   nfc: 'قطع NFC',
   domain: 'دومين خاص',
+  store: 'المتجر',
 };
 
 function Figure({ label, value }: { label: string; value: React.ReactNode }) {

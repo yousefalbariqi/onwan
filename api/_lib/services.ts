@@ -75,7 +75,7 @@ export async function recordPayment(
   queryable: { query: (text: string, values?: unknown[]) => Promise<unknown> },
   payment: {
     userId: string | null;
-    kind: 'subscription' | 'partner_subscription' | 'design' | 'nfc' | 'domain';
+    kind: 'subscription' | 'partner_subscription' | 'design' | 'nfc' | 'domain' | 'store';
     amount: number;
     reference: string;
     label: string;

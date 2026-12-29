@@ -4,31 +4,15 @@ import { Link, useNavigate } from 'react-router';
 import { CreditCard, Ticket, X } from 'lucide-react';
 import { PaySheet } from '../components/PaySheet';
 import { usePageContext } from '../context/PageContext';
+import { openGeidea } from '../lib/geideaPopup';
 import { ApiError, accountCall, type Account } from '../lib/api';
 import type { subscriptionCheckoutPolicy } from '../../../shared/subscriptionCheckout';
 
 type Quote = { checkout: ReturnType<typeof subscriptionCheckoutPolicy>; account: Account; demoPrices?: boolean; cart?: { cart_number: number; plan: string; total: number; design_price: number | null; nfc_quantity: number; custom_domain: string | null; discount_code?: string | null } | null };
 export const checkoutMoney = (value: number) => `${value.toLocaleString('en', { maximumFractionDigits: 2 })} ريال`;
 
-// Geidea popup: the browser only gets a session id; the server re-checks the order before publishing.
-// One download per script, shared by the early preload and the payment start.
-const scripts = new Map<string, Promise<void>>();
-function loadScript(src: string) {
-  if ((window as any).GeideaCheckout) return Promise.resolve();
-  if (!scripts.has(src)) scripts.set(src, new Promise<void>((resolve, reject) => {
-    const tag = document.createElement('script'); tag.src = src; tag.async = true;
-    tag.onload = () => resolve(); tag.onerror = () => { scripts.delete(src); reject(new Error('تعذر تحميل صفحة الدفع.')); };
-    document.head.appendChild(tag);
-  }));
-  return scripts.get(src)!;
-}
-export async function startGeideaPopup(src: string, sessionId: string, orderId: string, go: (path: string) => void, fail: (m: string) => void, container?: string) {
-  const url = new URL(src); if (url.protocol !== 'https:' || !url.hostname.endsWith('geidea.net')) throw new Error('تعذر فتح رابط دفع آمن.');
-  await loadScript(url.href);
-  const done = (data: any) => go(`/payment/success?geidea=${encodeURIComponent(orderId)}${data?.orderId ? `&orderId=${encodeURIComponent(data.orderId)}` : ''}`);
-  const checkout = new (window as any).GeideaCheckout(done, (data: any) => { if (data?.orderId) done(data); else fail(data?.detailedResponseMessage || data?.detailResponseMessage || 'لم تكتمل عملية الدفع. لم يُخصم أي مبلغ.'); }, () => fail('أُلغيت عملية الدفع.'));
-  // Drop-in: Geidea's form (Apple Pay + card) renders inside our own sheet, no separate page.
-  if (container) checkout.startPayment(sessionId, null, container); else checkout.startPayment(sessionId);
+export function startGeideaPopup(src: string, sessionId: string, orderId: string, go: (path: string) => void, fail: (m: string) => void, container?: string) {
+  return openGeidea(src, sessionId, geideaOrderId => go(`/payment/success?geidea=${encodeURIComponent(orderId)}${geideaOrderId ? `&orderId=${encodeURIComponent(geideaOrderId)}` : ''}`), fail, container);
 }
 
 // A code that makes the year free: a quiet «لديك كود؟», a field, then a ticket.
