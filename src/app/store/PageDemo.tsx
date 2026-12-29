@@ -36,6 +36,7 @@ export function PageDemo() {
       <b>{name.trim() || 'اسمك'}</b><span>تصوير تجاري</span>
       <ul>{shown.map(({ id, label, Icon }, index) => <li key={id} style={index ? { background: look.button } : { background: look.main, color: look.mainInk }}><Icon size={17} />{label}</li>)}</ul>
     </div>
+    <figure className="st-same"><img src="/store/at-card.webp" alt="" width="640" height="800" loading="lazy" decoding="async" /><figcaption><b>رمزك المطبوع يبقى نفسه</b>تعدّل صفحتك، وما تعيد طباعة شيء.</figcaption></figure>
     <div className="st-controls is-links">
       <fieldset><legend>وش تبي يظهر؟</legend><div className="st-picks">{LINKS.map(link => { const active = on.includes(link.id); return <button key={link.id} type="button" aria-pressed={active} onClick={() => setOn(old => active ? old.filter(id => id !== link.id) : [...old, link.id])}>{active && <Check size={16} />}{link.name}</button>; })}</div></fieldset>
       <small>تجربة توضيحية. تعديل صفحتك الفعلية فيه خيارات أكثر.</small>

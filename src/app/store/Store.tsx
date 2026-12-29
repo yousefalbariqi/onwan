@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, BadgeCheck, ChartNoAxesColumn, Check, ContactRound, Link2, MessageCircle, Minus, Nfc, Palette, Plus, QrCode, ShieldCheck, ShoppingBag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Minus, Nfc, Palette, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
 import { OnwanMark } from '../components/OnwanLogo';
+import { BRAND_PATHS } from '../lib/brandIcons';
 import { CODE_WHATSAPP, isStoreHost, ROOT_DOMAIN } from '../lib/site';
 import { MAX_QUANTITY, STORE_PRODUCTS, storeProduct, type StoreProductId } from '../../../shared/store';
 import { PageDemo } from './PageDemo';
+import { REVIEWS, SAMPLES } from './reviews';
 import { StoreCheckout } from './StoreCheckout';
 import { StoreOrder } from './StoreOrder';
 import { amount, Money, PRODUCT_COPY, Shot, ShopProvider, useShop } from './shop';
@@ -142,6 +144,7 @@ const FEATURES: [typeof Link2, string, string][] = [
   [WalletCards, 'بطاقة في المحفظة', 'أضفها إلى Apple Wallet أو Google Wallet.'],
   [ChartNoAxesColumn, 'إحصائيات الزيارات', 'اعرف كم شخص زار صفحتك.'],
 ];
+const PLACES = [['counter', 'الكاونتر'], ['box', 'التغليف'], ['van', 'السيارة'], ['talk', 'العرض']];
 const faq = (renewal: number | null | undefined, nfc: boolean): [string, string][] => ([
   nfc && ['وش الفرق بين البطاقتين؟', 'بطاقة NFC تعطيك الطريقتين: بطاقة ملموسة تقرّبها من الجوال، ومعها بطاقة لمحفظة جوالك. والرقمية للمحفظة فقط، وبدون شحن. الصفحة ومزاياها نفسها، فما تحتاج تشتري الاثنتين لنفس الشخص.'],
   ['وش يصير بعد السنة؟', `ما نخصم منك شيئًا تلقائيًا. إذا حاب تكمل، تجدد من حسابك${renewal == null ? '' : ` بـ${amount(renewal)} ريال للسنة`} وتبقى صفحتك وبطاقتك تشتغل بنفس الرابط.`],
@@ -152,15 +155,45 @@ const faq = (renewal: number | null | undefined, nfc: boolean): [string, string]
   ['أقدر أشتري أكثر من بطاقة؟', 'نعم. كل بطاقة لها رمز تفعيل مستقل وصفحة مستقلة، فتقدر تهديها أو توزعها على فريقك. البطاقة الثانية ما تكون نسخة احتياطية لنفس الصفحة.'],
 ] as (false | [string, string])[]).filter(item => item !== false);
 
-function ProductCard({ id }: { id: StoreProductId }) {
+// `aside`: this card is not on sale while the other one is, so it steps back.
+// What a page can hold; every one of these is a link type in the page editor. A string is a brand mark.
+const OPENS = [['whatsapp', 'واتساب'], ['snapchat', 'سناب'], ['instagram', 'انستقرام'], [BriefcaseBusiness, 'أعمالي'], ['tiktok', 'تيك توك'], [Tag, 'الأسعار'], ['twitter', 'إكس'], [MapPin, 'موقعي'], ['youtube', 'يوتيوب'], [Phone, 'اتصال'], ['linkedin', 'لينكدإن'], [FileText, 'ملفاتي'], ['telegram', 'تيليجرام'], [Mail, 'الإيميل']] as const;
+
+// One large card, and the page passing under it like a news strip. A tap stops the strip.
+function OpenCard({ nfc }: { nfc: boolean }) {
+  const [still, setStill] = useState(false);
+  return <div className={`st-open ${nfc ? 'is-nfc' : 'is-wallet'}`}>
+    <div className="st-open__card" role="img" aria-label="مثال على بطاقة عنوان باسم يوسف، مستشار تقني">
+      <b className="st-open__logo"><i />عنوان</b><bdi>yousef.onwan.link</bdi>
+      <div className="st-open__owner"><img src="/store/owner.webp" width="186" height="186" alt="" loading="lazy" /><strong>يوسف</strong><span>مستشار تقني</span></div>
+      {nfc ? <Nfc className="st-open__tap" /> : <img className="st-open__qr" src="/store/qr-yousef.svg" alt="" loading="lazy" />}
+    </div>
+    <p className="st-sr">تجمع صفحتك: {OPENS.map(([, label]) => label).join('، ')}.</p>
+    <button type="button" className="st-open__page" aria-pressed={still} aria-label="إيقاف حركة الشريط" onClick={() => setStill(!still)}>
+      <span className="st-open__strip" aria-hidden="true">{[0, 1].map(copy => <span key={copy}>{OPENS.map(([Icon, label]) => <span key={label}>{typeof Icon === 'string' ? <svg viewBox="0 0 24 24" width="25" height="25" fill="currentColor"><path d={BRAND_PATHS[Icon]} /></svg> : <Icon size={25} />}{label}</span>)}</span>)}</span>
+    </button>
+  </div>;
+}
+
+function Reviews() {
+  const list = REVIEWS.length ? REVIEWS : SAMPLES; const sample = !REVIEWS.length;
+  if (!list.length) return null;
+  return <section className="st-wrap st-reviews" aria-labelledby="st-reviews">
+    <h2 id="st-reviews">آراء العملاء{sample && <span className="st-badge">نص تجريبي</span>}</h2>
+    <ul tabIndex={0} aria-labelledby="st-reviews">{list.map(({ text, name, role }) => <li key={text}><blockquote>{text}</blockquote><div><i aria-hidden="true">{name[0]}</i><b>{name}</b><span>{role}</span></div></li>)}</ul>
+  </section>;
+}
+
+function ProductCard({ id, aside }: { id: StoreProductId; aside?: boolean }) {
   const copy = PRODUCT_COPY[id]; const product = storeProduct(id)!; const { catalog } = useShop();
   const gone = Boolean(catalog) && !onSale(catalog, id);
-  return <article className={`st-card is-${id}${gone ? ' is-gone' : ''}`}>
+  return <article className={`st-card is-${id}${aside ? ' is-aside' : ''}`}>
     <Link to={`/product/${id}`} className="st-card__art" tabIndex={-1} aria-hidden="true"><Shot name={copy.images[0].src} alt="" />{offerOf(catalog, id) !== null ? <span className="st-badge is-offer">عرض الافتتاح</span> : !gone && <span className="st-badge">{product.physical ? <Truck size={16} /> : <Zap size={16} />}{copy.badge}</span>}</Link>
     <div className="st-card__body">
       <div className="st-card__top"><h3><Link to={`/product/${id}`}>{product.name}</Link></h3><Price id={id} /></div>
       <PriceNote id={id} />
       <p>{copy.short} <b>{copy.suits}</b></p>
+      {!gone && <ul className="st-checks">{copy.receives.map(item => <li key={item}><Check size={19} aria-hidden="true" />{item}</li>)}</ul>}
       <BuyButtons id={id} />
       <Link to={`/product/${id}`} className="st-more">تفاصيل البطاقة</Link>
     </div>
@@ -171,41 +204,42 @@ function Home() {
   const { catalog } = useShop();
   const cardsRef = useRef<HTMLElement>(null); const [past, setPast] = useState(false);
   // Phones: once the cards are scrolled past, the price and the buy button stay within reach.
+  // The margin reaches far below, so only «above the screen» counts as out of it, however far a jump goes.
   useEffect(() => {
-    const watch = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting && entry.boundingClientRect.top < 0));
+    const watch = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting), { rootMargin: '0px 0px 1000000px 0px' });
     watch.observe(cardsRef.current!); return () => watch.disconnect();
   }, []);
   const prices = catalog?.products.flatMap(product => product.available && product.price !== null ? [product.price] : []) ?? [];
   const nfc = onSale(catalog, 'nfc-card'); const offer = offerOf(catalog, 'wallet-card');
   const cards = [...STORE_PRODUCTS].sort((a, b) => Number(onSale(catalog, b.id)) - Number(onSale(catalog, a.id)) || (nfc ? 0 : Number(a.physical) - Number(b.physical)));
+  // One card on sale and one not: the one you can buy takes the full width.
+  const lead = prices.length > 0 && prices.length < cards.length;
   return <>
     <section className="st-hero">
       <div className="st-hero__copy">
         {offer !== null && <span className="st-badge is-offer">عرض الافتتاح</span>}
-        <h1><span>بطاقة واحدة</span> تفتح كل شيء عنك</h1>
+        <h1><span>بطاقة واحدة</span></h1>
         <p>رقمك وواتسابك وأعمالك في صفحة باسمك. {nfc ? 'قرّب بطاقتك من جوال عميلك' : 'يمسح عميلك رمز بطاقتك'}، وتنفتح له.</p>
         <div className="st-hero__go"><Link to="/#cards" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowLeft size={19} /></Link>
           {prices.length > 0 && <span className="st-from">{prices.length > 1 && 'تبدأ من '}<Money value={Math.min(...prices)} />{offer !== null && <del><span className="st-sr">بدلًا من </span>{amount(offer)}</del>}</span>}</div>
       </div>
-      <div className="st-hero__art">
-        <figure className={nfc ? 'is-nfc' : 'is-wallet'}><Shot name={nfc ? 'nfc' : 'wallet'} eager alt={nfc ? 'بطاقة عنوان السوداء' : 'بطاقة عنوان الرقمية ورمز QR داخل محفظة الجوال'} sizes="(min-width: 900px) 520px, 75vw" /><figcaption>بطاقتك</figcaption></figure>
-        <ArrowLeft className="st-hero__to" size={24} aria-hidden="true" />
-        <figure className="is-page"><img src="/store/page.webp" width="530" height="1100" alt="صفحة باسم صاحب البطاقة فيها واتساب وأعماله وأسعاره وموقعه" decoding="async" /><figcaption>اللي يشوفه عميلك</figcaption></figure>
-      </div>
+      <OpenCard nfc={nfc} />
     </section>
 
     <section id="cards" ref={cardsRef} className="st-wrap st-section st-shop">
       <div className="st-title"><h2>اختر بطاقتك</h2><p>مع كل بطاقة صفحة باسمك لمدة سنة.{nfc && ' وبطاقة NFC تجمع لك البطاقة الملموسة وبطاقة المحفظة.'}</p></div>
-      <div className="st-cards">{cards.map(product => <ProductCard key={product.id} id={product.id} />)}</div>
+      <div className={`st-cards${lead ? ' is-lead' : ''}`}>{cards.map(product => <ProductCard key={product.id} id={product.id} aside={lead && !onSale(catalog, product.id)} />)}</div>
       <ul className="st-trust"><li><BadgeCheck size={21} />صفحة لمدة سنة مع كل بطاقة</li><li><Zap size={21} />رمز التفعيل بعد الدفع مباشرة</li><li><ShieldCheck size={21} />دفع آمن عبر جيديا</li></ul>
     </section>
+
+    <Reviews />
 
     <section className="st-ways" aria-labelledby="st-ways-title"><div className="st-wrap">
       <h2 id="st-ways-title">شاركها بالطريقة اللي تناسبك</h2>
       <ul>
-        <li><div className="st-way is-card"><Shot name={nfc ? 'nfc' : 'wallet'} alt="" sizes="(min-width: 900px) 400px, 80vw" /></div><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وقت ما تقابل عميلك.'}</p></li>
-        <li><div className="st-way is-qr"><img src="/store/qr-counter.jpg" alt="رمز QR على كاونتر مقهى" width="800" height="1000" loading="lazy" decoding="async" /></div><h3>باركود</h3><p>اطبعه على الكاونتر أو التغليف أو إعلانك.</p></li>
-        <li><div className="st-way is-link" aria-hidden="true"><span>عطني رقمك وأعمالك</span><span>تفضّل، كل شيء هنا<b dir="ltr">khalid.onwan.link</b></span></div><h3>رابط</h3><p>أرسله في الواتساب، أو حطه في حساباتك.</p></li>
+        <li className="is-card"><div className="st-way"><Shot name={nfc ? 'tap' : 'wallet'} alt="" sizes="(min-width: 861px) 900px, 160vw" /></div><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وقت ما تقابل عميلك.'}</p></li>
+        <li className="is-link"><div className="st-way" aria-hidden="true"><span>عطني رقمك وأعمالك</span><span className="is-mine"><i><img src="/store/person.jpg" alt="" width="320" height="320" loading="lazy" decoding="async" /><b>خالد<small>تصوير تجاري</small></b></i><em>تفضّل، كل شيء هنا</em><b dir="ltr">khalid.onwan.link</b></span></div><h3>رابط</h3><p>أرسله في الواتساب، أو حطه في حساباتك.</p></li>
+        <li className="is-qr"><div className="st-places">{PLACES.map(([src, name]) => <figure key={src}><img src={`/store/at-${src}.webp`} alt={`رمز QR على ${name}`} width="640" height="800" loading="lazy" decoding="async" /><figcaption>{name}</figcaption></figure>)}</div><h3>باركود</h3><p>صورة واحدة تطبعها وين ما كان عميلك.</p></li>
       </ul>
     </div></section>
 
@@ -215,14 +249,14 @@ function Home() {
       <ul className="st-features">{FEATURES.map(([Icon, title, text]) => <li key={title}><Icon size={24} strokeWidth={1.8} aria-hidden="true" /><div><b>{title}</b><span>{text}</span></div></li>)}</ul>
     </div></section>
 
-    <section id="steps" className="st-wrap st-section">
-      <div className="st-title"><h2>من الشراء إلى المشاركة</h2></div>
+    <section id="steps" className="st-route"><div className="st-wrap">
+      <div className="st-title"><h2>من الشراء إلى المشاركة</h2><Link to="/#cards" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowLeft size={19} /></Link></div>
       <ol className="st-steps">
         <li><h3>اشترِ بطاقتك</h3><p>أضفها للسلة، واكتب جوالك وبريدك، وادفع.</p></li>
         <li><h3>فعّل صفحتك</h3><p>أدخل رمز التفعيل وجاوب على أسئلة بسيطة، وتجهز صفحتك.{nfc && ' بطاقة NFC نشحنها لك بعد هذه الخطوة.'}</p></li>
         <li><h3>شارك عنوانك</h3><p>{nfc ? 'قرّب بطاقتك من الجوال، أو افتحها من محفظتك.' : 'افتح بطاقتك من محفظة جوالك، ويمسح عميلك الرمز.'}</p></li>
       </ol>
-    </section>
+    </div></section>
 
     <section id="faq" className="st-wrap st-section st-faq">
       <div><h2>الأسئلة الشائعة</h2><p>عندك سؤال ثاني؟</p><a className="st-btn is-line" href={HELP} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a></div>
