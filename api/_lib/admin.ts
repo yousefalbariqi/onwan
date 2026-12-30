@@ -1,6 +1,7 @@
 import { giftAdminHandlers } from './gifts.js';
 import { activationAdminHandlers } from './activationCodes.js';
 import { storeAdminHandlers } from './store.js';
+import { shopPhones, shopUsersByPhone } from './shopOrders.js';
 import { getReferralOffer } from './partnerReferral.js';
 import { getEnv } from './runtime.js';
 import crypto from 'node:crypto';
@@ -206,7 +207,7 @@ const handlers: Record<string, Handler> = {
       const pageSize = 25;
       const page = Math.max(1, Math.min(1000, Number(params.page) || 1));
       const where = `(${filters[filter] ?? 'true'}) and (${plans[String(params.plan ?? 'all')] ?? 'true'}) and (${periods[String(params.period ?? 'all')] ?? 'true'})
-            and ($1 = '' or un.username ilike $2 or u.email ilike $2 or u.phone ilike $2 or p.display_name ilike $2)`;
+            and ($1 = '' or un.username ilike $2 or u.email ilike $2 or u.phone ilike $2 or p.display_name ilike $2 or u.id = any($4::uuid[]))`;
       const from = `from users u
           left join customer_names un on un.user_id = u.id
           left join pages p on p.user_id = u.id
@@ -236,10 +237,11 @@ const handlers: Record<string, Handler> = {
               'new7', count(*) filter (where u.created_at >= now() - interval '7 days')::int
             ) ${from}) as stats
         `,
-        [q, `%${q}%`, (page - 1) * pageSize],
+        [q, `%${q}%`, (page - 1) * pageSize, await shopUsersByPhone(q)],
       );
       const row = result.rows[0];
-      return { customers: row.customers, total: row.total, page, pageSize, stats: row.stats };
+      const phones = await shopPhones(row.customers.filter((item: any) => !item.phone).map((item: any) => item.id));
+      return { customers: row.customers.map((item: any) => ({ ...item, phone: item.phone ?? phones[item.id] ?? null })), total: row.total, page, pageSize, stats: row.stats };
     },
   },
 
@@ -373,7 +375,7 @@ const handlers: Record<string, Handler> = {
       ]);
 
       return {
-        customer: customer.rows[0],
+        customer: { ...customer.rows[0], phone: customer.rows[0].phone ?? (await shopPhones([target.id]))[target.id] ?? null },
         pageData: await getPageDataByUserId(target.id),
         requests: requests.rows,
         cart: cart.rows[0] ?? null,
@@ -895,10 +897,11 @@ const handlers: Record<string, Handler> = {
       const result = await pool.query(
         `
           select r.id, r.type, r.message, r.status, r.due_at, r.internal_notes, r.handled_by, r.created_at,
-                 r.user_id, u.email, u.phone, un.username
+                 r.user_id, u.email, u.phone, un.username, p.display_name
           from support_requests r
           join users u on u.id = r.user_id
           left join customer_names un on un.user_id = r.user_id
+          left join pages p on p.user_id = r.user_id
           where ($1::text is null or r.status = $1)
           order by r.created_at desc
           limit 200
@@ -906,7 +909,8 @@ const handlers: Record<string, Handler> = {
         [status],
       );
 
-      return { requests: result.rows };
+      const phones = await shopPhones(result.rows.filter(row => !row.phone).map(row => row.user_id));
+      return { requests: result.rows.map(row => ({ ...row, phone: row.phone ?? phones[row.user_id] ?? null })) };
     },
   },
 

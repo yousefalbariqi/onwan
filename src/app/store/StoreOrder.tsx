@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
-import { ArrowLeft, Check, Truck, X } from 'lucide-react';
+import { ArrowLeft, Check, Clock, Truck, X } from 'lucide-react';
 import { signupWithOrder } from '../lib/activation';
+import { paymentVerdict } from '../lib/paymentReturn';
 import { isStoreHost, ROOT_DOMAIN } from '../lib/site';
 import { keepOrderKey, Money, orderKey, storeCall, useShop } from './shop';
 
@@ -15,11 +16,13 @@ export function StoreOrder() {
   const [params] = useSearchParams(); const { hash } = useLocation(); const { clear } = useShop();
   const id = params.get('id') ?? '';
   const [status, setStatus] = useState<Status | null>(null);
+  const [unsure, setUnsure] = useState(false);
   const [error, setError] = useState(''); const [retry, setRetry] = useState(0);
   // The email's link carries the key after #, which browsers never send to a server. Keep it, then hide it.
   useEffect(() => { if (id && hash.length > 10) { keepOrderKey(id, hash.slice(1)); window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search); } }, [id, hash]);
 
   useEffect(() => {
+    setUnsure(false);
     let live = true, checks = 0; let timer: ReturnType<typeof setTimeout> | undefined;
     // Geidea adds orderId (the text "null" when no order was made) and responseCode.
     const raw = params.get('orderId') ?? params.get('orderid'); const geideaOrderId = raw && raw !== 'null' && raw !== 'undefined' ? raw : undefined;
@@ -27,9 +30,12 @@ export function StoreOrder() {
     if (!geideaOrderId && code && code !== '000') { setStatus({ state: 'failed', number: '', test: false, private: true, reason: code === '073' ? 'أُلغيت عملية الدفع. لم يُخصم أي مبلغ.' : 'لم تكتمل عملية الدفع. لم يُخصم أي مبلغ.' }); return; }
     async function check() {
       try {
-        const result = await storeCall<Status>({ action: 'status', id, key: orderKey(id) || hash.slice(1), geideaOrderId });
+        const result = await storeCall<Status>({ action: 'status', id, key: orderKey(id) || hash.slice(1), geideaOrderId, refused: Boolean(code && code !== '000') });
         if (!live) return;
-        setStatus(result); setError('');
+        const verdict = result.state === 'pending' ? paymentVerdict(code, checks + 1) : 'wait';
+        setError(''); setUnsure(verdict === 'unsure');
+        if (verdict === 'failed') { setStatus({ ...result, state: 'failed', reason: result.reason || 'رجعت من صفحة الدفع وجيديا ما أكدت العملية.' }); return; }
+        setStatus(result);
         if (result.state === 'ready' || result.state === 'preparing') clear();
         if ((result.state === 'pending' || result.state === 'preparing') && ++checks < 30) timer = setTimeout(check, checks <= 15 ? 1000 : 5000);
       } catch (problem) { if (live) setError((problem as Error).message); }
@@ -40,6 +46,9 @@ export function StoreOrder() {
   const login = `${isStoreHost() ? `https://${ROOT_DOMAIN}` : ''}/login${status?.email ? `?email=${encodeURIComponent(status.email)}` : ''}`;
 
   if (error) return <div className="st-wrap st-blank"><h1>تعذر عرض الطلب</h1><p role="alert">{error}</p><button type="button" className="st-btn is-accent" onClick={() => setRetry(value => value + 1)}>إعادة المحاولة</button></div>;
+  if (status?.state === 'pending' && unsure) return <div className="st-wrap st-blank" role="status"><i className="st-mark is-wait"><Clock size={36} /></i><h1>ما وصلنا تأكيد من جيديا</h1>
+    <p>انخصم المبلغ من حسابك؟ لا تدفع مرة ثانية، نكمل التأكد ونرسل رابط صفحتك على بريدك. ما انخصم؟ حاول مرة ثانية.</p>
+    <Link to="/checkout" className="st-btn is-accent">حاول مرة ثانية</Link><button type="button" className="st-btn is-line" onClick={() => setRetry(value => value + 1)}>تحقق مجددًا</button></div>;
   if (!status || status.state === 'pending') return <div className="st-wrap st-blank" role="status"><i className="st-spin" /><h1>نؤكد دفعتك</h1><p>لحظات ونفتح لك تصميم صفحتك. لا تدفع مرة ثانية.</p>{status && <button type="button" className="st-btn is-line" onClick={() => setRetry(value => value + 1)}>تحقق مجددًا</button>}</div>;
   if (status.state === 'failed') return <div className="st-wrap st-blank"><i className="st-mark is-bad"><X size={38} /></i><h1>لم يكتمل الدفع</h1><p>{status.reason || 'لم يُخصم أي مبلغ.'} سلتك محفوظة.</p><Link to="/checkout" className="st-btn is-accent">حاول مرة ثانية</Link></div>;
   if (status.state === 'preparing') return <div className="st-wrap st-blank" role="status"><i className="st-spin" /><h1>وصلت دفعتك</h1><p>نجهّز لك صفحتك الآن، ونرسل رابطها على بريدك. رقم طلبك <bdi>{status.number}</bdi>.</p></div>;

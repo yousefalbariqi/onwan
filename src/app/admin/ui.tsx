@@ -1,4 +1,5 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
+import { whatsappLink } from '../../../shared/store';
 
 export function formatDate(value: string | null | undefined, withTime = false) {
   if (!value) return '—';
@@ -23,6 +24,12 @@ export const REQUEST_TYPES: Record<string, string> = {
   more_storage: 'زيادة المساحة',
   invoice: 'فاتورة',
 };
+
+// Opens WhatsApp with the words ready. Nothing is sent until the person presses send there.
+export function WhatsApp({ phone, text, children = 'واتساب' }: { phone: string | null; text?: string; children?: ReactNode }) {
+  const href = whatsappLink(phone, text);
+  return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-700">{children}</a> : null;
+}
 
 type Tone = 'gray' | 'green' | 'amber' | 'red';
 

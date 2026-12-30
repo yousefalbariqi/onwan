@@ -80,13 +80,15 @@ export async function readGeideaOrder(geideaOrderId: string, ours: { id: string;
   if (paid && (amountText(Number(o.amount)) !== amountText(Number(ours.amount)) || o.currency !== ours.currency)) {
     console.error('[geidea] amount mismatch', ours.id); return null;
   }
+  // Which step an unfinished payment stopped at; no buyer details.
+  if (!paid) console.warn('[geidea] not paid', ours.id, String(o.status), String(o.detailedStatus ?? ''));
   return { paid, failed, isTest: Boolean(o.isTest) };
 }
 
 // Geidea's ids for one of our references, for a buyer who paid and never came back.
 export async function findGeideaOrders(reference: string): Promise<string[]> {
   const c = requireConfig();
-  const response = await fetch(`${c.apiBase}/pgw/api/v1/direct/order?MerchantReferenceId=${reference}`, { headers: { authorization: auth(c) } });
+  const response = await fetch(`${c.apiBase}/pgw/api/v1/direct/order?MerchantReferenceId=${reference}`, { headers: { authorization: auth(c) }, signal: AbortSignal.timeout(8000) });
   const body: any = await response.json().catch(() => null);
   const list: any[] = Array.isArray(body?.orders) ? body.orders : Array.isArray(body) ? body : body?.order ? [body.order] : [];
   return list.filter(o => o?.orderId && String(o.merchantReferenceId ?? '').toLowerCase() === reference).map(o => String(o.orderId));

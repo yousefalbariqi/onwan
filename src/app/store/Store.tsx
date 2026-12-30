@@ -44,15 +44,18 @@ function PriceNote({ id }: { id: StoreProductId }) {
   return <small className="st-price-note">{!storeProduct(id)!.physical ? 'صفحتك لمدة سنة' : shipping == null ? 'تحتاج شحن' : shipping > 0 ? <>+ الشحن <Money value={shipping} /></> : 'الشحن مجاني'} · {renewal == null ? 'بدون تجديد تلقائي' : <>التجديد اختياري بـ<Money value={renewal} /> للسنة</>}</small>;
 }
 
-function BuyButtons({ id }: { id: StoreProductId }) {
+// On a card: the details, then buying. The cart button is on the product's own page (owner, 30 Dec 2026).
+function BuyButtons({ id, card }: { id: StoreProductId; card?: boolean }) {
   const { catalog, lines, add, setCartOpen } = useShop();
   const navigate = useNavigate();
   const inCart = lines.some(line => line.id === id);
   const ready = Boolean(catalog?.open && catalog.products.find(item => item.id === id)?.available);
-  if (catalog && !ready) return <div className="st-buy"><a className="st-btn" href={whatsapp(`مرحبًا، بلّغوني إذا توفرت ${storeProduct(id)!.name}.`)} target="_blank" rel="noopener noreferrer"><MessageCircle size={19} />بلّغني إذا توفرت</a></div>;
+  const details = card && <Link to={`/product/${id}`} className="st-btn is-line" aria-label={`تفاصيل ${storeProduct(id)!.name}`}>التفاصيل</Link>;
+  if (catalog && !ready) return <div className="st-buy">{details}<a className="st-btn" href={whatsapp(`مرحبًا، بلّغوني إذا توفرت ${storeProduct(id)!.name}.`)} target="_blank" rel="noopener noreferrer"><MessageCircle size={19} />بلّغني إذا توفرت</a></div>;
   return <div className="st-buy">
+    {details}
     <button type="button" className="st-btn is-accent" disabled={!ready} onClick={() => { add(id); navigate('/checkout'); }}>اشترِ الآن</button>
-    <button type="button" className="st-btn is-line" disabled={!ready} onClick={() => { add(id); setCartOpen(true); }}>{inCart ? <><Check size={19} />في السلة</> : <><ShoppingBag size={19} />أضف للسلة</>}</button>
+    {!card && <button type="button" className="st-btn is-line" disabled={!ready} onClick={() => { add(id); setCartOpen(true); }}>{inCart ? <><Check size={19} />في السلة</> : <><ShoppingBag size={19} />أضف للسلة</>}</button>}
   </div>;
 }
 
@@ -175,8 +178,7 @@ function ProductCard({ id, aside }: { id: StoreProductId; aside?: boolean }) {
       <PriceNote id={id} />
       <p>{copy.line}</p>
       {!gone && <ul className="st-checks">{copy.receives.map(item => <li key={item}><Check size={19} aria-hidden="true" />{item}</li>)}</ul>}
-      <BuyButtons id={id} />
-      <Link to={`/product/${id}`} className="st-more">تفاصيل البطاقة</Link>
+      <BuyButtons id={id} card />
     </div>
   </article>;
 }

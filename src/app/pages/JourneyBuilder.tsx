@@ -1,6 +1,7 @@
 import { InlinePageEditor } from '../components/InlinePageEditor';
 import { useEffect, useState } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { EditorWelcome } from '../components/EditorWelcome';
 import Builder, { type EditorConfig } from './Builder';
 import { usePageContext } from '../context/PageContext';
 import { journeyPath, type JourneyKind } from '../lib/journey';
@@ -16,7 +17,11 @@ export function JourneyBuilder({ kind }: { kind: JourneyKind }) {
   const navigate = useNavigate();
   const [advanced, setAdvanced] = useState(false);
   const location = useLocation();
-  const { logout, account } = usePageContext();
+  const { logout, account, isAuthenticated, loadingPage } = usePageContext();
+  // Straight after the chat, the card comes before the editor (owner, 30 Dec 2026). It has to live
+  // here: this is the editor customers open, and Builder is only its advanced part.
+  const [params, setParams] = useSearchParams();
+  const closeWelcome = () => { const next = new URLSearchParams(params); next.delete('welcome'); setParams(next, { replace: true }); };
   const [receipt, setReceipt] = useState<{ requestNumber?: number } | null>(() => location.state?.quoteReceived ?? null);
   useEffect(() => {
     if (!location.state?.quoteReceived) return;
@@ -38,6 +43,7 @@ export function JourneyBuilder({ kind }: { kind: JourneyKind }) {
       exitLabel: 'العودة للرئيسية',
       exitAsLogout: () => { logout(); navigate(path('login'), { replace: true }); },
     }} /></>}
+    {params.get('welcome') === '1' && isAuthenticated && !loadingPage && <EditorWelcome onClose={closeWelcome} />}
     {receipt && <QuoteReceivedNotice requestNumber={receipt.requestNumber} onDismiss={() => setReceipt(null)} />}
   </>;
 }
