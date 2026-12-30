@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowDown, ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Minus, Nfc, Palette, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Minus, Nfc, Palette, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
 import { OnwanMark } from '../components/OnwanLogo';
 import { BRAND_PATHS } from '../lib/brandIcons';
 import { CODE_WHATSAPP, isStoreHost, ROOT_DOMAIN } from '../lib/site';
@@ -220,8 +220,6 @@ function Home() {
         {offer !== null && <span className="st-badge is-offer">عرض الافتتاح</span>}
         <h1><span>بطاقة واحدة</span></h1>
         <p>رقمك وواتسابك وأعمالك في صفحة باسمك. {nfc ? 'قرّبها من أي جوال، ويشوفها العالم.' : 'العالم يمسحون بطاقتك، ويوصلون لك.'}</p>
-        <div className="st-hero__go"><Link to="/#buy" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowDown size={21} /></Link>
-          {prices.length > 0 && <span className="st-from">{prices.length > 1 && 'تبدأ من '}{offer !== null && <del><span className="st-sr">السعر السابق </span>{amount(offer)}</del>}<Money value={Math.min(...prices)} /></span>}</div>
       </div>
       <OpenCard nfc={nfc} />
     </section>
