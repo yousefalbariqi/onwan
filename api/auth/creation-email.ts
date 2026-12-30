@@ -8,7 +8,7 @@ import { allowMethods, handleApiError, HttpError, readJsonBody, sendJson } from 
 import { assertNotLocked, clearFailures, recordFailure } from '../_lib/loginGuard.js';
 import { codeFailure, consumeCode, issueCode, OTP_RESEND_SECONDS, resendWaitSeconds } from '../_lib/otp.js';
 import { bindActivationCode, visitorKey } from '../_lib/activationCodes.js';
-import { openShopOrder, waitingShopOrder } from '../_lib/shopOrders.js';
+import { openShopOrder, shopOrderIfAny, waitingShopOrder } from '../_lib/shopOrders.js';
 import { assertHuman } from '../_lib/turnstile.js';
 
 // The verified-mailbox result. Shared with the owner's test entry so its flow is the real one.
@@ -98,7 +98,7 @@ export default async function handler(req: any, res: any) {
     // Only reveal the existing-account route after mailbox ownership is proven.
     const existing = await pool.query('select id from users where email=$1 limit 1', [email]);
     // Bought in the shop and came back by typing the email: the chat goes on with nothing to pay.
-    const order = await waitingShopOrder(email); const paid = order ? { paid: true, name: order.name } : {};
+    const order = await (body.shop === true ? waitingShopOrder : shopOrderIfAny)(email); const paid = order ? { paid: true, name: order.name } : {};
     if (existing.rowCount) { sendJson(res, 200, { existingAccount: true, email, ...paid }); return; }
     if (body.activationCode) await bindActivationCode(body.activationCode, email, visitorKey(req));
     sendJson(res, 200, { ...await openCreationDraft(email, key), ...paid });

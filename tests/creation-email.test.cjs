@@ -24,7 +24,7 @@ function auth({ valid = true, exists = false, cooldown = 0 } = {}) {
     '../_lib/http.js': { HttpError, allowMethods: () => true, readJsonBody: async req => req.body, sendJson: (res, status, body) => Object.assign(res, { status, body }), handleApiError: (res, error) => Object.assign(res, { status: error.status || 500, body: { error: error.message, code: error.code } }) },
     '../_lib/loginGuard.js': { assertNotLocked: async () => {}, clearFailures: async () => {}, recordFailure: async () => {} },
     '../_lib/otp.js': { resendWaitSeconds: async () => cooldown, issueCode: async (...args) => issues.push(args), consumeCode: async () => valid, codeFailure: async () => new HttpError(400, 'invalid code'), OTP_RESEND_SECONDS: 60 },
-    '../_lib/shopOrders.js': { waitingShopOrder: async () => null, openShopOrder: async () => { throw new HttpError(404, 'missing', 'order_missing'); } },
+    '../_lib/shopOrders.js': { waitingShopOrder: async () => null, shopOrderIfAny: async () => null, openShopOrder: async () => { throw new HttpError(404, 'missing', 'order_missing'); } },
     '../_lib/turnstile.js': { assertHuman: async () => calls.push('human') },
   }).default;
   return { calls, issues, tokens, run: async body => { const res = {}; await handler({ method: 'POST', body }, res); return res; } };

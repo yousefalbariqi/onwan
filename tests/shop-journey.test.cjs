@@ -66,6 +66,13 @@ test('sign-up still works where the shop tables were never made', async () => {
   reset(); const real = world.pool.query; world.pool.query = async (sql, values) => { if (/store_orders/.test(sql)) throw Object.assign(new Error('no table'), { code: '42P01' }); return query(sql, values); };
   try { assert.equal((await call({ action: 'verify', email: EMAIL, code: '1234' })).body.id, 'draft'); } finally { world.pool.query = real; }
 });
+test('a broken shop lookup never stops ordinary sign-up, and a buyer is told instead of «no order»', async () => {
+  reset(); const real = world.pool.query, log = console.error; console.error = () => {}; world.pool.query = async (sql, values) => { if (/store_orders/.test(sql)) throw new Error('down'); return query(sql, values); };
+  try {
+    const usual = await call({ action: 'verify', email: EMAIL, code: '1234' }); assert.equal(usual.status, 200); assert.equal(usual.body.id, 'draft'); assert.ok(!('paid' in usual.body));
+    assert.equal((await call({ action: 'verify', email: EMAIL, code: '1234', shop: true })).status, 500);
+  } finally { world.pool.query = real; console.error = log; }
+});
 test('publishing with no paid order on the account is refused before anything changes', async () => {
   reset(); await assert.rejects(app.redeemFreeCode({ shop: true }, { id: 'u', email: EMAIL }), error => error.code === 'order_none'); assert.ok(!world.sql.some(sql => /^(begin|insert|update)/.test(sql)));
 });

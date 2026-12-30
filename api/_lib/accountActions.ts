@@ -6,7 +6,7 @@ import { attachReferral, getReferralOffer } from './partnerReferral.js';
 import { getEnv } from './runtime.js';
 import { demoPricesOn } from './demoPrices.js';
 import { getAccountSummary, getPlans, isPlan, pricePlan, isValidEmail, isValidPhone, normalizeEmail, normalizePhone, requestSubscription, startFreeTrial } from './account.js';
-import { waitingShopOrder } from './shopOrders.js';
+import { shopOrderIfAny } from './shopOrders.js';
 import { pool } from './db.js';
 import { sendAdminEmail } from './email.js';
 import { HttpError } from './http.js';
@@ -292,7 +292,7 @@ const handlers: Record<string, Handler> = {
       ),
       getAccountSummary(user.id),
       getReferralOffer(user.id),
-      waitingShopOrder(user.email_verified_at ? user.email : null),
+      shopOrderIfAny(user.email_verified_at ? user.email : null),
     ]);
 
     return {

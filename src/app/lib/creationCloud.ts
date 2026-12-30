@@ -21,8 +21,8 @@ async function json<T>(url: string, options: RequestInit): Promise<T> {
 export function sendCreationCode(email: string) {
   return json<{ message: string; retryAfter: number }>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', email, turnstileToken: takeTurnstileToken() }) });
 }
-export function verifyCreationCode(email: string, code: string, clientKey?: string, activationCode?: string) {
-  return json<CreationSession & ShopResult>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', email, code, clientKey, activationCode }) });
+export function verifyCreationCode(email: string, code: string, clientKey?: string, activationCode?: string, shop?: boolean) {
+  return json<CreationSession & ShopResult>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', email, code, clientKey, activationCode, shop }) });
 }
 // `paid`: this proved email holds a paid order from store.onwan.link with no page yet.
 type ShopResult = { existingAccount?: boolean; pageData?: PageData | null; paid?: boolean; used?: boolean; name?: string };

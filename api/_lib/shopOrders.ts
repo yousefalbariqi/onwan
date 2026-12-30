@@ -23,6 +23,11 @@ export async function waitingShopOrder(email: string | null | undefined, db: Que
   } catch (error) { if (noShop(error)) return null; throw error; }
 }
 
+// For screens everyone uses (sign-up, the subscription page): a fault in the shop's lookup is
+// logged and read as «no order», so it can never stop someone who has nothing to do with the shop.
+export const shopOrderIfAny = (email: string | null | undefined) => waitingShopOrder(email)
+  .catch(error => { console.error('[shop] lookup skipped', (error as { code?: string } | null)?.code ?? 'internal'); return null; });
+
 // An account that already had its year: the shop sells a first one only, so it must not be charged.
 export async function hadSubscription(email: string) {
   return Boolean((await pool.query(`select 1 from users u where u.email = $1 and (u.account_kind = 'nonprofit'

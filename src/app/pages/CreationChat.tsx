@@ -763,7 +763,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     let result: Awaited<ReturnType<typeof verifyCreationCode>> | undefined;
     try {
       if (!verified.current) {
-        result = await verifyCreationCode(email, typed, undefined, shop ? undefined : activation ?? undefined);
+        result = await verifyCreationCode(email, typed, undefined, shop ? undefined : activation ?? undefined, shop || undefined);
         if (result.existingAccount) { setSaveMode('existing'); say([result.paid ? 'عندك بطاقة مدفوعة ✓\nوبريدك عليه حساب من قبل. سجّل دخولك وانشر صفحتك بدون دفع.' : shop ? 'بريدك عليه حساب من قبل 👋\nسجّل دخولك وكمّل من صفحتك.' : activation ? 'بريدك عليه حساب من قبل 👋\nسجّل دخولك واكتب رمزك في خانة الكود وقت النشر، أو استخدم بريد ثاني.' : 'بريدك مرتبط بحساب موجود 👋\nسجّل الدخول وتصميمك محفوظ على هذا الجهاز.']); return; }
         if (shop && !result.paid) { setCode(''); setSaveMode('nothing'); say(['ما لقينا بطاقة مدفوعة على هذا البريد.\nيمكن اشتريت ببريد ثاني؟']); return; }
         verified.current = result;
