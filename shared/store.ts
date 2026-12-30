@@ -5,7 +5,8 @@ export const STORE_PRODUCTS = [
   { id: 'wallet-card', name: 'بطاقة عنوان الرقمية', physical: false },
 ] as const;
 export type StoreProductId = (typeof STORE_PRODUCTS)[number]['id'];
-export const MAX_QUANTITY = 10;
+// One of each card in an order (owner, 30 Dec 2026).
+export const MAX_QUANTITY = 1;
 
 export type StoreLine = { id: StoreProductId; quantity: number };
 export type StoreCatalog = {
@@ -49,7 +50,7 @@ export function checkCustomer(customer: StoreCustomer, shipping: boolean): Store
   const errors: StoreErrors = {};
   if (customer.name.trim().length < 3) errors.name = 'اكتب اسمك الكامل.';
   if (!saudiMobile(customer.phone)) errors.phone = 'اكتب رقم جوال سعودي، مثل 05xxxxxxxx.';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customer.email.trim())) errors.email = 'اكتب بريدًا صحيحًا؛ نرسل عليه رمز التفعيل.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(customer.email.trim())) errors.email = 'اكتب بريدًا صحيحًا؛ نرسل عليه رابط صفحتك.';
   if (shipping) {
     if (customer.city.trim().length < 2) errors.city = 'اكتب المدينة.';
     if (customer.district.trim().length < 2) errors.district = 'اكتب الحي.';

@@ -6,6 +6,7 @@ import { attachReferral, getReferralOffer } from './partnerReferral.js';
 import { getEnv } from './runtime.js';
 import { demoPricesOn } from './demoPrices.js';
 import { getAccountSummary, getPlans, isPlan, pricePlan, isValidEmail, isValidPhone, normalizeEmail, normalizePhone, requestSubscription, startFreeTrial } from './account.js';
+import { shopOrderIfAny } from './shopOrders.js';
 import { pool } from './db.js';
 import { sendAdminEmail } from './email.js';
 import { HttpError } from './http.js';
@@ -278,7 +279,7 @@ const handlers: Record<string, Handler> = {
 
   // NEW-04 / NEW-05: everything the registration cart and its summary need.
   'cart.quote': async (_params, user) => {
-    const [plans, settings, pkg, cart, account, referral] = await Promise.all([
+    const [plans, settings, pkg, cart, account, referral, order] = await Promise.all([
       getPlans(user.id),
       getSettings(),
       getLatestDesignPackage(user.id),
@@ -291,6 +292,7 @@ const handlers: Record<string, Handler> = {
       ),
       getAccountSummary(user.id),
       getReferralOffer(user.id),
+      shopOrderIfAny(user.email_verified_at ? user.email : null),
     ]);
 
     return {
@@ -305,6 +307,8 @@ const handlers: Record<string, Handler> = {
       nfcShippingPrice: settings.nfc_shipping_price,
       domainPriceSar: settings.custom_domain_price,
       demoPrices: !referral && demoPricesOn(),
+      // Bought in the shop with this email and not used yet: publishing asks for no payment.
+      prepaid: Boolean(order) && account?.kind !== 'nonprofit' && !account?.subscription?.startsAt,
       partnerOffer: referral ? { shopName: referral.shop_name } : null,
       cart: cart.rows[0] ?? null,
       account,

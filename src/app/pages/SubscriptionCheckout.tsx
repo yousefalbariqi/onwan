@@ -8,7 +8,7 @@ import { openGeidea } from '../lib/geideaPopup';
 import { ApiError, accountCall, type Account } from '../lib/api';
 import type { subscriptionCheckoutPolicy } from '../../../shared/subscriptionCheckout';
 
-type Quote = { checkout: ReturnType<typeof subscriptionCheckoutPolicy>; account: Account; demoPrices?: boolean; cart?: { cart_number: number; plan: string; total: number; design_price: number | null; nfc_quantity: number; custom_domain: string | null; discount_code?: string | null } | null };
+type Quote = { prepaid?: boolean; checkout: ReturnType<typeof subscriptionCheckoutPolicy>; account: Account; demoPrices?: boolean; cart?: { cart_number: number; plan: string; total: number; design_price: number | null; nfc_quantity: number; custom_domain: string | null; discount_code?: string | null } | null };
 export const checkoutMoney = (value: number) => `${value.toLocaleString('en', { maximumFractionDigits: 2 })} ريال`;
 
 export function startGeideaPopup(src: string, sessionId: string, orderId: string, go: (path: string) => void, fail: (m: string) => void, container?: string) {
@@ -68,7 +68,9 @@ export default function SubscriptionCheckout() {
   }, [isAuthenticated, attempt, setAccount]);
   const policy = quote?.checkout;
   const active = quote?.account.subscription?.status === 'active' && Boolean(quote.account.subscription.expiresAt && new Date(quote.account.subscription.expiresAt) > new Date());
-  const extras = Boolean(quote?.cart && (quote.cart.plan !== 'annual' || quote.cart.design_price !== null || quote.cart.nfc_quantity > 0 || quote.cart.custom_domain || quote.cart.discount_code || quote.cart.total !== policy?.total));
+  // Bought in store.onwan.link with this email: the year is paid, only the publishing is left.
+  const prepaid = Boolean(quote?.prepaid && !active);
+  const extras = !prepaid && Boolean(quote?.cart && (quote.cart.plan !== 'annual' || quote.cart.design_price !== null || quote.cart.nfc_quantity > 0 || quote.cart.custom_domain || quote.cart.discount_code || quote.cart.total !== policy?.total));
   const ready = Boolean(policy && policy.total !== null && !active && !extras && pageData.username);
   async function pay(chosen = method) {
     const viaGateway = Boolean(ready && policy?.paymentConfigured && policy.methods.some(item => item.id === chosen));
@@ -96,10 +98,10 @@ export default function SubscriptionCheckout() {
     finally { running.current = false; setBusy(false); }
   }
   async function redeem() {
-    if (!code || running.current) return;
+    if ((!code && !prepaid) || running.current) return;
     running.current = true; setBusy(true); setError('');
     try {
-      const result = await accountCall<{ account: Account }>('checkout.redeem', { code: code.code });
+      const result = await accountCall<{ account: Account }>('checkout.redeem', prepaid ? { shop: true } : { code: code!.code });
       setAccount(result.account);
       navigate('/payment/success?free=1');
     } catch (problem) { setError(problem instanceof Error ? problem.message : 'تعذر تفعيل الاشتراك.'); }
@@ -109,14 +111,14 @@ export default function SubscriptionCheckout() {
   const card = gateway[0];
   return <PaySheet title="فعّل صفحتك" onBack={() => navigate('/builder')} name={pageData.name} image={pageData.profileImage} username={pageData.username}
     loading={!policy} loadError={error} onRetry={() => setAttempt(value => value + 1)}
-    status={active ? { text: 'اشتراكك فعّال بالفعل.' } : extras ? { text: 'لديك سلة سابقة فيها خيارات إضافية.' } : quote?.demoPrices ? { text: 'السعر المعروض تجريبي.' } : undefined}
-    total={code ? 0 : policy?.total ?? null} was={code?.was} monthly={policy?.monthlyEquivalent} features={policy?.features}
-    extra={ready && !embedded ? <CodeBox applied={code?.code ?? null} disabled={busy} onApplied={(value, was) => setCode({ code: value, was })} onRemove={() => setCode(null)} /> : undefined}
-    foot={code ? 'بدون دفع، وتنشر صفحتك فورًا' : policy?.paymentConfigured ? undefined : 'الدفع الإلكتروني غير متاح حاليًا. حسابك وتصميمك محفوظان؛ حاول لاحقًا.'}>
+    status={active ? { text: 'اشتراكك فعّال بالفعل.' } : prepaid ? { text: 'بطاقتك مدفوعة من متجر عنوان ✓' } : extras ? { text: 'لديك سلة سابقة فيها خيارات إضافية.' } : quote?.demoPrices ? { text: 'السعر المعروض تجريبي.' } : undefined}
+    total={code || prepaid ? 0 : policy?.total ?? null} was={code?.was} monthly={policy?.monthlyEquivalent} features={policy?.features}
+    extra={ready && !embedded && !prepaid ? <CodeBox applied={code?.code ?? null} disabled={busy} onApplied={(value, was) => setCode({ code: value, was })} onRemove={() => setCode(null)} /> : undefined}
+    foot={code || prepaid ? 'بدون دفع، وتنشر صفحتك فورًا' : policy?.paymentConfigured ? undefined : 'الدفع الإلكتروني غير متاح حاليًا. حسابك وتصميمك محفوظان؛ حاول لاحقًا.'}>
     {embedded ? <div id="geidea-checkout" className="pay-sheet__gateway" />
       : active ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/builder">الانتقال إلى لوحة التحكم</Link>
       : extras ? <Link className="pay-sheet__btn pay-sheet__btn--primary" to="/plan-selection?extras=1">مراجعة السلة</Link>
-      : code ? <button type="button" className="pay-sheet__btn pay-sheet__btn--brand" disabled={!ready || busy} onClick={() => void redeem()}>{busy ? 'جارٍ نشر صفحتك…' : 'فعّل صفحتي مجانًا'}</button>
+      : code || prepaid ? <button type="button" className="pay-sheet__btn pay-sheet__btn--brand" disabled={!(prepaid ? pageData.username : ready) || busy} onClick={() => void redeem()}>{busy ? 'جارٍ نشر صفحتك…' : prepaid ? 'انشر صفحتي' : 'فعّل صفحتي مجانًا'}</button>
       : gateway.length && card ? <>
         <button type="button" className="pay-sheet__btn pay-sheet__btn--primary" disabled={!ready || busy} onClick={() => void pay(card.id)}>{busy ? 'جارٍ فتح صفحة الدفع…' : 'ادفع الآن'}</button>
         <p className="pay-sheet__methods">Apple Pay · مدى · فيزا · ماستركارد</p>

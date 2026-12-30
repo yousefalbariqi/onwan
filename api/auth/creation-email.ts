@@ -8,6 +8,7 @@ import { allowMethods, handleApiError, HttpError, readJsonBody, sendJson } from 
 import { assertNotLocked, clearFailures, recordFailure } from '../_lib/loginGuard.js';
 import { codeFailure, consumeCode, issueCode, OTP_RESEND_SECONDS, resendWaitSeconds } from '../_lib/otp.js';
 import { bindActivationCode, visitorKey } from '../_lib/activationCodes.js';
+import { openShopOrder, shopOrderIfAny, waitingShopOrder } from '../_lib/shopOrders.js';
 import { assertHuman } from '../_lib/turnstile.js';
 
 // The verified-mailbox result. Shared with the owner's test entry so its flow is the real one.
@@ -28,6 +29,19 @@ export default async function handler(req: any, res: any) {
       const draft = await requireCreationDraft(req);
       await bindActivationCode(body.activationCode, draft.email, visitorKey(req));
       sendJson(res, 200, { revision: Number(draft.revision), pageData: draft.page_json }); return;
+    }
+    // A buyer from store.onwan.link: the email was proved before the payment, so the order's
+    // own link opens the draft. An existing account never gets a session from it.
+    if (body.action === 'open-order') {
+      const order = await openShopOrder(body.orderId, body.key);
+      if ((await pool.query('select id from users where email=$1 limit 1', [order.email])).rowCount) { sendJson(res, 200, { existingAccount: true, email: order.email, paid: !order.used, used: order.used }); return; }
+      if (order.used) throw new HttpError(409, 'هذا الطلب مستخدم من قبل. راسلنا ونساعدك.', 'order_stopped');
+      sendJson(res, 200, { ...await openCreationDraft(order.email), paid: true, name: order.name }); return;
+    }
+    if (body.action === 'resume-order') {
+      const draft = await requireCreationDraft(req); const order = await waitingShopOrder(draft.email);
+      if (!order) throw new HttpError(409, 'ما لقينا بطاقة مدفوعة على هذا البريد.', 'order_none');
+      sendJson(res, 200, { revision: Number(draft.revision), pageData: draft.page_json, name: order.name }); return;
     }
     const email = normalizeEmail(body.email);
     if (!isValidEmailAddress(email)) throw new HttpError(400, 'أدخل بريدًا إلكترونيًا صحيحًا.');
@@ -83,9 +97,11 @@ export default async function handler(req: any, res: any) {
     await clearFailures('creation_email', email);
     // Only reveal the existing-account route after mailbox ownership is proven.
     const existing = await pool.query('select id from users where email=$1 limit 1', [email]);
-    if (existing.rowCount) { sendJson(res, 200, { existingAccount: true, email }); return; }
+    // Bought in the shop and came back by typing the email: the chat goes on with nothing to pay.
+    const order = await (body.shop === true ? waitingShopOrder : shopOrderIfAny)(email); const paid = order ? { paid: true, name: order.name } : {};
+    if (existing.rowCount) { sendJson(res, 200, { existingAccount: true, email, ...paid }); return; }
     if (body.activationCode) await bindActivationCode(body.activationCode, email, visitorKey(req));
-    sendJson(res, 200, await openCreationDraft(email, key));
+    sendJson(res, 200, { ...await openCreationDraft(email, key), ...paid });
   } catch (error) {
     if ((error as any)?.code === '42P01') handleApiError(res, new HttpError(503, 'خدمة حفظ البداية تحتاج تهيئة قاعدة البيانات قبل استخدامها.', 'creation_schema_required'));
     else handleApiError(res, error);

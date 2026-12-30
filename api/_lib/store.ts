@@ -1,7 +1,14 @@
 // store.onwan.link: Onwan's own shop (owner, 29 Dec 2026). A guest buys, Geidea takes the
-// payment, and every paid item gives one activation code for code.onwan.link.
+// payment, and a paid order gives one page for a year, held by the email the buyer proved
+// before paying (30 Dec 2026). The code behind it is never shown; codes are for Salla.
 // Needs database/phase54-store.sql.
 import crypto from 'node:crypto';
+import { isValidEmailAddress } from '../../shared/accountRules.js';
+import { normalizeEmail } from './account.js';
+import { createSessionToken, verifySessionToken } from './auth.js';
+import { assertNotLocked, clearFailures, recordFailure } from './loginGuard.js';
+import { codeFailure, consumeCode, issueCode, OTP_RESEND_SECONDS, resendWaitSeconds } from './otp.js';
+import { hadSubscription, sameKey, waitingShopOrder } from './shopOrders.js';
 import { makeActivationCodes, visitorKey } from './activationCodes.js';
 import { audit, requireText, type Handler } from './admin.js';
 import { alertOwner } from './alerts.js';
@@ -22,7 +29,7 @@ const MAX_ORDERS_PER_VISITOR = 12; // in fifteen minutes
 const DEMO = { 'nfc-card': 39, 'wallet-card': 39, shipping: 27, renewal: 39 } as const;
 
 const storeOrigin = () => getEnv('STORE_ORIGIN') || `https://store.${getEnv('ROOT_DOMAIN') || 'onwan.link'}`;
-const codeOrigin = () => `https://code.${getEnv('ROOT_DOMAIN') || 'onwan.link'}`;
+const designUrl = (id: string, key: string) => `https://${getEnv('ROOT_DOMAIN') || 'onwan.link'}/signup#order=${id}.${key}`;
 export const orderLabel = (number: unknown) => `ONW-${number}`;
 const missingTable = (error: unknown) => (error as { code?: string } | null)?.code === '42P01';
 
@@ -63,6 +70,36 @@ function readLines(value: unknown): StoreLine[] {
   return [...lines.values()];
 }
 
+// The email is proved before the payment, so it is never asked for again after it.
+const MAX_CODES_PER_VISITOR = 8; // in fifteen minutes; each address has its own daily limit too
+const checkoutEmail = (value: unknown) => {
+  const email = normalizeEmail(value as string);
+  if (!isValidEmailAddress(email)) throw new HttpError(400, 'اكتب بريدًا صحيحًا.', 'customer_invalid');
+  return email;
+};
+export async function sendStoreEmailCode(params: any, req: any) {
+  const email = checkoutEmail(params?.email); const visitor = visitorKey(req);
+  const wait = await resendWaitSeconds(email, 'store_checkout');
+  if (wait) return { retryAfter: wait };
+  await pool.query("insert into login_failures (scope, identifier) values ('store_email', $1)", [visitor]);
+  const recent = await pool.query("select count(*)::int as n from login_failures where scope = 'store_email' and identifier = $1 and failed_at > now() - interval '15 minutes'", [visitor]);
+  if (recent.rows[0].n > MAX_CODES_PER_VISITOR) throw new HttpError(429, 'محاولات كثيرة. جرّب بعد ربع ساعة.', 'too_many');
+  await issueCode(email, 'store_checkout', 'رمز تأكيد بريدك في متجر عنوان:');
+  return { retryAfter: OTP_RESEND_SECONDS };
+}
+// What this email already has is said only here, after the mailbox is proved.
+export async function verifyStoreEmail(params: any) {
+  const email = checkoutEmail(params?.email); const code = String(params?.code ?? '');
+  if (!/^\d{4}$/.test(code)) throw new HttpError(400, 'اكتب الرمز من 4 أرقام.', 'code_rejected');
+  await assertNotLocked('store_verify', email);
+  if (!await consumeCode(email, 'store_checkout', code)) { await recordFailure('store_verify', email); throw await codeFailure(email, 'store_checkout'); }
+  await clearFailures('store_verify', email);
+  const waiting = await waitingShopOrder(email);
+  if (waiting) return { state: 'paid', order: { id: waiting.id, key: waiting.key } };
+  if (await hadSubscription(email)) return { state: 'subscribed' };
+  return { state: 'ready', token: createSessionToken('store', email, 'store') };
+}
+
 export async function startStoreCheckout(params: any, req: any) {
   const lines = readLines(params?.lines);
   const shipping = needsShipping(lines);
@@ -76,6 +113,12 @@ export async function startStoreCheckout(params: any, req: any) {
   const totals = storeTotals(lines, catalog);
   if (!totals) throw new HttpError(409, 'أحد المنتجات غير متاح الآن. راجع السلة.', 'unavailable');
   if (params.expectedTotal !== totals.total) throw new HttpError(409, 'تغيّر السعر. راجع الإجمالي الجديد ثم اضغط الدفع.', 'price_changed');
+
+  const proof = verifySessionToken(typeof params.emailToken === 'string' ? params.emailToken : undefined);
+  if (proof?.kind !== 'store' || proof.email !== customer.email) throw new HttpError(403, 'أكّد بريدك قبل الدفع.', 'email_unverified');
+  // Another tab or device may have paid since the email was proved. Never charge twice for one page.
+  if (await waitingShopOrder(customer.email)) throw new HttpError(409, 'عندك بطاقة مدفوعة على هذا البريد. كمّل صفحتك منها.', 'already_paid');
+  if (await hadSubscription(customer.email)) throw new HttpError(409, 'بريدك عليه اشتراك من قبل. جدّده من حسابك، وما خصمنا منك شيء.', 'already_subscribed');
 
   const visitor = visitorKey(req);
   const recent = await pool.query("select count(*)::int as n from store_orders where visitor = $1 and created_at > now() - interval '15 minutes'", [visitor]);
@@ -116,16 +159,16 @@ export async function recordStoreResult(id: string, geideaOrderId: string) {
   }
 }
 
-// One code for each card, once, whichever of the callback, the page and the cron comes first.
+// One page for the order, once, tied to the buyer's email, whichever of the callback, the page and the cron comes first.
 export async function fulfillStoreOrder(id: string) {
   const client = await pool.connect(); let done: any;
   try {
     await client.query('begin');
     const order = (await client.query('select * from store_orders where id = $1 for update', [id])).rows[0];
     if (order?.paid_at && !order.fulfilled_at) {
-      const count = order.items.reduce((sum: number, item: { quantity: number }) => sum + item.quantity, 0);
-      const codes = await makeActivationCodes(client, count, `المتجر ${orderLabel(order.order_number)}`, { storeOrderId: id });
-      if (codes.length !== count) throw new Error('could not draw enough activation codes');
+      const codes = await makeActivationCodes(client, 1, `المتجر ${orderLabel(order.order_number)}`, { storeOrderId: id });
+      if (codes.length !== 1) throw new Error('could not draw an activation code');
+      await client.query('update activation_codes set email = $2, entered_at = now() where store_order_id = $1', [id, order.email]);
       if (order.environment === 'live') await recordPayment(client, { userId: null, kind: 'store', amount: Number(order.amount), reference: `GEIDEA:${order.geidea_order_id}`, label: `المتجر ${orderLabel(order.order_number)}`, recordedBy: 'geidea' });
       await client.query('update store_orders set fulfilled_at = now(), updated_at = now() where id = $1', [id]);
       done = order;
@@ -133,7 +176,7 @@ export async function fulfillStoreOrder(id: string) {
     await client.query('commit');
   } catch (error) {
     await client.query('rollback');
-    await alertOwner('store.fulfill', 'طلب مدفوع في المتجر لم تصدر رموزه (يُعاد كل دقيقة)', error);
+    await alertOwner('store.fulfill', 'طلب مدفوع في المتجر لم تُجهَّز صفحته (يُعاد كل دقيقة)', error);
     throw error;
   } finally { client.release(); }
   if (!done) return;
@@ -144,15 +187,13 @@ export async function fulfillStoreOrder(id: string) {
   ]);
 }
 
-const orderCodes = async (id: string) => (await pool.query('select code from activation_codes where store_order_id = $1 and revoked_at is null order by code', [id])).rows.map(row => formatActivationCode(row.code));
-
 async function emailStoreOrder(id: string, force = false) {
   const order = (await pool.query(`update store_orders set email_attempts = email_attempts + 1, updated_at = now()
     where id = $1 and fulfilled_at is not null and ($2 or (emailed_at is null and email_attempts < 5)) returning *`, [id, force])).rows[0];
   if (!order) return false;
   const sent = await sendStoreOrderEmail(order.email, {
-    number: orderLabel(order.order_number), name: order.customer_name, items: order.items, total: Number(order.amount).toLocaleString('en', { maximumFractionDigits: 2 }), codes: await orderCodes(id),
-    activationUrl: codeOrigin(), orderUrl: `${storeOrigin()}/order?id=${id}#${order.access_key}`, shipping: order.needs_shipping,
+    number: orderLabel(order.order_number), name: order.customer_name, items: order.items, total: Number(order.amount).toLocaleString('en', { maximumFractionDigits: 2 }),
+    designUrl: designUrl(id, order.access_key), orderUrl: `${storeOrigin()}/order?id=${id}#${order.access_key}`, shipping: order.needs_shipping,
   }, `store-order:${id}${force ? `:${order.email_attempts}` : ''}`);
   if (sent) await pool.query('update store_orders set emailed_at = now() where id = $1', [id]);
   return sent;
@@ -175,10 +216,10 @@ export async function storeOrderStatus(params: any) {
     number: orderLabel(order.order_number), test: order.environment === 'test',
     ...(order.status === 'failed' ? { reason: await failureReason(order.geidea_order_id) } : {}),
   };
-  const given = Buffer.from(String(params?.key ?? '')); const expected = Buffer.from(order.access_key);
-  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return { ...base, private: true };
+  if (!sameKey(params?.key, order.access_key)) return { ...base, private: true };
   return { ...base, private: false, items: order.items, subtotal: Number(order.subtotal), shipping: Number(order.shipping), total: Number(order.amount), email: order.email, emailed: Boolean(order.emailed_at),
-    needsShipping: order.needs_shipping, shippingStatus: order.shipping_status, tracking: order.tracking, codes: order.fulfilled_at ? await orderCodes(id) : [] };
+    needsShipping: order.needs_shipping, shippingStatus: order.shipping_status, tracking: order.tracking, 
+    activated: Boolean((await pool.query('select 1 from activation_codes where store_order_id = $1 and used_at is not null limit 1', [id])).rowCount) };
 }
 
 // Geidea's notice is only a hint about which order to ask it about.

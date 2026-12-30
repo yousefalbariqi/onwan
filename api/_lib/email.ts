@@ -73,23 +73,23 @@ export async function sendNoticeEmail(to: string, subject: string, lines: string
   }
 }
 
-// The shop's receipt: what was bought and the activation codes that came with it.
-export async function sendStoreOrderEmail(to: string, order: { number: string; name: string; items: { name: string; quantity: number }[]; total: string; codes: string[]; activationUrl: string; orderUrl: string; shipping: boolean }, idempotencyKey: string): Promise<boolean> {
-  const code = (value: string) => `<div dir="ltr" style="margin:8px 0;padding:14px;border-radius:12px;background:#F8F8F6;border:1px solid #C9C0B4;text-align:center;font-size:24px;font-weight:bold;letter-spacing:4px;">${escapeHtml(value)}</div>`;
+// The shop's receipt: what was bought, and the one button that opens the buyer's page.
+export async function sendStoreOrderEmail(to: string, order: { number: string; name: string; items: { name: string; quantity: number }[]; total: string; designUrl: string; orderUrl: string; shipping: boolean }, idempotencyKey: string): Promise<boolean> {
   try {
     const { error } = await getResend().emails.send({
-      from: getFromEmail(), to: [to], subject: `طلبك ${order.number} من متجر عنوان`,
+      from: getFromEmail(), to: [to], subject: `شكرًا لك، طلبك ${order.number} وصلنا`,
       html: `<div dir="rtl" style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111111;line-height:1.8;">
         <h2 style="margin:0 0 12px;">شكرًا ${escapeHtml(order.name)}، وصلنا طلبك</h2>
-        <p style="margin:0;">رقم الطلب: <b dir="ltr">${escapeHtml(order.number)}</b></p>
-        ${order.items.map(item => `<p style="margin:0;">${escapeHtml(item.name)} × ${item.quantity}</p>`).join('')}
-        <p style="margin:0 0 20px;">المدفوع: <b>${escapeHtml(order.total)} ريال</b></p>
-        <h3 style="margin:0;">${order.codes.length > 1 ? 'رموز التفعيل، رمز لكل بطاقة' : 'رمز التفعيل'}</h3>
-        ${order.codes.map(code).join('')}
-        <p>كل رمز يفعّل صفحة عنوان لمدة سنة، ويعمل مرة واحدة. لا تشاركه إلا مع صاحب البطاقة.</p>
-        <p><a href="${escapeHtml(order.activationUrl)}" style="display:inline-block;padding:14px 28px;border-radius:12px;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;">فعّل صفحتك</a></p>
-        ${order.shipping ? '<p><b>بطاقتك تنتظر تفعيل صفحتك.</b> فعّلها بالرمز، وبعدها نربط البطاقة بها ونشحنها لك.</p>' : ''}
-        <p><a href="${escapeHtml(order.orderUrl)}" style="color:#C2410C;">متابعة الطلب</a></p>
+        <p style="margin:0;">باقي تصمّم صفحتك. أسئلة بسيطة، وتنطلق.</p>
+        <p style="margin:20px 0;"><a href="${escapeHtml(order.designUrl)}" style="display:inline-block;padding:14px 28px;border-radius:12px;background:#111111;color:#ffffff;text-decoration:none;font-weight:bold;">كمّل صفحتك</a></p>
+        <p style="margin:0 0 20px;color:#5A554E;">تقدر توقف وترجع من نفس الزر، ومن أي جهاز. الرابط خاص فيك، فلا ترسله لأحد.</p>
+        ${order.shipping ? '<p><b>بطاقتك تنتظر صفحتك.</b> بعد ما تنشرها نربط البطاقة بها ونشحنها لك.</p>' : ''}
+        <div style="padding:14px 18px;border-radius:12px;background:#F8F8F6;border:1px solid #C9C0B4;">
+          <p style="margin:0;">رقم الطلب: <b dir="ltr">${escapeHtml(order.number)}</b></p>
+          ${order.items.map(item => `<p style="margin:0;">${escapeHtml(item.name)}${item.quantity > 1 ? ` × ${item.quantity}` : ''}</p>`).join('')}
+          <p style="margin:0;">المدفوع: <b>${escapeHtml(order.total)} ريال</b></p>
+        </div>
+        <p><a href="${escapeHtml(order.orderUrl)}" style="color:#C2410C;">تفاصيل الطلب</a></p>
       </div>`,
     }, { idempotencyKey });
     if (error) console.error('Failed to send store order email:', error.message);

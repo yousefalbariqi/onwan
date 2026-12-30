@@ -21,10 +21,19 @@ async function json<T>(url: string, options: RequestInit): Promise<T> {
 export function sendCreationCode(email: string) {
   return json<{ message: string; retryAfter: number }>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', email, turnstileToken: takeTurnstileToken() }) });
 }
-export function verifyCreationCode(email: string, code: string, clientKey?: string, activationCode?: string) {
-  return json<CreationSession & { existingAccount?: boolean; pageData?: PageData | null }>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', email, code, clientKey, activationCode }) });
+export function verifyCreationCode(email: string, code: string, clientKey?: string, activationCode?: string, shop?: boolean) {
+  return json<CreationSession & ShopResult>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'verify', email, code, clientKey, activationCode, shop }) });
 }
-// A shop buyer back on the same device: ties the code to this draft and brings the page back.
+// `paid`: this proved email holds a paid order from store.onwan.link with no page yet.
+type ShopResult = { existingAccount?: boolean; pageData?: PageData | null; paid?: boolean; used?: boolean; name?: string };
+// From the shop's order page or its email: that email was proved before the payment.
+export function openShopOrder(orderId: string, key: string) {
+  return json<CreationSession & ShopResult>('/api/auth/creation-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'open-order', orderId, key }) });
+}
+export function resumeShopOrder(session: CreationSession) {
+  return json<{ revision: number; pageData: PageData | null; name: string }>('/api/auth/creation-email', { method: 'POST', headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'resume-order' }) });
+}
+// A Salla buyer back on the same device: ties the code to this draft and brings the page back.
 export function bindCreationCode(session: CreationSession, activationCode: string) {
   return json<{ revision: number; pageData: PageData | null }>('/api/auth/creation-email', { method: 'POST', headers: { Authorization: `Bearer ${session.token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'bind-code', activationCode }) });
 }
