@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { ROOT_DOMAIN } from '../lib/site';
+import { followUpText, isFollowUp } from '../../../shared/store';
 import { adminCall } from './adminApi';
 import { Actions, Section, SectionHeader } from './DataView';
 import {
@@ -12,6 +13,7 @@ import {
   REQUEST_TYPES,
   REVIEW_STATUS,
   Tabs,
+  WhatsApp,
   formatDate,
   inputClass,
   useAction,
@@ -171,15 +173,18 @@ function RequestRow({ request, onOpen, onSaved }: { request: any; onOpen: OpenCu
   const [dueAt, setDueAt] = useState<string>(request.due_at ? request.due_at.slice(0, 10) : '');
   const [notes, setNotes] = useState<string>(request.internal_notes ?? '');
   const action = useAction(onSaved);
+  const followUp = isFollowUp(request.message);
+  // Five days in, the question is no longer «did the card arrive» but «how is it going».
+  const stage = Date.now() - new Date(request.created_at).getTime() > 5 * 86_400_000 ? 'later' : 'delivered';
 
   return (
     <li className="rounded-xl border border-gray-200 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge tone={request.status === 'completed' ? 'green' : request.status === 'stalled' ? 'red' : 'amber'}>
             {REQUEST_STATUS[request.status]}
           </Badge>
-          <span className="font-bold">{REQUEST_TYPES[request.type] ?? request.type}</span>
+          <span className="font-bold">{followUp ? 'متابعة مشترٍ' : REQUEST_TYPES[request.type] ?? request.type}</span>
           <CustomerLink userId={request.user_id} username={request.username} onOpen={onOpen} />
         </div>
         <span className="text-xs text-gray-500">{formatDate(request.created_at, true)}</span>
@@ -189,6 +194,12 @@ function RequestRow({ request, onOpen, onSaved }: { request: any; onOpen: OpenCu
       <div className="mt-1 text-xs text-gray-500" dir="ltr">
         {[request.email, request.phone].filter(Boolean).join(' · ')}
       </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <WhatsApp phone={request.phone} text={followUp ? followUpText(stage, request.display_name) : undefined} />
+        {followUp && <Button onClick={() => onOpen(request.user_id)}>ملف العميل وتعديل صفحته</Button>}
+        {request.due_at && request.status !== 'completed' && <span className="text-xs font-semibold text-gray-600">الموعد {formatDate(request.due_at)}</span>}
+      </div>
+      {request.internal_notes && <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{request.internal_notes}</p>}
 
       <Actions label="تحديث الطلب"><div className="mt-3 grid gap-2 sm:grid-cols-[140px_160px_minmax(0,1fr)_auto]">
         <select value={status} onChange={(e) => setStatus(e.target.value)} className={inputClass}>
@@ -196,7 +207,7 @@ function RequestRow({ request, onOpen, onSaved }: { request: any; onOpen: OpenCu
             <option key={id} value={id}>{label}</option>
           ))}
         </select>
-        <input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} className={inputClass} title="الموعد المستهدف" />
+        <input type="date" value={dueAt} onChange={(e) => { setDueAt(e.target.value); if (status === 'stalled' && new Date(e.target.value) > new Date()) setStatus('in_progress'); }} className={inputClass} title="الموعد المستهدف" aria-label="الموعد المستهدف" />
         <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ملاحظات داخلية" className={inputClass} />
         <Button
           tone="primary"

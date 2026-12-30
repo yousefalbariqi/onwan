@@ -35,6 +35,24 @@ export async function hadSubscription(email: string) {
     or exists(select 1 from geidea_orders where user_id = u.id and status in ('paid','publication_failed')))`, [email])).rowCount);
 }
 
+// A shop buyer's account has no phone of its own; the number is on the order. For the admin's
+// screens only, and never a reason for them to fail.
+export async function shopPhones(userIds: (string | null)[]): Promise<Record<string, string>> {
+  const ids = userIds.filter(Boolean);
+  if (!ids.length) return {};
+  try {
+    const rows = (await pool.query(`select distinct on (a.user_id) a.user_id as id, o.phone from activation_codes a join store_orders o on o.id = a.store_order_id
+      where a.user_id = any($1::uuid[]) and a.used_at is not null order by a.user_id, o.paid_at desc`, [ids])).rows;
+    return Object.fromEntries(rows.map(row => [row.id, row.phone]));
+  } catch (error) { console.error('[shop] phones skipped', (error as { code?: string } | null)?.code ?? 'internal'); return {}; }
+}
+export async function shopUsersByPhone(typed: string): Promise<string[]> {
+  const digits = typed.replace(/[\s+-]/g, '').replace(/^(00966|966|0)/, '');
+  if (!/^\d{4,}$/.test(digits)) return [];
+  try { return (await pool.query('select a.user_id as id from activation_codes a join store_orders o on o.id = a.store_order_id where a.user_id is not null and o.phone like $1 limit 50', [`%${digits}%`])).rows.map(row => row.id); }
+  catch (error) { console.error('[shop] phone search skipped', (error as { code?: string } | null)?.code ?? 'internal'); return []; }
+}
+
 export async function shopYearUsed(userId: string) {
   try { return Boolean((await pool.query('select 1 from activation_codes where user_id = $1 and used_at is not null and store_order_id is not null limit 1', [userId])).rowCount); }
   catch (error) { if (noShop(error)) return false; throw error; }

@@ -6,11 +6,11 @@ const { build } = require('esbuild');
 process.env.SESSION_SECRET = 'local-test-only';
 const ID = '11111111-2222-4333-8444-555555555555', KEY = 'k'.repeat(24), EMAIL = 'buyer@example.com';
 const world = {}; let app;
-const reset = (change = {}) => Object.assign(world, { order: null, account: false, subscribed: false, otp: true, issued: [], sends: 1, sql: [] }, change);
+const reset = (change = {}) => Object.assign(world, { order: null, account: false, subscribed: false, otp: true, issued: [], sends: 1, sql: [], shop: null, answer: null }, change);
 const paid = (change = {}) => ({ id: ID, key: KEY, access_key: KEY, code: 'ABC234', name: 'خالد', email: EMAIL, paid_at: new Date(), fulfilled_at: new Date(), used_at: null, revoked_at: null, ...change });
 const some = value => ({ rows: value ? [value] : [], rowCount: value ? 1 : 0 });
 async function query(sql, values = []) {
-  world.sql.push(sql);
+  world.sql.push(sql); if (world.answer) { const given = world.answer(sql, values); if (given) return given; }
   if (/as key, a\.code/.test(sql)) return some(world.order && !world.order.used_at && !world.order.revoked_at && values[0] === world.order.email && world.order);
   if (/select \* from store_orders where id/.test(sql)) return some(world.shop);
   if (/status = 'open' and session_id is not null/.test(sql)) return some(world.shop && { id: ID });
@@ -30,8 +30,8 @@ const fakes = {
 };
 before(async () => {
   world.pool = { query, connect: async () => ({ query, release() {} }) }; globalThis.__world = world; reset();
-  const { outputFiles } = await build({ stdin: { contents: `export { sendStoreEmailCode, verifyStoreEmail, storeOrderStatus, startStoreCheckout } from './api/_lib/store.ts'; export { createSessionToken, verifySessionToken } from './api/_lib/auth.ts';
-      export { redeemFreeCode } from './api/_lib/freeCode.ts'; export { sendStoreOrderEmail } from './api/_lib/email.ts'; export { default as creationEmail } from './api/auth/creation-email.ts';`, resolveDir: process.cwd(), loader: 'ts' },
+  const { outputFiles } = await build({ stdin: { contents: `export { sendStoreEmailCode, verifyStoreEmail, storeOrderStatus, startStoreCheckout, retryStoreOrders } from './api/_lib/store.ts'; export { createSessionToken, verifySessionToken } from './api/_lib/auth.ts';
+      export { redeemFreeCode } from './api/_lib/freeCode.ts'; export { sendStoreOrderEmail, sendAdminEmail } from './api/_lib/email.ts'; export { followUpText, whatsappLink, isFollowUp } from './shared/store.ts'; export { shopPhones, shopUsersByPhone } from './api/_lib/shopOrders.ts'; export { default as creationEmail } from './api/auth/creation-email.ts';`, resolveDir: process.cwd(), loader: 'ts' },
     bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error', external: ['pg', 'cloudflare:sockets', 'pg-native'],
     plugins: [{ name: 'fakes', setup(b) { b.onLoad({ filter: /api\/_lib\/(db|otp)\.ts$/ }, args => ({ contents: fakes[/(\w+)\.ts$/.exec(args.path)[1]], loader: 'ts', resolveDir: `${process.cwd()}/api/_lib` })); } }] });
   const module = { exports: {} }; new Function('require', 'module', 'exports', outputFiles[0].text)(require, module, module.exports); app = module.exports;
@@ -114,4 +114,28 @@ test('paying again after an unclear attempt asks about the first one, and never 
     await assert.rejects(app.startStoreCheckout({ lines: [{ id: 'wallet-card', quantity: 1 }], customer: { name: 'خالد العتيبي', phone: '0555555555', email: EMAIL }, emailToken: token, expectedTotal: 1 }, { headers: {} }), error => error.code === 'already_paid');
     assert.ok(!asked.some(url => /session/.test(url)), 'no second payment page is opened');
   });
+});
+
+test('a new order reaches the owner with the buyer, WhatsApp and the order', async () => {
+  const mails = []; const real = globalThis.fetch;
+  Object.assign(process.env, { GEIDEA_PUBLIC_KEY: 'k', GEIDEA_API_PASSWORD: 'p', RESEND_API_KEY: 're_local_test', ADMIN_EMAIL: 'owner@example.com' });
+  reset({ shop: { ...open(), environment: 'test', customer_name: 'خالد <العتيبي>', phone: '966555555555', email: EMAIL, items: [{ name: 'بطاقة عنوان الرقمية', quantity: 1 }] } });
+  world.answer = sql => /insert into activation_codes/.test(sql) ? { rows: [{ code: 'ABC234' }], rowCount: 1 } : null;
+  globalThis.fetch = async (url, init) => {
+    if (/resend/.test(url)) { mails.push(JSON.parse(init.body)); return Response.json({ id: 'x' }); }
+    const one = { orderId: GEIDEA, merchantReferenceId: ID, amount: 1, currency: 'SAR', status: 'Success', detailedStatus: 'Paid' }; return Response.json(/MerchantReferenceId=/.test(url) ? { orders: [one] } : { order: one });
+  };
+  try { await app.storeOrderStatus({ id: ID, key: KEY }); } finally { globalThis.fetch = real; for (const name of ['GEIDEA_PUBLIC_KEY', 'GEIDEA_API_PASSWORD', 'ADMIN_EMAIL']) delete process.env[name]; }
+  const mail = mails.find(item => item.to[0] === 'owner@example.com' || item.to === 'owner@example.com');
+  assert.match(mail.html, /\+966555555555/); assert.match(mail.html, /https:\/\/wa\.me\/966555555555\?text=/); assert.ok(mail.html.includes(`section=store&amp;order=${ID}`)); assert.ok(!mail.html.includes('<العتيبي>'));
+});
+test('a live page opens one follow-up, and a fault there never holds back a paid order', async () => {
+  reset(); await app.retryStoreOrders(); const asked = world.sql.find(sql => /insert into support_requests/.test(sql)); assert.match(asked, /not exists/); assert.match(asked, /used_at > now\(\)/);
+  reset(); world.answer = sql => { if (/support_requests/.test(sql)) throw Object.assign(new Error('x'), { code: '23514' }); }; await app.retryStoreOrders();
+  assert.ok(world.sql.some(sql => /paid_at is not null and fulfilled_at is null/.test(sql)));
+});
+test('the buyer phone comes from the order, and a missing shop table changes nothing', async () => {
+  reset(); world.answer = sql => /o\.phone from/.test(sql) ? { rows: [{ id: 'u1', phone: '966555555555' }] } : null; assert.deepEqual(await app.shopPhones(['u1', null]), { u1: '966555555555' });
+  world.answer = () => { throw Object.assign(new Error('x'), { code: '42P01' }); }; assert.deepEqual(await app.shopPhones(['u1']), {}); assert.deepEqual(await app.shopUsersByPhone('0555555555'), []);
+  assert.equal(app.whatsappLink('0555555555'), 'https://wa.me/966555555555'); assert.equal(app.whatsappLink(null), null); assert.ok(app.isFollowUp('شراء من المتجر ONW-1001')); assert.match(app.followUpText('delivered', 'خالد العتيبي'), /^هلا خالد،/);
 });

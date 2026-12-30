@@ -44,6 +44,23 @@ export function saudiMobile(value: unknown) {
   return /^5\d{8}$/.test(digits) ? `966${digits}` : null;
 }
 
+// After-sale follow-up (owner, 30 Dec 2026). A buyer's follow-up is an ordinary request in the
+// admin's «الطلبات»; it is known by how its text starts, so it needs no new table or type.
+export const FOLLOW_UP = 'شراء من المتجر';
+export const isFollowUp = (message: unknown) => String(message ?? '').startsWith(FOLLOW_UP);
+export type FollowStage = 'setup' | 'delivered' | 'later';
+// WhatsApp opens with the text ready; a person reads it and presses send.
+export function followUpText(stage: FollowStage, name?: string | null) {
+  const hello = `هلا ${String(name ?? '').trim().split(/\s+/)[0] || 'والله'}، معك فريق عنوان 👋`;
+  if (stage === 'setup') return `${hello}\nوصلنا طلبك، شكرًا لك. تبي نساعدك تجهّز صفحتك؟`;
+  if (stage === 'delivered') return `${hello}\nصفحتك انتشرت ✓ ضفت البطاقة لمحفظة جوالك؟ وتبي نعدّل لك شي في الصفحة؟`;
+  return `${hello}\nكيف تجربتك مع بطاقتك إلى الآن؟ يهمنا رأيك.`;
+}
+export function whatsappLink(phone: unknown, text?: string) {
+  const digits = saudiMobile(phone) ?? String(phone ?? '').replace(/\D/g, '');
+  return digits ? `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ''}` : null;
+}
+
 export type StoreCustomer = { name: string; phone: string; email: string; city: string; district: string; address: string; note: string };
 export type StoreErrors = Partial<Record<keyof StoreCustomer, string>>;
 export function checkCustomer(customer: StoreCustomer, shipping: boolean): StoreErrors {

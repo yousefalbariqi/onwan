@@ -20,7 +20,7 @@ import { HttpError } from './http.js';
 import { getEnv, requestRuntime } from './runtime.js';
 import { recordPayment } from './services.js';
 import { formatActivationCode } from '../../shared/activationCode.js';
-import { checkCustomer, MAX_QUANTITY, needsShipping, saudiMobile, STORE_PRODUCTS, storeProduct, storeTotals, type StoreCatalog, type StoreCustomer, type StoreLine } from '../../shared/store.js';
+import { checkCustomer, FOLLOW_UP, followUpText, whatsappLink, MAX_QUANTITY, needsShipping, saudiMobile, STORE_PRODUCTS, storeProduct, storeTotals, type StoreCatalog, type StoreCustomer, type StoreLine } from '../../shared/store.js';
 
 const SHIPPING_KEY = 'store_shipping_price';
 const RENEWAL_KEY = 'store_renewal_price';
@@ -196,7 +196,11 @@ export async function fulfillStoreOrder(id: string) {
   await emailStoreOrder(id);
   await sendAdminEmail(`طلب جديد ${orderLabel(done.order_number)}${done.environment === 'test' ? ' (تجريبي)' : ''}`, [
     ...done.items.map((item: { name: string; quantity: number }) => `${item.name} × ${item.quantity}`), `الإجمالي: ${Number(done.amount)} ريال`,
-    done.needs_shipping ? `الشحن إلى: ${done.city}` : 'بدون شحن', 'التفاصيل في الإدارة: «المتجر».',
+    done.needs_shipping ? `الشحن إلى: ${done.city}` : 'بدون شحن',
+    `العميل: ${done.customer_name}`, `الجوال: +${done.phone}`, `البريد: ${done.email}`,
+  ], [
+    { label: 'راسله على واتساب', url: whatsappLink(done.phone, followUpText('setup', done.customer_name))! },
+    { label: 'افتح الطلب', url: `https://admin.${getEnv('ROOT_DOMAIN') || 'onwan.link'}/?section=store&order=${id}` },
   ]);
 }
 
@@ -247,8 +251,20 @@ export async function handleStoreCallback(body: any) {
   if (runtime?.defer) runtime.defer(run); else await run();
 }
 
+// A buyer whose page went live gets one follow-up in the admin's «الطلبات», due the next day.
+// The order's number in the text is what keeps it to one, however often this runs.
+async function openFollowUps() {
+  await pool.query(`insert into support_requests (user_id, type, message, due_at)
+    select a.user_id, 'message', $1::text || ' ONW-' || o.order_number || E'\\n' || o.customer_name || E'\\nنشر صفحته. تأكد إن البطاقة في محفظته، واسأله إذا يبي تعديل.', now() + interval '1 day'
+    from activation_codes a join store_orders o on o.id = a.store_order_id
+    where a.user_id is not null and a.revoked_at is null and a.used_at > now() - interval '30 days' and o.environment = 'live'
+      and not exists (select 1 from support_requests r where r.user_id = a.user_id and r.message like $1::text || ' ONW-' || o.order_number || E'\\n%')`, [FOLLOW_UP]);
+}
+
 // Every minute: finish what a closed window or a lost notice left behind.
 export async function retryStoreOrders() {
+  // On its own: a fault here must never hold back a paid order.
+  await openFollowUps().catch(error => { if (!missingTable(error)) console.error('[store] follow-up', (error as { code?: string })?.code ?? 'internal'); });
   try {
     for (const row of (await pool.query('select id from store_orders where paid_at is not null and fulfilled_at is null order by updated_at limit 10')).rows) await fulfillStoreOrder(row.id).catch(() => undefined);
     for (const row of (await pool.query("select id from store_orders where fulfilled_at is not null and emailed_at is null and email_attempts < 5 and updated_at < now() - interval '2 minutes' order by updated_at limit 5")).rows) await emailStoreOrder(row.id);
@@ -280,14 +296,14 @@ export const storeAdminHandlers: Record<string, Handler> = {
           pool.query(`select id, order_number as "number", environment, status, customer_name as "name", phone, email, city, district, address, note, items, amount::float as total, shipping::float,
               needs_shipping as "needsShipping", shipping_status as "shippingStatus", tracking, geidea_order_id as "geideaId", paid_at as "paidAt", fulfilled_at as "fulfilledAt", emailed_at as "emailedAt", created_at as "createdAt"
             from store_orders order by created_at desc limit 500`),
-          pool.query(`select a.store_order_id as "orderId", a.code, a.used_at as "usedAt", a.revoked_at as "revokedAt", cn.username
+          pool.query(`select a.store_order_id as "orderId", a.code, a.used_at as "usedAt", a.revoked_at as "revokedAt", a.user_id as "userId", cn.username
             from activation_codes a left join customer_names cn on cn.user_id = a.user_id where a.store_order_id is not null order by a.code`),
         ]);
         const active = (await pool.query('select id, is_active from store_products')).rows;
         return { ready: true, paymentReady: geideaConfig() !== null, environment: geideaConfig()?.environment ?? null, catalog: { ...catalog, products: catalog.products.map(product => ({ ...product, active: active.find(row => row.id === product.id)?.is_active ?? false })) },
           orders: orders.rows.map(row => ({ ...row, number: orderLabel(row.number),
             // Codes are worth money: only the manager sees them whole.
-            codes: codes.rows.filter(code => code.orderId === row.id).map(code => ({ code: staff.role === 'manager' ? formatActivationCode(code.code) : '•••-•••', used: Boolean(code.usedAt), revoked: Boolean(code.revokedAt), username: code.username })) })) };
+            codes: codes.rows.filter(code => code.orderId === row.id).map(code => ({ code: staff.role === 'manager' ? formatActivationCode(code.code) : '•••-•••', used: Boolean(code.usedAt), revoked: Boolean(code.revokedAt), userId: code.userId, username: code.username })) })) };
       } catch (error) { if (missingTable(error) || (error as any)?.code === '42703') return { ready: false }; throw error; }
     },
   },

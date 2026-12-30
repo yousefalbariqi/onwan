@@ -100,7 +100,7 @@ export async function sendStoreOrderEmail(to: string, order: { number: string; n
 // Copy of reports/requests to the administration mailbox (PUB-03, REQ-01).
 // The record is already saved in the database, so a missing mailbox or a
 // failed send must not fail the visitor's request.
-export async function sendAdminEmail(subject: string, lines: string[]): Promise<void> {
+export async function sendAdminEmail(subject: string, lines: string[], links: { label: string; url: string }[] = []): Promise<void> {
   const to = getEnv('ADMIN_EMAIL');
 
   if (!to) {
@@ -115,6 +115,8 @@ export async function sendAdminEmail(subject: string, lines: string[]): Promise<
       subject,
       html: `<div dir="rtl" style="font-family: Arial, sans-serif;">${lines
         .map((line) => `<p>${escapeHtml(line)}</p>`)
+        .join('')}${links
+        .map(({ label, url }) => `<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#111111;color:#ffffff;font-weight:bold;text-decoration:none;">${escapeHtml(label)}</a></p>`)
         .join('')}</div>`,
     });
 

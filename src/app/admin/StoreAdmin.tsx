@@ -1,26 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
 import { STORE_HOST } from '../lib/site';
-import type { StoreProductId } from '../../../shared/store';
+import { followUpText, type StoreProductId } from '../../../shared/store';
 import { adminCall } from './adminApi';
 import { DataTable, SectionHeader, StatCards, type Column } from './DataView';
-import { Badge, Button, Card, ErrorNote, Field, formatDate, inputClass, useAction, useLoad } from './ui';
+import { Badge, Button, Card, ErrorNote, Field, WhatsApp, formatDate, inputClass, useAction, useLoad } from './ui';
 
 // store.onwan.link (phase54): prices, orders, delivery.
 type Order = {
   id: string; number: string; environment: 'test' | 'live'; status: 'open' | 'paid' | 'failed'; name: string; phone: string; email: string; city: string | null; district: string | null; address: string | null; note: string | null;
   items: { id: string; name: string; quantity: number }[]; total: number; shipping: number; needsShipping: boolean; shippingStatus: 'none' | 'preparing' | 'shipped' | 'delivered'; tracking: string | null;
-  geideaId: string | null; paidAt: string | null; emailedAt: string | null; createdAt: string; codes: { code: string; used: boolean; revoked: boolean; username: string | null }[];
+  geideaId: string | null; paidAt: string | null; emailedAt: string | null; createdAt: string; codes: { code: string; used: boolean; revoked: boolean; userId: string | null; username: string | null }[];
 };
 type Product = { id: StoreProductId; name: string; price: number | null; active: boolean };
 type Data = { ready: boolean; paymentReady: boolean; environment: 'test' | 'live' | null; catalog: { shippingPrice: number | null; renewalPrice: number | null; products: Product[] }; orders: Order[] };
 
 const SHIPPING = { none: 'بدون شحن', preparing: 'بانتظار الشحن', shipped: 'مشحون', delivered: 'وصل' };
-type Filter = 'paid' | 'ship' | 'open' | 'all';
-const matches = (order: Order, filter: Filter) => filter === 'all' || (filter === 'ship' ? order.shippingStatus === 'preparing' : filter === 'paid' ? order.status === 'paid' : order.status !== 'paid');
+type Filter = 'paid' | 'setup' | 'ship' | 'open' | 'all';
+// Paid, but the page is not made yet: the buyer may need a hand.
+const inSetup = (order: Order) => order.status === 'paid' && order.codes.some(code => !code.used && !code.revoked);
+const matches = (order: Order, filter: Filter) => filter === 'all' || (filter === 'setup' ? inSetup(order) : filter === 'ship' ? order.shippingStatus === 'preparing' : filter === 'paid' ? order.status === 'paid' : order.status !== 'paid');
 const money = (value: number) => `${value.toLocaleString('en', { maximumFractionDigits: 2 })} ريال`;
 function state(order: Order) {
   if (order.status !== 'paid') return <Badge tone={order.status === 'failed' ? 'red' : 'gray'}>{order.status === 'failed' ? 'فشل الدفع' : 'لم يُدفع'}</Badge>;
-  return <span className="inline-flex flex-wrap gap-1"><Badge tone={order.shippingStatus === 'preparing' ? 'amber' : 'green'}>{order.needsShipping ? SHIPPING[order.shippingStatus] : 'مدفوع'}</Badge>{order.environment === 'test' && <Badge tone="red">تجريبي</Badge>}</span>;
+  return <span className="inline-flex flex-wrap gap-1"><Badge tone={order.shippingStatus === 'preparing' ? 'amber' : 'green'}>{order.needsShipping ? SHIPPING[order.shippingStatus] : 'مدفوع'}</Badge>{inSetup(order) && <Badge tone="amber">ما كمّل صفحته</Badge>}{order.environment === 'test' && <Badge tone="red">تجريبي</Badge>}</span>;
 }
 
 function ProductPrice({ product, onDone }: { product: Product; onDone: () => unknown }) {
@@ -42,7 +44,8 @@ function FeePrice({ action, label, min, value, onDone }: { action: 'store.setShi
   </form>;
 }
 
-function OrderDetail({ order, onBack, onDone }: { order: Order; onBack: () => void; onDone: () => unknown }) {
+function OrderDetail({ order, onBack, onDone, onOpenCustomer }: { order: Order; onBack: () => void; onDone: () => unknown; onOpenCustomer: (userId: string) => void }) {
+  const userId = order.codes.find(code => code.used && code.userId)?.userId;
   const [status, setStatus] = useState(order.shippingStatus); const [tracking, setTracking] = useState(order.tracking ?? '');
   const [sent, setSent] = useState(false);
   const ship = useAction(onDone); const mail = useAction(onDone);
@@ -55,6 +58,10 @@ function OrderDetail({ order, onBack, onDone }: { order: Order; onBack: () => vo
         {row('المنتجات', order.items.map(item => <span key={item.id} className="block">{item.name} × {item.quantity}</span>))}{row('الإجمالي', `${money(order.total)}${order.shipping ? `، منها شحن ${money(order.shipping)}` : ''}`)}{row('دُفع', order.paidAt && formatDate(order.paidAt, true))}
         {row('عنوان الشحن', order.needsShipping && `${order.city}، ${order.district}، ${order.address}`)}{row('ملاحظة', order.note)}{row('رقم Geidea', order.geideaId && <bdi className="break-all text-xs">{order.geideaId}</bdi>)}
       </dl>
+      {order.status === 'paid' && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
+        <WhatsApp phone={order.phone} text={followUpText(inSetup(order) ? 'setup' : 'delivered', order.name)}>راسله على واتساب</WhatsApp>
+        {userId ? <Button onClick={() => onOpenCustomer(userId)}>ملف العميل وتعديل صفحته</Button> : <span className="text-sm text-gray-600">ينفتح ملفه هنا بعد ما ينشر صفحته.</span>}
+      </div>}
     </Card>
     {order.status === 'paid' && <Card title="رموز التفعيل" actions={<Button disabled={mail.busy} onClick={() => void mail.run(() => adminCall('store.resend', { id: order.id, number: order.number })).then(setSent)}>{mail.busy ? 'نرسل…' : sent ? 'أُرسل البريد' : 'أعد إرسال البريد'}</Button>}>
       <ul className="space-y-2">{order.codes.map((code, index) => <li key={index} className="flex flex-wrap items-center gap-3"><b dir="ltr" className="font-mono text-lg tracking-wider">{code.code}</b><Badge tone={code.used ? 'green' : code.revoked ? 'red' : 'gray'}>{code.used ? 'مفعّل' : code.revoked ? 'ملغى' : 'لم يُستخدم'}</Badge>
@@ -71,14 +78,14 @@ function OrderDetail({ order, onBack, onDone }: { order: Order; onBack: () => vo
   </div>;
 }
 
-export function StoreAdmin({ isManager }: { isManager: boolean }) {
+export function StoreAdmin({ isManager, firstOrder, onOpenCustomer }: { isManager: boolean; firstOrder: string | null; onOpenCustomer: (userId: string) => void }) {
   const load = useCallback(() => adminCall<Data>('store.get'), []);
   const { data, error, loading, reload } = useLoad(load);
-  const [filter, setFilter] = useState<Filter>('paid'); const [open, setOpen] = useState<string | null>(null);
+  const [filter, setFilter] = useState<Filter>('paid'); const [open, setOpen] = useState<string | null>(firstOrder);
   useEffect(() => { if (open) window.scrollTo(0, 0); }, [open]);
   if (data && !data.ready) return <section><SectionHeader title="المتجر" /><ErrorNote message="المتجر يحتاج تهيئة قاعدة البيانات أولًا (phase54)." /></section>;
   const orders = data?.orders; const order = orders?.find(item => item.id === open);
-  if (order) return <OrderDetail key={order.id} order={order} onBack={() => setOpen(null)} onDone={reload} />;
+  if (order) return <OrderDetail key={order.id} order={order} onBack={() => setOpen(null)} onDone={reload} onOpenCustomer={onOpenCustomer} />;
   const count = (id: Filter) => orders?.filter(item => matches(item, id)).length;
   const stat = (id: Filter, label: string, tone?: 'green' | 'amber') => ({ label, tone, value: count(id), active: filter === id, onClick: () => setFilter(id) });
   const columns: Column<Order>[] = [
@@ -95,7 +102,7 @@ export function StoreAdmin({ isManager }: { isManager: boolean }) {
     {data?.environment === 'test' && <p className="mb-4 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">جيديا على الوضع التجريبي: لا تصل مبالغ حقيقية، والطلبات تصدر رموزًا تعمل.</p>}
     {isManager && data && <div className="mb-5"><Card title="الأسعار"><div className="grid gap-5 lg:grid-cols-2">{data.catalog.products.map(product => <ProductPrice key={product.id} product={product} onDone={reload} />)}<FeePrice action="store.setShipping" label="رسوم الشحن للطلب كامل (ريال، 0 = مجاني)" min="0" value={data.catalog.shippingPrice} onDone={reload} /><FeePrice action="store.setRenewal" label="تجديد السنة لمشتري المتجر (ريال)" min="0.01" value={data.catalog.renewalPrice} onDone={reload} /></div>
       <p className="mt-4 text-sm text-gray-600">المنتج بدون سعر يظهر «السعر قريبًا» ولا يُشترى. وبطاقة NFC تحتاج رسوم الشحن أيضًا.</p></Card></div>}
-    <StatCards stats={[stat('paid', 'مدفوعة', 'green'), stat('ship', 'بانتظار الشحن', 'amber'), stat('open', 'لم تكتمل'), stat('all', 'الكل')]} />
+    <StatCards stats={[stat('paid', 'مدفوعة', 'green'), stat('setup', 'ما كمّل صفحته', 'amber'), stat('ship', 'بانتظار الشحن', 'amber'), stat('open', 'لم تكتمل'), stat('all', 'الكل')]} />
     <ErrorNote message={error} />
     <DataTable rows={orders?.filter(item => matches(item, filter))} columns={columns} rowKey={row => row.id} loading={loading} onOpen={row => setOpen(row.id)}
       mobileTitle={row => <div className="flex items-center justify-between gap-2"><b dir="ltr">{row.number}</b>{state(row)}</div>} empty="ما فيه طلبات هنا." />

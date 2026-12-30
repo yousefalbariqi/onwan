@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { ArchiveRestore, ArrowRight, Ban, BadgeCheck, CreditCard, FileText, History, Inbox, KeyRound, Link2, CalendarDays, Clock, Globe, Mail, Pencil, Phone, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { adminLink } from '../lib/site';
+import { isFollowUp, whatsappLink } from '../../../shared/store';
 import { Tile, TileGrid } from './DataView';
 import { mergeWithDefaults } from '../context/PageContext';
 import { PageView } from '../components/PageView';
@@ -181,6 +182,7 @@ export function CustomerDetail({
             <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-gray-100 pt-3 text-sm text-gray-700">
               <span className="inline-flex items-center gap-1.5"><Mail className="h-4 w-4 text-gray-400" aria-hidden="true" /><bdi dir="ltr">{customer.email || '—'}</bdi>{customer.email && (customer.email_verified_at ? <BadgeCheck className="h-4 w-4 text-emerald-600" aria-label="مؤكد" /> : <Badge tone="amber">غير مؤكد</Badge>)}</span>
               {customer.phone && <a href={`tel:${customer.phone}`} className="inline-flex items-center gap-1.5 hover:text-gray-900"><Phone className="h-4 w-4 text-gray-400" aria-hidden="true" /><bdi dir="ltr">{customer.phone}</bdi></a>}
+              {customer.phone && <a href={whatsappLink(customer.phone)!} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700 hover:underline">واتساب</a>}
               <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-gray-400" aria-hidden="true" />سجّل {formatDate(customer.created_at)}</span>
               {customer.expires_at && <span className={`inline-flex items-center gap-1.5 ${customer.overdue_days !== null ? 'font-semibold text-red-600' : ''}`}><Clock className="h-4 w-4 text-gray-400" aria-hidden="true" />{customer.overdue_days !== null ? `انتهى منذ ${customer.overdue_days} يوم` : `ينتهي ${formatDate(customer.expires_at)}`}</span>}
             </div>
@@ -375,7 +377,7 @@ export function CustomerDetail({
                 {data.requests.map((request: any) => (
                   <li key={request.id} className="py-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">{REQUEST_TYPES[request.type] ?? request.type}</span>
+                      <span className="font-semibold">{isFollowUp(request.message) ? 'متابعة مشترٍ' : REQUEST_TYPES[request.type] ?? request.type}</span>
                       <span className="text-xs text-gray-500">
                         {REQUEST_STATUS[request.status]} · {formatDate(request.created_at)}
                       </span>

@@ -93,7 +93,7 @@ export default function AdminApp() {
   // Note 97: the welcome greets the employee every time the admin opens, on any device.
   const [greeted, setGreeted] = useState(false);
   const [checking, setChecking] = useState(Boolean(getStaffToken()));
-  const [section, setSection] = useState<Section>(() => new URLSearchParams(window.location.search).get('section') === 'gifts' ? 'gifts' : 'home');
+  const [section, setSection] = useState<Section>(() => { const asked = new URLSearchParams(window.location.search).get('section'); return asked === 'gifts' || asked === 'store' || asked === 'requests' ? asked : 'home'; });
   // Speed (owner, 11 Dec 2026): a tab, once opened, stays mounted and hidden, so
   // going back to it is instant instead of loading from the database again.
   const [opened, setOpened] = useState<Set<Section>>(() => new Set(['customers']));
@@ -183,7 +183,7 @@ export default function AdminApp() {
         {keep('requests', <Requests onOpen={openCustomer} />)}
         {keep('reports', <Reports onOpen={openCustomer} />)}
         {keep('payments', <PaymentAttention onOpen={openCustomer} />)}
-        {keep('store', <StoreAdmin isManager={isManager} />)}
+        {keep('store', <StoreAdmin isManager={isManager} firstOrder={searchParams.get('order')} onOpenCustomer={openCustomer} />)}
         {keep('design', <DesignService onOpen={openCustomer} />)}
         {keep('nfc', <NfcOrders onOpen={openCustomer} />)}
         {keep('domains', <CustomDomains onOpen={openCustomer} />)}
