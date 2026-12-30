@@ -81,7 +81,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 }
 
 // Words and pictures of each product. Its price and availability come from the server.
-export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string; suits: string; long: string; badge: string; images: { src: string; alt: string }[]; receives: string[]; use: string; delivery: string }> = {
+export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string; suits: string; long: string; badge: string; images: { src: string; alt: string; note?: string }[]; receives: string[]; use: string; delivery: string }> = {
   'nfc-card': {
     line: 'لمسة وحدة، ويعرف العالم كل شيء عنك.',
     short: 'بطاقة ملموسة تقرّبها من أي جوال وتنفتح صفحتك، ومعها بطاقة لمحفظة جوالك.',
@@ -99,7 +99,13 @@ export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string;
     suits: 'تناسبك إذا تبي تبدأ اليوم، بدون بطاقة ملموسة ولا شحن.',
     long: 'بطاقة رقمية تضيفها إلى Apple Wallet أو Google Wallet. تفتحها، ويمسح اللي قدامك الرمز بكاميرته، وتنفتح له صفحتك.',
     badge: 'بدون شحن',
-    images: [{ src: 'wallet', alt: 'بطاقة عنوان الرقمية ورمز QR داخل محفظة الجوال' }, { src: 'hero', alt: 'صفحة عنوان على الجوال' }],
+    images: [
+      { src: 'card-1', alt: 'بطاقة عنوان في محفظة الجوال، وبجانبها الصفحة التي تفتحها وشاشة تعديلها', note: 'بطاقة في محفظتك، وصفحة باسمك، وتعديل من جوالك.' },
+      { src: 'card-2', alt: 'بطاقة المحفظة وعليها صورة صاحبها ورابطه ورمزه واسمه', note: 'صورتك واسمك ورابطك ورمزك في بطاقة وحدة.' },
+      { src: 'card-3', alt: 'صفحة عنوان على الجوال: الصورة والنبذة وزر الواتساب', note: 'هذي الصفحة اللي تنفتح بعد المسح.' },
+      { src: 'card-4', alt: 'شاشة تعديل الصفحة من الجوال، وفيها إضافة زر أو صورة أو نص وتغيير اللون', note: 'عدّلها بنفسك من جوالك، في أي وقت.' },
+      { src: 'card-5', alt: 'بطاقة المحفظة بثلاثة ألوان: فاتح وبرتقالي غامق وأخضر', note: 'لون بطاقتك من لون صفحتك.' },
+    ],
     receives: ['بطاقة لمحفظة جوالك', 'صفحة باسمك لمدة سنة كاملة', 'رمز تفعيل يعمل مرة واحدة', 'رمز QR تنزّله صورة وتطبعه'],
     use: 'العالم يمسحون الرمز بكاميرا الجوال، بدون أي تطبيق.',
     delivery: 'لا يوجد شحن. يوصلك رمز التفعيل بعد الدفع، وتضيف البطاقة لمحفظتك من صفحتك.',

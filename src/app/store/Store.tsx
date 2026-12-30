@@ -235,7 +235,7 @@ function Home() {
     <section className="st-ways" aria-labelledby="st-ways-title"><div className="st-wrap">
       <h2 id="st-ways-title">شاركها بالطريقة اللي تناسبك</h2>
       <ul>
-        <li className="is-card"><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وين ما قابلت العالم.'}</p><div className="st-way"><Shot name={nfc ? 'tap' : 'wallet'} alt="" sizes="(min-width: 861px) 900px, 160vw" /></div></li>
+        <li className="is-card"><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وين ما قابلت العالم.'}</p><div className="st-way"><Shot name={nfc ? 'tap' : 'card-0'} alt="" sizes="(min-width: 861px) 900px, 160vw" /></div></li>
         <li className="is-link"><h3>رابط</h3><p>أرسله في الواتساب، أو حطه في حساباتك.</p><div className="st-way st-chat" aria-hidden="true">
           <div className="st-chat__top"><i>ن</i><b>نورة<small>متصلة الآن</small></b></div>
           <span>عطني رقمك وأعمالك<time dir="ltr">9:41</time></span>
@@ -280,7 +280,7 @@ function Product() {
     <div className={`st-gallery is-${product.id}`}>
       <div className="st-gallery__main"><Shot key={image.src} name={image.src} alt={image.alt} eager /></div>
       <div className="st-gallery__thumbs">{copy.images.map((item, index) => <button key={item.src} type="button" aria-pressed={index === shown} aria-label={`الصورة ${index + 1}: ${item.alt}`} onClick={() => setShown(index)}><Shot name={item.src} alt="" sizes="96px" /></button>)}</div>
-      <small>الصور توضيحية.{product.physical && !gone && ' السعر لبطاقة واحدة.'}</small>
+      <p className="st-gallery__note" aria-live="polite">{image.note ?? <>الصور توضيحية.{product.physical && !gone && ' السعر لبطاقة واحدة.'}</>}</p>
     </div>
     <div className="st-info">
       {offer !== null ? <span className="st-badge is-offer">عرض الافتتاح</span> : !gone && <span className="st-badge">{product.physical ? <Truck size={16} /> : <Zap size={16} />}{copy.badge}</span>}
