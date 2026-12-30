@@ -22,6 +22,8 @@ function saved(): StoreCustomer { try { return { ...EMPTY, ...JSON.parse(session
 type Proof = { email: string; token: string };
 const mailOf = (form: StoreCustomer) => form.email.trim().toLowerCase();
 function savedProof(): Proof | null { try { return JSON.parse(sessionStorage.getItem(PROOF_KEY) ?? 'null'); } catch { return null; } }
+// Geidea shows its Apple Pay button only where the browser offers it. Pages opened inside other apps often do not.
+const applePayBlocked = () => (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)) && !('ApplePaySession' in window);
 type Checked = { state: 'ready'; token: string } | { state: 'subscribed' } | { state: 'paid'; order: { id: string; key: string } };
 
 function EmailCheck({ email, wait: first, onProved, onClose }: { email: string; wait: number; onProved: (token: string) => void; onClose: () => void }) {
@@ -143,6 +145,7 @@ export function StoreCheckout() {
       {problem && <p className="st-error" role="alert">{problem}</p>}
       <button className="st-btn is-accent is-wide" disabled={busy || !totals || !catalog?.open}><Lock size={18} aria-hidden="true" />{busy ? 'لحظة…' : totals ? `ادفع ${amount(totals.total)} ريال` : 'ادفع'}</button>
       <PayMarks />
+      {applePayBlocked() && <p className="st-hint">ما يظهر لك Apple Pay في هذا المتصفح. افتح المتجر من Safari، أو ادفع ببطاقتك.</p>}
       <p className="st-hint">تنتقل لصفحة جيديا الآمنة لإدخال بطاقتك. بالدفع توافق على <a href={`https://${ROOT_DOMAIN}/terms`} target="_blank" rel="noopener">الشروط</a> و<a href={`https://${ROOT_DOMAIN}/refund`} target="_blank" rel="noopener">سياسة الاسترجاع</a>.</p>
     </aside>
     {asking && <EmailCheck email={asking.email} wait={asking.wait} onClose={() => setAsking(null)} onProved={token => { setAsking(null); keep({ email: asking.email, token }); void open(token); }} />}

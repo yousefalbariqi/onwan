@@ -197,7 +197,8 @@ async function dispatch(request: Request, env: RuntimeEnv): Promise<Response> {
   // store.onwan.link is its own small page; on a preview host (no subdomains) it is at /store.
   const preview = !url.hostname.endsWith(root);
   const shop = label === 'store' || (preview && (path === '/store' || path.startsWith('/store/')));
-  if (shop && !/\.[a-z0-9]+$/i.test(path)) return serveStatic(new Request(new URL('/store-app', url), request), env);
+  // /.well-known holds plain files (Apple Pay's domain proof has no extension), never the shop's page.
+  if (shop && !path.startsWith('/.well-known/') && !/\.[a-z0-9]+$/i.test(path)) return serveStatic(new Request(new URL('/store-app', url), request), env);
   return serveStatic(request, env);
 }
 

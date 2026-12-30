@@ -3,7 +3,6 @@ import { LAUNCH_HIDDEN } from '../lib/launchFlags';
 import { AutoSaveStatus } from '../components/AutoSaveStatus';
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { EditorWelcome } from '../components/EditorWelcome';
 import { SubscriptionBadge } from '../components/SubscriptionBadge';
 import { PageData, SavedVersion, themes, usePageContext } from '../context/PageContext';
 import { PhonePreview } from '../components/PhonePreview';
@@ -48,10 +47,7 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
   const showSection = (item: { id: Tab }) => !editor?.sections || editor.sections.includes(item.id);
   const withLabel = <T extends { id: Tab; label: string }>(item: T): T => ({ ...item, label: editor?.labels?.[item.id] ?? item.label });
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  // After the chat (trial or payment) the editor opens on a welcome sheet once (owner, 11 Dec 2026).
-  const [welcome, setWelcome] = useState(() => !controls && searchParams.get('welcome') === '1');
-  const closeWelcome = () => { setWelcome(false); const next = new URLSearchParams(searchParams); next.delete('welcome'); setSearchParams(next, { replace: true }); };
+  const [searchParams] = useSearchParams();
   const guestPreview = searchParams.get('onboarding') === 'signup';
   const guestUsername = (searchParams.get('username') || '').trim().toLowerCase();
   const [activeTab, setActiveTab] = useState<Tab>(editor?.sections?.[0] ?? 'header');
@@ -895,7 +891,6 @@ export default function Builder({ staffEdit, workspace, editor }: { staffEdit?: 
       {guestPreview && !isAuthenticated && <AuthModal mode="signup" username={guestUsername} inEditor />}
       {showLogin && !isAuthenticated && !guestPreview && <AuthModal mode="login" inEditor />}
 
-      {welcome && <EditorWelcome onClose={closeWelcome} />}
       {logoutPrompt && controls?.exitAsLogout && (
         // One short choice: save and sign out, stay, or sign out without saving
         // (offered only when there is something unsaved).

@@ -4,6 +4,7 @@ import { Check, Copy, ExternalLink, Share2, User } from 'lucide-react';
 import { accountCall } from '../lib/api';
 import { usePageContext } from '../context/PageContext';
 import { pageHost, pageUrl } from '../lib/site';
+import { paymentVerdict } from '../lib/paymentReturn';
 import '../../styles/subscription-checkout.css';
 import '../../styles/pay-sheet.css';
 
@@ -44,7 +45,10 @@ function LegacyPaymentResult() {
           ? await accountCall<Result>('geidea.checkout.status', { order: geidea, geideaOrderId })
           : await accountCall<Result>('checkout.status', { cart });
         if (!live) return;
-        setResult(response); setError('');
+        setError('');
+        // Refused at the bank, but Geidea still calls the order open: say so instead of waiting for good.
+        if (geidea && response.state === 'pending' && paymentVerdict(code, checks + 1) === 'failed') { setResult({ ...response, state: 'failed', reason: 'رجعت من صفحة الدفع وجيديا ما أكدت العملية.' }); return; }
+        setResult(response);
         // Fast at first so a paid customer sees it at once, then calmer (about 90 s in all).
         if (response.state === 'pending' && ++checks < 30) timer = setTimeout(check, checks <= 15 ? 1000 : 5000);
       } catch (problem) { if (live) setError(problem instanceof Error ? problem.message : 'تعذر تأكيد العملية.'); }

@@ -12,6 +12,10 @@ const some = value => ({ rows: value ? [value] : [], rowCount: value ? 1 : 0 });
 async function query(sql, values = []) {
   world.sql.push(sql);
   if (/as key, a\.code/.test(sql)) return some(world.order && !world.order.used_at && !world.order.revoked_at && values[0] === world.order.email && world.order);
+  if (/select \* from store_orders where id/.test(sql)) return some(world.shop);
+  if (/status = 'open' and session_id is not null/.test(sql)) return some(world.shop && { id: ID });
+  if (/from store_products/.test(sql)) return { rows: [{ id: 'wallet-card', price: 1, price_sar: 1, is_active: true }], rowCount: 1 };
+  if (/set status = 'paid'/.test(sql)) { world.shop.paid_at = new Date(); world.order = paid(); }
   if (/from store_orders o left join/.test(sql)) return some(values[0] === ID && world.order);
   if (/select 1 from users u where u\.email/.test(sql)) return some(world.subscribed && {});
   if (/select id from users where email/.test(sql)) return some(world.account && { id: 'u' });
@@ -26,7 +30,7 @@ const fakes = {
 };
 before(async () => {
   world.pool = { query, connect: async () => ({ query, release() {} }) }; globalThis.__world = world; reset();
-  const { outputFiles } = await build({ stdin: { contents: `export { sendStoreEmailCode, verifyStoreEmail } from './api/_lib/store.ts'; export { createSessionToken, verifySessionToken } from './api/_lib/auth.ts';
+  const { outputFiles } = await build({ stdin: { contents: `export { sendStoreEmailCode, verifyStoreEmail, storeOrderStatus, startStoreCheckout } from './api/_lib/store.ts'; export { createSessionToken, verifySessionToken } from './api/_lib/auth.ts';
       export { redeemFreeCode } from './api/_lib/freeCode.ts'; export { sendStoreOrderEmail } from './api/_lib/email.ts'; export { default as creationEmail } from './api/auth/creation-email.ts';`, resolveDir: process.cwd(), loader: 'ts' },
     bundle: true, platform: 'node', format: 'cjs', write: false, logLevel: 'error', external: ['pg', 'cloudflare:sockets', 'pg-native'],
     plugins: [{ name: 'fakes', setup(b) { b.onLoad({ filter: /api\/_lib\/(db|otp)\.ts$/ }, args => ({ contents: fakes[/(\w+)\.ts$/.exec(args.path)[1]], loader: 'ts', resolveDir: `${process.cwd()}/api/_lib` })); } }] });
@@ -81,4 +85,33 @@ test('the receipt has the button and no code', async () => {
   global.fetch = async (_url, init) => { mail = JSON.parse(init.body); return Response.json({ id: 'x' }); };
   try { assert.equal(await app.sendStoreOrderEmail(EMAIL, { number: 'ONW-1001', name: 'خالد', items: [{ name: 'بطاقة', quantity: 1 }], total: '39', designUrl: `https://onwan.link/signup#order=${ID}.${KEY}`, orderUrl: 'https://store.onwan.link/order', shipping: false }, 'k'), true); } finally { global.fetch = real; }
   assert.match(mail.html, /كمّل صفحتك/); assert.ok(mail.html.includes(`#order=${ID}.${KEY}`)); assert.ok(!/رمز التفعيل|code\.onwan/.test(mail.html)); require('node:fs').writeFileSync(process.env.MAIL_OUT || '/dev/null', mail.html);
+});
+
+// Geidea replaced: what it answers for one order of ours.
+const GEIDEA = '33333333-2222-4333-8444-555555555555';
+async function withGeidea(order, run) {
+  const real = globalThis.fetch; const asked = [];
+  Object.assign(process.env, { GEIDEA_PUBLIC_KEY: 'k', GEIDEA_API_PASSWORD: 'p' });
+  globalThis.fetch = async url => { asked.push(String(url)); const one = { orderId: GEIDEA, merchantReferenceId: ID, amount: 1, currency: 'SAR', ...order }; return new Response(JSON.stringify(/MerchantReferenceId=/.test(url) ? { orders: [one] } : { order: one })); };
+  try { return await run(asked); } finally { globalThis.fetch = real; delete process.env.GEIDEA_PUBLIC_KEY; delete process.env.GEIDEA_API_PASSWORD; }
+}
+const open = () => ({ id: ID, order_number: 1, amount: 1, currency: 'SAR', status: 'open', session_id: 's', environment: 'live', access_key: KEY, items: [], subtotal: 1, shipping: 0, paid_at: null, fulfilled_at: null });
+test('a buyer who returns with no payment number is still found by our reference', async () => {
+  reset({ shop: open() }); await withGeidea({ status: 'Success', detailedStatus: 'Paid' }, () => app.storeOrderStatus({ id: ID, key: KEY }));
+  assert.ok(world.sql.some(sql => /set status = 'paid'/.test(sql)));
+  reset({ shop: open() }); await withGeidea({ status: 'Success', detailedStatus: 'Paid', amount: 5 }, () => app.storeOrderStatus({ id: ID, key: KEY }));
+  assert.ok(!world.sql.some(sql => /set status = 'paid'/.test(sql)), 'another amount is never accepted');
+});
+test('a refused attempt says why, and stays unpaid', async () => {
+  reset({ shop: open() }); const refused = { status: 'InProgress', transactions: [{ type: 'Authentication', status: 'Failed' }] };
+  const answer = await withGeidea(refused, () => app.storeOrderStatus({ id: ID, geideaOrderId: GEIDEA, refused: true }));
+  assert.equal(answer.state, 'pending'); assert.match(answer.reason, /رمز التحقق/); assert.ok(!world.sql.some(sql => /set status = 'paid'/.test(sql)));
+  const other = await withGeidea(refused, () => app.storeOrderStatus({ id: ID, geideaOrderId: '44444444-2222-4333-8444-555555555555', refused: true })); assert.equal(other.reason, undefined);
+});
+test('paying again after an unclear attempt asks about the first one, and never charges twice', async () => {
+  reset(); const { token } = await verify(); reset({ shop: open() });
+  await withGeidea({ status: 'Success', detailedStatus: 'Paid' }, async asked => {
+    await assert.rejects(app.startStoreCheckout({ lines: [{ id: 'wallet-card', quantity: 1 }], customer: { name: 'خالد العتيبي', phone: '0555555555', email: EMAIL }, emailToken: token, expectedTotal: 1 }, { headers: {} }), error => error.code === 'already_paid');
+    assert.ok(!asked.some(url => /session/.test(url)), 'no second payment page is opened');
+  });
 });

@@ -117,6 +117,7 @@ export async function startStoreCheckout(params: any, req: any) {
   const proof = verifySessionToken(typeof params.emailToken === 'string' ? params.emailToken : undefined);
   if (proof?.kind !== 'store' || proof.email !== customer.email) throw new HttpError(403, 'أكّد بريدك قبل الدفع.', 'email_unverified');
   // Another tab or device may have paid since the email was proved. Never charge twice for one page.
+  await settleOpenOrders(customer.email);
   if (await waitingShopOrder(customer.email)) throw new HttpError(409, 'عندك بطاقة مدفوعة على هذا البريد. كمّل صفحتك منها.', 'already_paid');
   if (await hadSubscription(customer.email)) throw new HttpError(409, 'بريدك عليه اشتراك من قبل. جدّده من حسابك، وما خصمنا منك شيء.', 'already_subscribed');
 
@@ -140,6 +141,18 @@ export async function startStoreCheckout(params: any, req: any) {
   }
   await pool.query('update store_orders set session_id = $2, updated_at = now() where id = $1', [order.id, sessionId]);
   return { orderId: order.id, key, number: orderLabel(order.order_number), sessionId, ...geideaPages(sessionId, fullPage) };
+}
+
+// Geidea's ids for our order, found by our own reference, when nobody brought us one.
+async function settleByReference(id: string) {
+  for (const geideaId of await findGeideaOrders(id)) await recordStoreResult(id, geideaId);
+}
+const ownGeideaOrder = (id: string, geideaId: string) => findGeideaOrders(id).then(ids => ids.some(item => item.toLowerCase() === geideaId.toLowerCase()), () => false);
+// A buyer who pays again after an unclear attempt: ask about the earlier one first, so nobody pays twice.
+async function settleOpenOrders(email: string) {
+  const open = await pool.query(`select id from store_orders where email = $1 and status = 'open' and session_id is not null
+    and created_at > now() - interval '2 hours' order by created_at desc limit 3`, [email]);
+  await Promise.all(open.rows.map(row => settleByReference(row.id).catch(error => console.error('[store] settle', error instanceof HttpError ? error.status : 'internal'))));
 }
 
 // Ask Geidea, and mark the order paid only on its word.
@@ -208,13 +221,15 @@ export async function storeOrderStatus(params: any) {
   if (!order) throw new HttpError(404, 'لم نجد هذا الطلب.');
   if (!order.paid_at) {
     const geideaId = String(params?.geideaOrderId ?? '');
-    if (geideaId) await recordStoreResult(id, geideaId).catch(error => console.error('[store] verify', error instanceof HttpError ? error.status : 'internal'));
+    await (geideaId ? recordStoreResult(id, geideaId) : order.session_id ? settleByReference(id) : Promise.resolve()).catch(error => console.error('[store] verify', error instanceof HttpError ? error.status : 'internal'));
   } else if (!order.fulfilled_at) await fulfillStoreOrder(id).catch(() => undefined);
   order = await find();
   const base = {
     state: order.fulfilled_at ? 'ready' : order.paid_at ? 'preparing' : order.status === 'failed' ? 'failed' : 'pending',
     number: orderLabel(order.order_number), test: order.environment === 'test',
-    ...(order.status === 'failed' ? { reason: await failureReason(order.geidea_order_id) } : {}),
+    // An unfinished order can already hold a refused attempt: say why the bank refused it.
+    ...(order.status === 'failed' ? { reason: await failureReason(order.geidea_order_id) }
+      : !order.paid_at && params?.refused === true && /^[0-9a-f-]{36}$/i.test(String(params?.geideaOrderId ?? '')) && await ownGeideaOrder(id, params.geideaOrderId) ? { reason: await failureReason(params.geideaOrderId) } : {}),
   };
   if (!sameKey(params?.key, order.access_key)) return { ...base, private: true };
   return { ...base, private: false, items: order.items, subtotal: Number(order.subtotal), shipping: Number(order.shipping), total: Number(order.amount), email: order.email, emailed: Boolean(order.emailed_at),
@@ -241,7 +256,7 @@ export async function retryStoreOrders() {
       and created_at < now() - interval '2 minutes' and created_at > now() - interval '2 days' order by updated_at limit 5`);
     for (const row of open.rows) {
       await pool.query('update store_orders set updated_at = now() where id = $1', [row.id]);
-      try { for (const geideaId of await findGeideaOrders(row.id)) await recordStoreResult(row.id, geideaId); }
+      try { await settleByReference(row.id); }
       catch (error) { console.error('[store] recover order', error instanceof HttpError ? error.status : 'internal'); }
     }
   } catch (error) { if (!missingTable(error)) throw error; }

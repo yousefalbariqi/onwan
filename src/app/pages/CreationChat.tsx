@@ -81,6 +81,7 @@ export default function CreationChat({ onGift }: { onGift?: (page: PageData) => 
   return <PageProvider source={source}><Chat onGift={onGift} /></PageProvider>;
 }
 
+const isWaiting = (link: Link) => !link.url && link.id.startsWith('later-');
 function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const { pageData, updatePageData, updateProfileStyle } = usePageContext();
   const photo = pageData.profileImage && pageData.profileImage !== '/template-samples/mark.svg' ? pageData.profileImage : '';
@@ -421,8 +422,8 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const toEmail = () => {
     const final = bio;
     setStep(STEPS.length);
-    // Gift: the page goes to the employee now; handles first if any were picked.
-    if (onGift) { if (pendingTyping) openAccounts(); else onGift(mergeWithDefaults(pageToSave(added, final))); return; }
+    // Gift: the page goes to the employee now.
+    if (onGift) { onGift(mergeWithDefaults(pageToSave(undefined, final))); return; }
     // Email (owner, 10 Dec 2026): the ask first, then the reason, as two messages (note 73).
     // The bio field becomes the email field: focus moves inside this same tap so
     // iOS keeps the keyboard up instead of dropping and raising it.
@@ -444,13 +445,9 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // A card swap changes the chat's height: place it again.
   useLayoutEffect(settle, [linkMode]);
   const [picked, setPicked] = useState<ChatPlatform[]>([]);
-  const [values, setValues] = useState<Partial<Record<ChatPlatform, string>>>({});
-  const [wrong, setWrong] = useState<ChatPlatform[]>([]);
   const [added, setAdded] = useState<Link[]>([]);
   const [pending, setPending] = useState<Omit<Link, 'id' | 'title'> | null>(null);
   const [fixed, setFixed] = useState('');
-  const fields = useRef<Partial<Record<ChatPlatform, HTMLInputElement | null>>>({});
-  const filled = picked.filter(id => (values[id] ?? '').trim()).length;
   const openMenu = (label: string) => {
     setMessages(items => [...items, { from: 'me', text: label }]);
     if (label === 'تواصل اجتماعي') { setPicked([]); setLinkMode('social'); show('اختر حسابات التواصل اللي تبي تضيفها.'); return; }
@@ -519,18 +516,12 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     setMessages(items => [...items, kind === 'image' ? { from: 'me', text: file.name, image: url } : { from: 'me', text: `📄 ${file.name}` }]);
     askTitle({ url, platform: 'file', linkType: 'file', fileCategory: 'other', fileName: file.name, fileMimeType: file.type, fileSize: file.size });
   };
-  // Owner's note (17 Dec 2026): accounts remember what was added; picking one
-  // again opens it filled, and saving replaces it (an emptied field removes it).
-  const [saved, setSaved] = useState<Partial<Record<ChatPlatform, string>>>({});
-  // Owner (22 Dec 2026): picking accounts is taps only; their handles are typed
-  // later on one full screen, after the link name.
+  // Accounts left for later: see `waiting`.
   const [queued, setQueued] = useState<ChatPlatform[]>([]);
-  const [accountsSheet, setAccountsSheet] = useState(false);
   // One-pass links screen (owner, 22 Dec 2026): accounts, an external link and a
   // YouTube video are ticked now and typed once at the end; photos and a PDF come
   // straight from the phone. No «anything else?» loop.
   const [moreAccounts, setMoreAccounts] = useState(false);
-  const pendingTyping = queued.length;
   // Owner (22 Dec 2026): one method for all four cards, like an iOS Settings list.
   // A card opens a sheet listing what was added (shown like page buttons, each with
   // ✕) and «أضف…». Adding, or tapping an item, opens its details: preview, name and
@@ -600,8 +591,8 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   };
   const deleteItem = (id: string) => { blurNow(); setAdded(items => items.filter(item => item.id !== id)); setPushDir('out'); setCdraft(null); setAskDelete(false); };
   // Tapping an account opens its own sheet at once (23 Dec 2026, HIG: ask at the moment
-  // you need it): the field on top, then «وين ألقاه؟» inline. «لاحقًا» keeps it for the
-  // accounts screen at the end, so the quick path stays quick.
+  // you need it): the field on top, then «وين ألقاه؟» inline. «لاحقًا» leaves it for
+  // the editor, so the quick path stays quick.
   const [acct, setAcct] = useState<ChatPlatform | null>(null);
   const [acctValue, setAcctValue] = useState('');
   const [acctError, setAcctError] = useState('');
@@ -631,42 +622,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     setMessages(items => [...items, { from: 'me', text: picked.map(platformLabel).join('، ') }]);
     setQueued(list => [...list, ...picked.filter(id => !list.includes(id))]);
     setLinkMode('menu');
-    say(['تمام ✓ تكتب حساباتك في الأخير مرة وحدة.', 'تبي تضيف شيء ثاني؟']);
-  };
-  const openAccounts = () => {
-    setPicked(queued); setValues(Object.fromEntries(queued.map(id => [id, saved[id] ?? '']))); setWrong([]);
-    setAccountsSheet(true);
-  };
-  const afterAccounts = async (fresh: Link[]) => {
-    setAccountsSheet(false); setQueued([]);
-    const links = [...added, ...fresh];
-    if (onGift) { onGift(mergeWithDefaults(pageToSave(links))); return; }
-    try { await createGuestPageSource().saveDraft!(mergeWithDefaults({ ...pageToSave(links), username: slug })); } catch { /* The account step asks again if this copy is lost. */ }
-    if (fresh.length) { const count = fresh.length === 1 ? 'حساب واحد' : fresh.length === 2 ? 'حسابين' : `${fresh.length} حسابات`; show(`تمت إضافة ${count} ✓`); }
-    setSaveMode('terms'); show(activation ? 'آخر خطوة ✍️\nوافق على الشروط وسياسة الخصوصية، وتنطلق صفحتك.' : 'آخر شيء قبل الباقة ✍️\nوافق على الشروط وسياسة الخصوصية.');
-  };
-  const nextField = (id: ChatPlatform) => {
-    const at = picked.indexOf(id);
-    if (at < picked.length - 1) fields.current[picked[at + 1]]?.focus(); else saveAccounts();
-  };
-  const saveAccounts = () => {
-    const bad = picked.filter(id => (values[id] ?? '').trim() && !buildAccount(id, values[id]!));
-    setWrong(bad);
-    if (bad.length) { fields.current[bad[0]]?.focus(); return; }
-    const fresh = picked.flatMap(id => { const link = buildAccount(id, values[id] ?? ''); return link ? [{ ...link, id: `${id}-${Date.now()}`, platform: id }] : []; });
-    const removed = picked.filter(id => saved[id] && !(values[id] ?? '').trim());
-    (document.activeElement as HTMLElement | null)?.blur();
-    if (accountsSheet) {
-      setAdded(items => [...items, ...fresh]); void afterAccounts(fresh); return;
-    }
-    if (!fresh.length && !removed.length) return;
-    setAdded(items => [...items.filter(link => link.linkType === 'file' || !picked.includes(link.platform as ChatPlatform) || !saved[link.platform as ChatPlatform]), ...fresh]);
-    setSaved(map => { const next = { ...map }; picked.forEach(id => { const value = (values[id] ?? '').trim(); if (value) next[id] = value; else delete next[id]; }); return next; });
-    if (!fresh.length) { setMessages(items => [...items, { from: 'me', text: removed.map(platformLabel).join('، ') }]); setLinkMode('menu'); say(['تم الحذف ✓', 'تبي تضيف شيء ثاني؟']); return; }
-    setMessages(items => [...items, { from: 'me', text: fresh.map(link => `${link.title}: ${values[link.platform]!.trim()}`).join('\n') }]);
-    setLinkMode('menu');
-    const count = fresh.length === 1 ? 'حساب واحد' : fresh.length === 2 ? 'حسابين' : `${fresh.length} حسابات`;
-    say([`تمت إضافة ${count} ✓`, 'تبي تضيف شيء ثاني؟']);
+    say(['تمام ✓ تكمّل حساباتك من المحرر.', 'تبي تضيف شيء ثاني؟']);
   };
   const finishLinks = (label: string) => {
     setMessages(items => [...items, { from: 'me', text: label }]);
@@ -720,7 +676,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
 
   // Saving with the same cloud calls as the old email screen: send a code,
   // verify it (green boxes), then save this page to the verified mailbox.
-  type SaveMode = null | 'email' | 'fix' | 'code' | 'saving' | 'done' | 'existing' | 'link' | 'accounts' | 'terms' | 'activate' | 'refused' | 'nothing' | 'plan';
+  type SaveMode = null | 'email' | 'fix' | 'code' | 'saving' | 'done' | 'existing' | 'link' | 'terms' | 'activate' | 'refused' | 'nothing' | 'plan';
   const [saveMode, setSaveMode] = useState<SaveMode>(null);
   const [email, setEmail] = useState('');
   const [fixedEmail, setFixedEmail] = useState('');
@@ -852,7 +808,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     const kept = page?.chat;
     if (page) {
       if (page.profileImage && page.profileImage !== '/template-samples/mark.svg') updatePageData({ profileImage: page.profileImage, profileStyle: page.profileStyle });
-      setName(kept ? kept.name : page.name === 'صفحتي' ? '' : page.name); setBio(page.bio ?? ''); setAdded(page.links ?? []);
+      setName(kept ? kept.name : page.name === 'صفحتي' ? '' : page.name); setBio(page.bio ?? ''); setAdded((page.links ?? []).filter(link => !isWaiting(link)));
     }
     const known = (kept?.name || (page && page.name !== 'صفحتي' ? page.name : '') || buyer).trim();
     if (shop && known) setName(known);
@@ -900,7 +856,6 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     await new Promise(resolve => window.setTimeout(resolve, 1100));
     setOpening('in'); window.setTimeout(() => setOpening('no'), 700);
     show(activation ? 'اخترت رابطك ✓' : 'اخترت رابطك ✓\nيتفعّل بعد ما تختار باقتك.');
-    if (pendingTyping) { setSaveMode('accounts'); openAccounts(); return; }
     setSaveMode('terms'); show(activation ? 'آخر خطوة ✍️\nوافق على الشروط وسياسة الخصوصية، وتنطلق صفحتك.' : 'آخر شيء قبل الباقة ✍️\nوافق على الشروط وسياسة الخصوصية.');
   };
   // Plan step (prices decided 25 Oct 2026). Paying needs an account, so the
@@ -1071,7 +1026,10 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const sample = creationSample('personal');
   // Picked accounts show on the page before their handles are typed, so the look is chosen with them.
   const queuedLinks = [...queued.map(id => ({ id: `queued-${id}`, title: platformLabel(id), url: 'https://example.com', platform: id }) as Link)];
-  const pageToSave = (links: Link[] = added, bioText = bio) => templatePreviewData({ ...sample, profileImage: photo || '', profileStyle: photo ? pageData.profileStyle : sample.profileStyle, name: name || 'صفحتي', bio: bioText, links }, activeTheme);
+  // Owner (30 Dec 2026): «لاحقًا» means later. The chat never asks again; the account waits in the
+  // editor, marked «غير مكتمل», and visitors do not see it until its handle is typed.
+  const waiting = queued.map(id => ({ id: `later-${id}`, title: platformLabel(id), url: '', platform: id, linkType: 'url', iconStyle: 'color', textPosition: 'center', hidden: true }) as Link);
+  const pageToSave = (links: Link[] = [...added, ...waiting], bioText = bio) => templatePreviewData({ ...sample, profileImage: photo || '', profileStyle: photo ? pageData.profileStyle : sample.profileStyle, name: name || 'صفحتي', bio: bioText, links }, activeTheme);
   const previewBase = mergeWithDefaults(templatePreviewData({ ...sample, profileImage: photo || '', profileStyle: photo ? pageData.profileStyle : sample.profileStyle, name: liveName || 'اسمك', bio: liveBio, links: theming && !added.length && !queuedLinks.length ? sample.links.map(link => ({ ...link, url: link.url || 'https://example.com' })) : [...added, ...queuedLinks] }, previewTheme));
   // Owner (17 Dec 2026): the empty photo placeholder is small, so it does not dominate the preview.
   // Note 134 (owner, 22 Dec 2026): until a look is picked the chat shows a plain
@@ -1080,7 +1038,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const preview = photo ? plainBase : { ...plainBase, profileStyle: { ...plainBase.profileStyle, previewSize: 'small' as const } };
   // The buyer's work is kept after every step, with the place the chat stopped at.
   const chatPage = () => ({ ...mergeWithDefaults(pageToSave()), chat: { v: 1, stage: saveMode ? 'link' : theming ? 'look' : 'steps', step: Math.min(step, STEPS.length - 1), kind, name, themeId, queued, raw: acctRaw.current, slug } }) as SavedChatPage;
-  const keeping = owned && !termsBusy && (!saveMode || saveMode === 'link' || saveMode === 'accounts' || saveMode === 'terms');
+  const keeping = owned && !termsBusy && (!saveMode || saveMode === 'link' || saveMode === 'terms');
   const movedAway = useRef(false);
   useEffect(() => {
     if (!keeping) return;
@@ -1199,32 +1157,6 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       onRemove={() => updatePageData({ profileImage: '' })} />}
     {/* Full screens (owner, 22 Dec 2026, Apple style): the handles and the payment
         each take the whole screen, like an iOS sheet in its large size. */}
-    {accountsSheet && <section className="creation-chat__cover" role="dialog" aria-modal="true" aria-labelledby="creation-accounts-title">
-      {/* Apple sheet bar (HIG Sheets): ✕ leaves without adding, ✓ saves. */}
-      <div className="creation-chat__cover-bar">
-        <button type="button" aria-label="تخطي بدون إضافة" onClick={() => { (document.activeElement as HTMLElement | null)?.blur(); void afterAccounts([]); }}>✕</button>
-        <b>حساباتك وروابطك</b>
-        <button type="submit" form="creation-accounts-form" className="is-done" aria-label="حفظ"><Check size={20} strokeWidth={3} aria-hidden="true" /></button>
-      </div>
-      <header className="creation-chat__cover-head"><h2 id="creation-accounts-title">حساباتك وروابطك</h2><p>اكتبها مرة وحدة، وتطلع في صفحتك.</p></header>
-      <form id="creation-accounts-form" className="creation-chat__bio-card creation-chat__accounts" onSubmit={event => { event.preventDefault(); saveAccounts(); }}>
-          <h4>أدخل حساباتك.</h4>
-          {picked.map((id, index) => { const p = CHAT_PLATFORMS.find(item => item.id === id)!; return <label key={id} className={wrong.includes(id) ? 'is-wrong' : ''}>
-            <span className="creation-chat__account-name"><SocialIcon platform={id} size={20} />{p.label}</span>
-            <span className="creation-chat__account-field">
-              {p.field === 'handle' && <i aria-hidden="true">@</i>}
-              <input ref={el => { fields.current[id] = el; }} dir="ltr" value={values[id] ?? ''} placeholder={p.placeholder}
-                inputMode={p.field === 'tel' ? 'tel' : p.field === 'email' ? 'email' : p.field === 'url' ? 'url' : 'text'} autoCapitalize="off" autoCorrect="off" spellCheck={false}
-                enterKeyHint={index < picked.length - 1 ? 'next' : 'done'}
-                onFocus={settle}
-                onChange={event => { setValues(v => ({ ...v, [id]: event.target.value })); setWrong(list => list.filter(item => item !== id)); }}
-                onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); nextField(id); } }} />
-            </span>
-            {wrong.includes(id) && <small>{p.id === 'whatsapp' ? 'اكتب رقم جوال صحيح يبدأ بـ 05.' : p.id === 'phone' ? 'اكتب رقم صحيح.' : p.id === 'email' ? 'اكتب بريد صحيح.' : p.id === 'location' ? 'الصق رابط الموقع من الخرائط.' : 'تأكد من الحساب.'}</small>}
-          </label>; })}
-          <button type="submit" className="creation-chat__bio-go">حفظ ومتابعة</button>
-        </form>
-    </section>}
     {acct && (() => { const meta = CHAT_PLATFORMS.find(item => item.id === acct)!; const guide = ACCOUNT_GUIDES[acct] ?? {}; const editing = Boolean(acctLink(acct)); return <div className="creation-chat__sheet-wrap" onClick={event => { if (event.target === event.currentTarget) closeAcct(); }}>
       <form className="creation-chat__csheet creation-chat__acct" role="dialog" aria-modal="true" aria-labelledby="creation-acct-title" onSubmit={event => { event.preventDefault(); saveAcct(); }}>
         <span className="creation-chat__sheet-grab" aria-hidden="true" />
@@ -1246,7 +1178,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
           <button type="submit" className="creation-chat__bio-go" disabled={!acctValue.trim()}>{editing ? 'حفظ' : 'إضافة'}</button>
           {editing
             ? <button type="button" className="is-danger" onClick={removeAcct}>حذف الحساب</button>
-            : <button type="button" onClick={acctLater}>أضيفه لاحقًا</button>}
+            : <button type="button" onClick={acctLater}>أضيفه لاحقًا من المحرر</button>}
           <button type="button" onClick={closeAcct}>إلغاء</button>
         </div>
       </form>
@@ -1510,7 +1442,6 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
             {CHAT_PLATFORMS.map(p => <button key={p.id} type="button" className={picked.includes(p.id) ? 'is-on' : ''} aria-pressed={picked.includes(p.id)}
               onClick={() => setPicked(list => list.includes(p.id) ? list.filter(id => id !== p.id) : [...list, p.id])}>
               <SocialIcon platform={p.id} size={26} />{p.label}
-              {saved[p.id] && <small className="is-added">مضاف ✓ · تعديل</small>}
             </button>)}
           </div>
           <button type="button" className="creation-chat__bio-go" disabled={!picked.length} onClick={startForm}>متابعة{picked.length ? ` (${picked.length})` : ''}</button>
