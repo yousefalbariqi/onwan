@@ -70,8 +70,8 @@ function Footer() {
   return <footer className="st-footer"><div className="st-wrap">
     <div><Link to="/" className="st-brand"><OnwanMark /><span>عنوان</span></Link><p>بطاقات أعمال ذكية، وصفحة واحدة تجمع كل ما يعرّف بك.</p></div>
     <nav aria-label="روابط مهمة"><a href={HELP} target="_blank" rel="noopener noreferrer">واتساب الدعم</a><a href={`${SITE}/terms`}>الشروط والأحكام</a><a href={`${SITE}/refund`}>الإلغاء والاسترجاع</a><a href={`${SITE}/privacy`}>الخصوصية</a></nav>
-    <div className="st-footer__pay"><PayMarks /><small>الدفع عبر بوابة جيديا</small><VerifySeal /></div>
-  </div></footer>;
+    <div className="st-footer__pay"><PayMarks /><small>الدفع عبر بوابة جيديا</small></div>
+  </div><VerifySeal /></footer>;
 }
 
 function CartDrawer() {
@@ -271,7 +271,7 @@ function Product() {
       <p className="st-info__lead">{copy.line}</p>
       <ul className="st-points">{copy.points.map((text, index) => { const Icon = POINT_ICONS[product.id][index]; return <li key={text}><Icon size={27} strokeWidth={1.8} aria-hidden="true" />{text}</li>; })}</ul>
       <BuyButtons id={product.id} />
-      <div className="st-pay"><PayMarks /><VerifySeal className="is-over" /></div>
+      <PayMarks />
     </div>
     <How id={product.id} />
     <Link to={`/product/${other.id}`} className={`st-other is-${other.id}`}><Shot name={PRODUCT_COPY[other.id].images[0].src} alt="" sizes="180px" /><span><small>شوف أيضًا</small><b>{other.name}</b>{PRODUCT_COPY[other.id].short}</span><ArrowLeft size={22} aria-hidden="true" /></Link>
