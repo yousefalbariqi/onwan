@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Minus, Nfc, Palette, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Minus, Nfc, Palette, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
 import { OnwanMark } from '../components/OnwanLogo';
 import { BRAND_PATHS } from '../lib/brandIcons';
 import { CODE_WHATSAPP, isStoreHost, ROOT_DOMAIN } from '../lib/site';
@@ -35,7 +35,7 @@ function Price({ id }: { id: StoreProductId }) {
   if (!catalog) return catalogError ? <span className="st-soon">تعذر تحميل السعر</span> : <span className="st-price is-loading" aria-label="نحمّل السعر" />;
   const item = catalog.products.find(product => product.id === id);
   if (!item?.available || item.price === null) return <span className="st-soon">غير متوفرة حاليًا</span>;
-  return <span className="st-prices"><Money className="st-price" value={item.price} />{item.listPrice !== null && <del><span className="st-sr">بدلًا من </span>{amount(item.listPrice)}</del>}</span>;
+  return <span className={`st-prices${item.listPrice !== null ? ' is-offer' : ''}`}>{item.listPrice !== null && <del><span className="st-sr">السعر السابق </span>{amount(item.listPrice)}</del>}<Money className="st-price" value={item.price} /></span>;
 }
 
 // The phone card and the NFC card are sold together or alone; the page's words follow what is on sale.
@@ -192,7 +192,7 @@ function ProductCard({ id, aside }: { id: StoreProductId; aside?: boolean }) {
     <div className="st-card__body">
       <div className="st-card__top"><h3><Link to={`/product/${id}`}>{product.name}</Link></h3><Price id={id} /></div>
       <PriceNote id={id} />
-      <p>{copy.short} <b>{copy.suits}</b></p>
+      <p>{copy.line}</p>
       {!gone && <ul className="st-checks">{copy.receives.map(item => <li key={item}><Check size={19} aria-hidden="true" />{item}</li>)}</ul>}
       <BuyButtons id={id} />
       <Link to={`/product/${id}`} className="st-more">تفاصيل البطاقة</Link>
@@ -220,15 +220,15 @@ function Home() {
         {offer !== null && <span className="st-badge is-offer">عرض الافتتاح</span>}
         <h1><span>بطاقة واحدة</span></h1>
         <p>رقمك وواتسابك وأعمالك في صفحة باسمك. {nfc ? 'قرّب بطاقتك من جوال عميلك' : 'يمسح عميلك رمز بطاقتك'}، وتنفتح له.</p>
-        <div className="st-hero__go"><Link to="/#cards" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowLeft size={19} /></Link>
-          {prices.length > 0 && <span className="st-from">{prices.length > 1 && 'تبدأ من '}<Money value={Math.min(...prices)} />{offer !== null && <del><span className="st-sr">بدلًا من </span>{amount(offer)}</del>}</span>}</div>
+        <div className="st-hero__go"><Link to="/#buy" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowDown size={21} /></Link>
+          {prices.length > 0 && <span className="st-from">{prices.length > 1 && 'تبدأ من '}{offer !== null && <del><span className="st-sr">السعر السابق </span>{amount(offer)}</del>}<Money value={Math.min(...prices)} /></span>}</div>
       </div>
       <OpenCard nfc={nfc} />
     </section>
 
     <section id="cards" ref={cardsRef} className="st-wrap st-section st-shop">
       <div className="st-title"><h2>اختر بطاقتك</h2><p>مع كل بطاقة صفحة باسمك لمدة سنة.{nfc && ' وبطاقة NFC تجمع لك البطاقة الملموسة وبطاقة المحفظة.'}</p></div>
-      <div className={`st-cards${lead ? ' is-lead' : ''}`}>{cards.map(product => <ProductCard key={product.id} id={product.id} aside={lead && !onSale(catalog, product.id)} />)}</div>
+      <div id="buy" className={`st-cards${lead ? ' is-lead' : ''}`}>{cards.map(product => <ProductCard key={product.id} id={product.id} aside={lead && !onSale(catalog, product.id)} />)}</div>
       <ul className="st-trust"><li><BadgeCheck size={21} />صفحة لمدة سنة مع كل بطاقة</li><li><Zap size={21} />رمز التفعيل بعد الدفع مباشرة</li><li><ShieldCheck size={21} />دفع آمن عبر جيديا</li></ul>
     </section>
 
@@ -250,7 +250,7 @@ function Home() {
     </div></section>
 
     <section id="steps" className="st-route"><div className="st-wrap">
-      <div className="st-title"><h2>من الشراء إلى المشاركة</h2><Link to="/#cards" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowLeft size={19} /></Link></div>
+      <div className="st-title"><h2>من الشراء إلى المشاركة</h2><Link to="/#buy" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowLeft size={19} /></Link></div>
       <ol className="st-steps">
         <li><h3>اشترِ بطاقتك</h3><p>أضفها للسلة، واكتب جوالك وبريدك، وادفع.</p></li>
         <li><h3>فعّل صفحتك</h3><p>أدخل رمز التفعيل وجاوب على أسئلة بسيطة، وتجهز صفحتك.{nfc && ' بطاقة NFC نشحنها لك بعد هذه الخطوة.'}</p></li>
@@ -262,7 +262,7 @@ function Home() {
       <div><h2>الأسئلة الشائعة</h2><p>عندك سؤال ثاني؟</p><a className="st-btn is-line" href={HELP} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a></div>
       <div>{faq(catalog?.renewalPrice, nfc).map(([question, answer]) => <details key={question}><summary>{question}<Plus size={20} aria-hidden="true" /></summary><p>{answer}</p></details>)}</div>
     </section>
-    {prices.length > 0 && past && <div className="st-bar"><span><small>{prices.length > 1 ? 'بطاقات عنوان، تبدأ من' : cards[0].name}</small><Money value={Math.min(...prices)} /></span><Link to="/#cards" className="st-btn is-accent">اشترِ بطاقتك</Link></div>}
+    {prices.length > 0 && past && <div className="st-bar"><span><small>{prices.length > 1 ? 'بطاقات عنوان، تبدأ من' : cards[0].name}</small><Money value={Math.min(...prices)} /></span><Link to="/#buy" className="st-btn is-accent">اشترِ بطاقتك</Link></div>}
   </>;
 }
 
@@ -299,12 +299,13 @@ function Product() {
 }
 
 function Scroll() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
   useEffect(() => {
     document.title = pathname.startsWith('/product/') ? `${storeProduct(pathname.split('/')[2])?.name ?? 'المنتج'} | متجر عنوان` : pathname === '/checkout' ? 'إتمام الطلب | متجر عنوان' : pathname === '/order' ? 'طلبك | متجر عنوان' : 'متجر عنوان | بطاقات أعمال ذكية';
     const target = pathname === '/' && /^#[a-z]+$/.test(hash) ? document.querySelector(hash) : null;
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
-  }, [pathname, hash]);
+    // `key` is new on every tap, so the same link works again after scrolling back up.
+  }, [pathname, hash, key]);
   return null;
 }
 

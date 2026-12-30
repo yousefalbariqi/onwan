@@ -81,8 +81,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 }
 
 // Words and pictures of each product. Its price and availability come from the server.
-export const PRODUCT_COPY: Record<StoreProductId, { short: string; suits: string; long: string; badge: string; images: { src: string; alt: string }[]; receives: string[]; use: string; delivery: string }> = {
+export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string; suits: string; long: string; badge: string; images: { src: string; alt: string }[]; receives: string[]; use: string; delivery: string }> = {
   'nfc-card': {
+    line: 'لمسة وحدة، ويعرف عميلك كل شيء عنك.',
     short: 'بطاقة ملموسة تقرّبها من جوال عميلك وتنفتح صفحتك، ومعها بطاقة لمحفظة جوالك.',
     suits: 'تناسبك إذا تقابل عملاءك وجهًا لوجه: زيارات، معارض، محل.',
     long: 'قرّبها من الجوال، ويضغط عميلك على الإشعار ويشوف كل شيء عنك. وإذا تغيّر رقمك تعدّل الصفحة، والبطاقة نفسها تبقى.',
@@ -93,6 +94,7 @@ export const PRODUCT_COPY: Record<StoreProductId, { short: string; suits: string
     delivery: 'يوصلك رمز التفعيل بعد الدفع. فعّل صفحتك به أولًا، لأننا نربط البطاقة بصفحتك قبل ما نشحنها.',
   },
   'wallet-card': {
+    line: 'في جوالك اليوم، وعميلك يوصل لك بمسحة.',
     short: 'بطاقة في محفظة جوالك فقط، يمسح عميلك رمزها وتنفتح صفحتك.',
     suits: 'تناسبك إذا تبي تبدأ اليوم، بدون بطاقة ملموسة ولا شحن.',
     long: 'بطاقة رقمية تضيفها إلى Apple Wallet أو Google Wallet. تفتحها، ويمسح عميلك الرمز بكاميرته، وتنفتح له صفحتك.',
