@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Minus, Nfc, Palette, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, CheckCheck, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Minus, Nfc, Palette, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
 import { OnwanMark } from '../components/OnwanLogo';
 import { BRAND_PATHS } from '../lib/brandIcons';
 import { CODE_WHATSAPP, isStoreHost, ROOT_DOMAIN } from '../lib/site';
@@ -235,9 +235,13 @@ function Home() {
     <section className="st-ways" aria-labelledby="st-ways-title"><div className="st-wrap">
       <h2 id="st-ways-title">شاركها بالطريقة اللي تناسبك</h2>
       <ul>
-        <li className="is-card"><div className="st-way"><Shot name={nfc ? 'tap' : 'wallet'} alt="" sizes="(min-width: 861px) 900px, 160vw" /></div><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وين ما قابلت العالم.'}</p></li>
-        <li className="is-link"><div className="st-way" aria-hidden="true"><span>عطني رقمك وأعمالك</span><span className="is-mine"><i><img src="/store/person.jpg" alt="" width="320" height="320" loading="lazy" decoding="async" /><b>خالد<small>تصوير تجاري</small></b></i><em>تفضّل، كل شيء هنا</em><b dir="ltr">khalid.onwan.link</b></span></div><h3>رابط</h3><p>أرسله في الواتساب، أو حطه في حساباتك.</p></li>
-        <li className="is-qr"><div className="st-places">{PLACES.map(([src, name]) => <figure key={src}><img src={`/store/at-${src}.webp`} alt={`رمز QR على ${name}`} width="640" height="800" loading="lazy" decoding="async" /><figcaption>{name}</figcaption></figure>)}</div><h3>باركود</h3><p>صورة واحدة تطبعها وين ما كان العالم.</p></li>
+        <li className="is-card"><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وين ما قابلت العالم.'}</p><div className="st-way"><Shot name={nfc ? 'tap' : 'wallet'} alt="" sizes="(min-width: 861px) 900px, 160vw" /></div></li>
+        <li className="is-link"><h3>رابط</h3><p>أرسله في الواتساب، أو حطه في حساباتك.</p><div className="st-way st-chat" aria-hidden="true">
+          <div className="st-chat__top"><i>ن</i><b>نورة<small>متصلة الآن</small></b></div>
+          <span>عطني رقمك وأعمالك<time dir="ltr">9:41</time></span>
+          <span className="is-mine"><i><img src="/store/person.jpg" alt="" width="320" height="320" loading="lazy" decoding="async" /><b>خالد<small>تصوير تجاري</small></b></i><em>تفضّلي، كل شيء هنا</em><u dir="ltr">khalid.onwan.link</u><time dir="ltr">9:41 <CheckCheck size={16} /></time></span>
+        </div></li>
+        <li className="is-qr"><h3>باركود</h3><p>صورة واحدة تطبعها وين ما كان العالم.</p><div className="st-places">{PLACES.map(([src, name]) => <figure key={src}><img src={`/store/at-${src}.webp`} alt={`رمز QR على ${name}`} width="640" height="800" loading="lazy" decoding="async" /><figcaption>{name}</figcaption></figure>)}</div></li>
       </ul>
     </div></section>
 
