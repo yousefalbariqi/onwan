@@ -139,7 +139,7 @@ export function Totals() {
 const FEATURES: [typeof Link2, string, string][] = [
   [Link2, 'رابط باسمك', 'اسمك.onwan.link، ولا يتغير مهما عدّلت.'],
   [Palette, 'تصميم يشبهك', 'غيّر الألوان والخلفية والأزرار والخط.'],
-  [ContactRound, 'حفظ جهة الاتصال', 'يحفظ زائرك رقمك في جواله بضغطة.'],
+  [ContactRound, 'حفظ جهة الاتصال', 'العالم يحفظون رقمك بضغطة.'],
   [QrCode, 'رمز QR خاص', 'نزّله صورة، واطبعه على تغليفك أو كاونترك.'],
   [WalletCards, 'بطاقة في المحفظة', 'أضفها إلى Apple Wallet أو Google Wallet.'],
   [ChartNoAxesColumn, 'إحصائيات الزيارات', 'اعرف كم شخص زار صفحتك.'],
@@ -150,7 +150,7 @@ const faq = (renewal: number | null | undefined, nfc: boolean): [string, string]
   ['وش يصير بعد السنة؟', `ما نخصم منك شيئًا تلقائيًا. إذا حاب تكمل، تجدد من حسابك${renewal == null ? '' : ` بـ${amount(renewal)} ريال للسنة`} وتبقى صفحتك وبطاقتك تشتغل بنفس الرابط.`],
   nfc && ['متى تنشحن بطاقة NFC؟', 'بعد ما تفعّل صفحتك برمز التفعيل. نربط البطاقة بصفحتك أولًا ثم نشحنها، فكل ما فعّلت أسرع بدأنا أسرع.'],
   ['وش أستلم بعد الدفع؟', 'رمز تفعيل من ست خانات لكل بطاقة، يظهر لك مباشرة ونرسله على بريدك. تدخله في code.onwan.link وتجهّز صفحتك.'],
-  ['هل يحتاج عميلي تطبيق؟', `لا. يمسح رمز QR بكاميرا جواله، وتنفتح صفحتك في المتصفح.${nfc ? ' وبطاقة NFC تحتاج جوالًا يدعم التقنية.' : ''}`],
+  ['هل يحتاج العالم تطبيق عشان يفتحون صفحتي؟', `لا. يمسحون رمز QR بكاميرا الجوال، وتنفتح صفحتك في المتصفح.${nfc ? ' وبطاقة NFC تحتاج جوالًا يدعم التقنية.' : ''}`],
   ['أقدر أعدّل صفحتي بعد ما أنشرها؟', 'نعم، في أي وقت من الجوال أو الكمبيوتر، والرابط والبطاقة ما يتغيرون.'],
   ['أقدر أشتري أكثر من بطاقة؟', 'نعم. كل بطاقة لها رمز تفعيل مستقل وصفحة مستقلة، فتقدر تهديها أو توزعها على فريقك. البطاقة الثانية ما تكون نسخة احتياطية لنفس الصفحة.'],
 ] as (false | [string, string])[]).filter(item => item !== false);
@@ -219,7 +219,7 @@ function Home() {
       <div className="st-hero__copy">
         {offer !== null && <span className="st-badge is-offer">عرض الافتتاح</span>}
         <h1><span>بطاقة واحدة</span></h1>
-        <p>رقمك وواتسابك وأعمالك في صفحة باسمك. {nfc ? 'قرّب بطاقتك من جوال عميلك' : 'يمسح عميلك رمز بطاقتك'}، وتنفتح له.</p>
+        <p>رقمك وواتسابك وأعمالك في صفحة باسمك. {nfc ? 'قرّبها من أي جوال، ويشوفها العالم.' : 'العالم يمسحون بطاقتك، ويوصلون لك.'}</p>
         <div className="st-hero__go"><Link to="/#buy" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowDown size={21} /></Link>
           {prices.length > 0 && <span className="st-from">{prices.length > 1 && 'تبدأ من '}{offer !== null && <del><span className="st-sr">السعر السابق </span>{amount(offer)}</del>}<Money value={Math.min(...prices)} /></span>}</div>
       </div>
@@ -237,14 +237,14 @@ function Home() {
     <section className="st-ways" aria-labelledby="st-ways-title"><div className="st-wrap">
       <h2 id="st-ways-title">شاركها بالطريقة اللي تناسبك</h2>
       <ul>
-        <li className="is-card"><div className="st-way"><Shot name={nfc ? 'tap' : 'wallet'} alt="" sizes="(min-width: 861px) 900px, 160vw" /></div><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وقت ما تقابل عميلك.'}</p></li>
+        <li className="is-card"><div className="st-way"><Shot name={nfc ? 'tap' : 'wallet'} alt="" sizes="(min-width: 861px) 900px, 160vw" /></div><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وين ما قابلت العالم.'}</p></li>
         <li className="is-link"><div className="st-way" aria-hidden="true"><span>عطني رقمك وأعمالك</span><span className="is-mine"><i><img src="/store/person.jpg" alt="" width="320" height="320" loading="lazy" decoding="async" /><b>خالد<small>تصوير تجاري</small></b></i><em>تفضّل، كل شيء هنا</em><b dir="ltr">khalid.onwan.link</b></span></div><h3>رابط</h3><p>أرسله في الواتساب، أو حطه في حساباتك.</p></li>
-        <li className="is-qr"><div className="st-places">{PLACES.map(([src, name]) => <figure key={src}><img src={`/store/at-${src}.webp`} alt={`رمز QR على ${name}`} width="640" height="800" loading="lazy" decoding="async" /><figcaption>{name}</figcaption></figure>)}</div><h3>باركود</h3><p>صورة واحدة تطبعها وين ما كان عميلك.</p></li>
+        <li className="is-qr"><div className="st-places">{PLACES.map(([src, name]) => <figure key={src}><img src={`/store/at-${src}.webp`} alt={`رمز QR على ${name}`} width="640" height="800" loading="lazy" decoding="async" /><figcaption>{name}</figcaption></figure>)}</div><h3>باركود</h3><p>صورة واحدة تطبعها وين ما كان العالم.</p></li>
       </ul>
     </div></section>
 
     <section className="st-page" aria-labelledby="st-page-title"><div className="st-wrap">
-      <div className="st-page__head"><h2 id="st-page-title">عدّل صفحتك متى ما تبي، وبطاقتك ما تتغير</h2><p>تغيّر رقمك أو أسعارك؟ عدّلها من جوالك، ويشوف عميلك الجديد من نفس البطاقة. جرّبها:</p></div>
+      <div className="st-page__head"><h2 id="st-page-title">عدّل صفحتك متى ما تبي، وبطاقتك ما تتغير</h2><p>تغيّر رقمك أو أسعارك؟ عدّلها من جوالك، والعالم يشوفون الجديد من نفس البطاقة. جرّبها:</p></div>
       <PageDemo />
       <ul className="st-features">{FEATURES.map(([Icon, title, text]) => <li key={title}><Icon size={24} strokeWidth={1.8} aria-hidden="true" /><div><b>{title}</b><span>{text}</span></div></li>)}</ul>
     </div></section>
@@ -254,7 +254,7 @@ function Home() {
       <ol className="st-steps">
         <li><h3>اشترِ بطاقتك</h3><p>أضفها للسلة، واكتب جوالك وبريدك، وادفع.</p></li>
         <li><h3>فعّل صفحتك</h3><p>أدخل رمز التفعيل وجاوب على أسئلة بسيطة، وتجهز صفحتك.{nfc && ' بطاقة NFC نشحنها لك بعد هذه الخطوة.'}</p></li>
-        <li><h3>شارك عنوانك</h3><p>{nfc ? 'قرّب بطاقتك من الجوال، أو افتحها من محفظتك.' : 'افتح بطاقتك من محفظة جوالك، ويمسح عميلك الرمز.'}</p></li>
+        <li><h3>شارك عنوانك</h3><p>{nfc ? 'قرّب بطاقتك من الجوال، أو افتحها من محفظتك.' : 'افتح بطاقتك من محفظة جوالك، وخلّ العالم يمسحون الرمز.'}</p></li>
       </ol>
     </div></section>
 
