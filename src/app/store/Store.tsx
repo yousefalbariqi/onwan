@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, CheckCheck, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Minus, Nfc, Palette, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, CheckCheck, ContactRound, CreditCard, FileText, Link2, Mail, MapPin, MessageCircle, Nfc, Palette, Pencil, Phone, Plus, QrCode, ScanLine, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import { How } from './StoreHow';
 import { OnwanMark } from '../components/OnwanLogo';
 import { BRAND_PATHS } from '../lib/brandIcons';
 import { CODE_WHATSAPP, isStoreHost, ROOT_DOMAIN } from '../lib/site';
-import { MAX_QUANTITY, STORE_PRODUCTS, storeProduct, type StoreProductId } from '../../../shared/store';
+import { STORE_PRODUCTS, storeProduct, type StoreProductId } from '../../../shared/store';
 import { PageDemo } from './PageDemo';
 import { REVIEWS, SAMPLES } from './reviews';
 import { StoreCheckout } from './StoreCheckout';
@@ -19,15 +20,6 @@ export function PayMarks() {
   return <span className="st-marks" role="img" aria-label="مدى وفيزا وماستركارد وApple Pay">
     <i className="is-mada"><b /><b />mada</i><i className="is-visa">VISA</i><i className="is-mc"><b /><b /></i><i className="is-apple">Apple Pay</i>
   </span>;
-}
-
-export function Stepper({ id, value, onChange, min = 1 }: { id: StoreProductId; value: number; onChange: (value: number) => void; min?: number }) {
-  const name = storeProduct(id)!.name;
-  return <div className="st-stepper" role="group" aria-label={`كمية ${name}`}>
-    <button type="button" onClick={() => onChange(value + 1)} disabled={value >= MAX_QUANTITY} aria-label="زيادة"><Plus size={17} /></button>
-    <output aria-live="polite">{value}</output>
-    <button type="button" onClick={() => onChange(value - 1)} disabled={value <= min} aria-label="تقليل"><Minus size={17} /></button>
-  </div>;
 }
 
 function Price({ id }: { id: StoreProductId }) {
@@ -50,28 +42,15 @@ function PriceNote({ id }: { id: StoreProductId }) {
   return <small className="st-price-note">{!storeProduct(id)!.physical ? 'بدون شحن' : shipping == null ? 'تحتاج شحن' : shipping > 0 ? <>+ الشحن <Money value={shipping} /></> : 'الشحن مجاني'} · {renewal == null ? 'بدون تجديد تلقائي' : <>التجديد اختياري بـ<Money value={renewal} /> للسنة</>}</small>;
 }
 
-export function ManyNote({ id, quantity }: { id: StoreProductId; quantity: number }) {
-  return quantity > 1 ? <p className="st-many" role="status">{quantity === 2 ? 'بطاقتان' : `${quantity} بطاقات`} = {quantity === 2 ? 'صفحتان مستقلتان' : `${quantity} صفحات مستقلة`}. كل {storeProduct(id)!.physical ? 'بطاقة' : 'بطاقة رقمية'} لشخص.</p> : null;
-}
-
-function BuyButtons({ id, quantity = 1 }: { id: StoreProductId; quantity?: number }) {
-  const { catalog, lines, add, setQuantity, setCartOpen } = useShop();
+function BuyButtons({ id }: { id: StoreProductId }) {
+  const { catalog, lines, add, setCartOpen } = useShop();
   const navigate = useNavigate();
-  const [added, setAdded] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const inCart = lines.some(line => line.id === id);
   const ready = Boolean(catalog?.open && catalog.products.find(item => item.id === id)?.available);
   if (catalog && !ready) return <div className="st-buy"><a className="st-btn" href={whatsapp(`مرحبًا، بلّغوني إذا توفرت ${storeProduct(id)!.name}.`)} target="_blank" rel="noopener noreferrer"><MessageCircle size={19} />بلّغني إذا توفرت</a></div>;
   return <div className="st-buy">
-    <button type="button" className="st-btn is-accent" disabled={!ready} onClick={() => {
-      // «اشترِ الآن» never doubles what is already in the cart.
-      if (!lines.some(line => line.id === id) || quantity > 1) setQuantity(id, quantity);
-      navigate('/checkout');
-    }}>اشترِ الآن</button>
-    <button type="button" className="st-btn is-line" disabled={!ready} onClick={() => {
-      add(id, quantity); setAdded(true); setCartOpen(true);
-      clearTimeout(timer.current); timer.current = setTimeout(() => setAdded(false), 1600);
-    }}>{added ? <><Check size={19} />أُضيفت</> : <><ShoppingBag size={19} />أضف للسلة</>}</button>
+    <button type="button" className="st-btn is-accent" disabled={!ready} onClick={() => { add(id); navigate('/checkout'); }}>اشترِ الآن</button>
+    <button type="button" className="st-btn is-line" disabled={!ready} onClick={() => { add(id); setCartOpen(true); }}>{inCart ? <><Check size={19} />في السلة</> : <><ShoppingBag size={19} />أضف للسلة</>}</button>
   </div>;
 }
 
@@ -95,7 +74,7 @@ function Footer() {
 }
 
 function CartDrawer() {
-  const { cartOpen, setCartOpen, lines, catalog, totals, setQuantity, count } = useShop();
+  const { cartOpen, setCartOpen, lines, catalog, totals, remove, count } = useShop();
   const box = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
   useEffect(() => { const dialog = box.current; if (!dialog) return; if (cartOpen && !dialog.open) dialog.showModal(); if (!cartOpen && dialog.open) dialog.close(); }, [cartOpen]);
@@ -108,10 +87,9 @@ function CartDrawer() {
           const product = catalog?.products.find(item => item.id === line.id); const copy = PRODUCT_COPY[line.id];
           return <li key={line.id}>
             <span className={`st-thumb is-${line.id}`}><Shot name={copy.images[0].src} alt="" sizes="96px" /></span>
-            <div><b>{storeProduct(line.id)!.name}</b><small>صفحة لمدة سنة · {copy.badge}</small><ManyNote id={line.id} quantity={line.quantity} />
-              <div className="st-cart__row"><Stepper id={line.id} value={line.quantity} onChange={value => setQuantity(line.id, value)} />
-                {product?.price != null && <Money value={product.price * line.quantity} />}
-                <button type="button" className="st-cart__remove" onClick={() => setQuantity(line.id, 0)} aria-label={`حذف ${storeProduct(line.id)!.name}`}><Trash2 size={18} /></button></div>
+            <div><b>{storeProduct(line.id)!.name}</b><small>صفحة لمدة سنة · {copy.badge}</small>
+              <div className="st-cart__row">{product?.price != null && <Money value={product.price} />}
+                <button type="button" className="st-cart__remove" onClick={() => remove(line.id)} aria-label={`حذف ${storeProduct(line.id)!.name}`}><Trash2 size={18} /></button></div>
             </div>
           </li>;
         })}</ul>
@@ -152,7 +130,7 @@ const faq = (renewal: number | null | undefined, nfc: boolean): [string, string]
   ['وش أستلم بعد الدفع؟', 'رمز تفعيل من ست خانات لكل بطاقة، يظهر لك مباشرة ونرسله على بريدك. تدخله في code.onwan.link وتجهّز صفحتك.'],
   ['هل يحتاج العالم تطبيق عشان يفتحون صفحتي؟', `لا. يمسحون رمز QR بكاميرا الجوال، وتنفتح صفحتك في المتصفح.${nfc ? ' وبطاقة NFC تحتاج جوالًا يدعم التقنية.' : ''}`],
   ['أقدر أعدّل صفحتي بعد ما أنشرها؟', 'نعم، في أي وقت من الجوال أو الكمبيوتر، والرابط والبطاقة ما يتغيرون.'],
-  ['أقدر أشتري أكثر من بطاقة؟', 'نعم. كل بطاقة لها رمز تفعيل مستقل وصفحة مستقلة، فتقدر تهديها أو توزعها على فريقك. البطاقة الثانية ما تكون نسخة احتياطية لنفس الصفحة.'],
+  ['أقدر أشتري أكثر من بطاقة؟', 'الطلب الواحد فيه بطاقة وحدة من كل نوع. وإذا تبي بطاقات لفريقك، راسلنا على الواتساب.'],
 ] as (false | [string, string])[]).filter(item => item !== false);
 
 // `aside`: this card is not on sale while the other one is, so it steps back.
@@ -233,8 +211,9 @@ function Home() {
     <Reviews />
 
     <section className="st-ways" aria-labelledby="st-ways-title"><div className="st-wrap">
-      <h2 id="st-ways-title">شاركها بالطريقة اللي تناسبك</h2>
+      <h2 id="st-ways-title">جهّزها وشاركها بطريقتك</h2>
       <ul>
+        <li className="is-edit"><h3>تعديل</h3><p>أضف زر أو صورة، وغيّر اللون، وكله من جوالك.</p><div className="st-way"><Shot name="card-6" alt="شاشة تعديل الصفحة من الجوال" sizes="(min-width: 861px) 620px, 92vw" /></div></li>
         <li className="is-card"><h3>بطاقة</h3><p>{nfc ? 'ملموسة تقرّبها من الجوال، أو في محفظة جوالك.' : 'في محفظة جوالك، جاهزة وين ما قابلت العالم.'}</p><div className="st-way"><Shot name={nfc ? 'tap' : 'card-0'} alt="" sizes="(min-width: 861px) 900px, 160vw" /></div></li>
         <li className="is-link"><h3>رابط</h3><p>أرسله في الواتساب، أو حطه في حساباتك.</p><div className="st-way st-chat" aria-hidden="true">
           <div className="st-chat__top"><i>ن</i><b>نورة<small>متصلة الآن</small></b></div>
@@ -268,10 +247,12 @@ function Home() {
   </>;
 }
 
+const POINT_ICONS = { 'nfc-card': [CreditCard, Nfc, Pencil], 'wallet-card': [WalletCards, ScanLine, Zap] };
+
 function Product() {
   const { id } = useParams(); const product = storeProduct(id);
-  const [shown, setShown] = useState(0); const [quantity, setQuantity] = useState(1);
-  useEffect(() => { setShown(0); setQuantity(1); }, [id]);
+  const [shown, setShown] = useState(0);
+  useEffect(() => setShown(0), [id]);
   if (!product) return <Navigate to="/" replace />;
   const copy = PRODUCT_COPY[product.id]; const other = STORE_PRODUCTS.find(item => item.id !== product.id)!;
   const image = copy.images[shown] ?? copy.images[0]; const { catalog } = useShop(); const gone = Boolean(catalog) && !onSale(catalog, product.id); const offer = offerOf(catalog, product.id);
@@ -280,20 +261,20 @@ function Product() {
     <div className={`st-gallery is-${product.id}`}>
       <div className="st-gallery__main"><Shot key={image.src} name={image.src} alt={image.alt} eager /></div>
       <div className="st-gallery__thumbs">{copy.images.map((item, index) => <button key={item.src} type="button" aria-pressed={index === shown} aria-label={`الصورة ${index + 1}: ${item.alt}`} onClick={() => setShown(index)}><Shot name={item.src} alt="" sizes="96px" /></button>)}</div>
-      <p className="st-gallery__note" aria-live="polite">{image.note ?? <>الصور توضيحية.{product.physical && !gone && ' السعر لبطاقة واحدة.'}</>}</p>
+      <p className="st-gallery__note" aria-live="polite">{image.note ?? 'الصور توضيحية.'}</p>
     </div>
     <div className="st-info">
       {offer !== null ? <span className="st-badge is-offer">عرض الافتتاح</span> : !gone && <span className="st-badge">{product.physical ? <Truck size={16} /> : <Zap size={16} />}{copy.badge}</span>}
       <h1>{product.name}</h1>
       <Price id={product.id} /><PriceNote id={product.id} />
-      <p className="st-info__lead">{copy.short}</p>
-      <p>{copy.long} {copy.suits}</p>
-      {!gone && <div className="st-info__qty"><b>الكمية</b><Stepper id={product.id} value={quantity} onChange={setQuantity} /></div>}
-      <ManyNote id={product.id} quantity={quantity} />
-      <BuyButtons id={product.id} quantity={quantity} />
+      <p className="st-info__lead">{copy.line}</p>
+      <ul className="st-points">{copy.points.map((text, index) => { const Icon = POINT_ICONS[product.id][index]; return <li key={text}><Icon size={30} strokeWidth={1.7} aria-hidden="true" />{text}</li>; })}</ul>
+      <BuyButtons id={product.id} />
       <PayMarks />
-      <h2>وش تستلم</h2>
-      <ul className="st-checks">{copy.receives.map(item => <li key={item}><Check size={19} aria-hidden="true" />{item}</li>)}</ul>
+    </div>
+    <How id={product.id} />
+    <div className="st-get">
+      <div><h2>وش تستلم</h2><ul className="st-checks">{copy.receives.map(item => <li key={item}><Check size={19} aria-hidden="true" />{item}</li>)}</ul></div>
       <dl><div><dt>{product.physical ? <Truck size={21} /> : <Zap size={21} />}الاستلام</dt><dd>{copy.delivery}</dd></div><div><dt>{product.physical ? <Nfc size={21} /> : <QrCode size={21} />}الاستخدام</dt><dd>{copy.use}</dd></div></dl>
     </div>
     <Link to={`/product/${other.id}`} className={`st-other is-${other.id}`}><Shot name={PRODUCT_COPY[other.id].images[0].src} alt="" sizes="180px" /><span><small>شوف أيضًا</small><b>{other.name}</b>{PRODUCT_COPY[other.id].short}</span><ArrowLeft size={22} aria-hidden="true" /></Link>

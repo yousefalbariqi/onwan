@@ -57,7 +57,7 @@ export function StoreOrder() {
         <p>{status.emailed ? <>أرسلنا نسخة على <bdi>{status.email}</bdi></> : <>نرسل نسخة على <bdi>{status.email}</bdi>. احفظ الرمز عندك أيضًا.</>}</p>
       </section>
       {status.needsShipping && status.shippingStatus !== 'preparing' && <p className="st-note"><Truck size={22} aria-hidden="true" /><span><b>{SHIPPING[status.shippingStatus ?? ''] ?? 'نجهّز بطاقتك'}</b>{status.tracking && <> رقم التتبع: <bdi>{status.tracking}</bdi></>}</span></p>}
-      <dl className="st-totals">{status.items?.map(item => <div key={item.id}><dt>{item.name}</dt><dd>× {item.quantity}</dd></div>)}<div className="is-total"><dt>المدفوع</dt><dd><Money value={status.total ?? 0} /></dd></div></dl>
+      <dl className="st-totals">{status.items?.map(item => <div key={item.id}><dt>{item.name}</dt><dd>{item.quantity > 1 ? `× ${item.quantity}` : <Check size={18} aria-label="بطاقة واحدة" />}</dd></div>)}<div className="is-total"><dt>المدفوع</dt><dd><Money value={status.total ?? 0} /></dd></div></dl>
     </>}
     <Link to="/" className="st-more">العودة للمتجر</Link>
   </div>;
