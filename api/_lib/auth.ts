@@ -4,13 +4,14 @@ import crypto from 'node:crypto';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 const STAFF_SESSION_TTL_MS = 1000 * 60 * 60 * 12;
 
-export type SessionKind = 'staff' | 'partner' | 'creation';
+export type SessionKind = 'staff' | 'partner' | 'creation' | 'store';
 
 type SessionPayload = {
   userId: string;
   email: string;
   exp: number;
   sessionVersion?: number;
+  // `store` only proves a buyer's email at the shop's checkout; it opens nothing.
   // Staff and partner tokens are marked so they can never be used as a
   // beneficiary session (or the other way round).
   kind?: SessionKind;
@@ -42,7 +43,7 @@ export function createSessionToken(userId: string, email: string, kind?: Session
   const payload: SessionPayload = {
     userId,
     email,
-    exp: Date.now() + (kind === 'staff' ? STAFF_SESSION_TTL_MS : SESSION_TTL_MS),
+    exp: Date.now() + (kind === 'staff' || kind === 'store' ? STAFF_SESSION_TTL_MS : SESSION_TTL_MS),
     ...(kind ? { kind } : { sessionVersion }),
   };
 

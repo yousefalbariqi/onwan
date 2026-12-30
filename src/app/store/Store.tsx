@@ -7,6 +7,7 @@ import { OnwanMark } from '../components/OnwanLogo';
 import { BRAND_PATHS } from '../lib/brandIcons';
 import { CODE_WHATSAPP, isStoreHost, ROOT_DOMAIN } from '../lib/site';
 import { STORE_PRODUCTS, storeProduct, type StoreProductId } from '../../../shared/store';
+import { signupWithOrder } from '../lib/activation';
 import { PageDemo } from './PageDemo';
 import { REVIEWS, SAMPLES } from './reviews';
 import { StoreCheckout } from './StoreCheckout';
@@ -69,7 +70,7 @@ function Header() {
 function Footer() {
   return <footer className="st-footer"><div className="st-wrap">
     <div><Link to="/" className="st-brand"><OnwanMark /><span>عنوان</span></Link><p>بطاقات أعمال ذكية، وصفحة واحدة تجمع كل ما يعرّف بك.</p></div>
-    <nav aria-label="روابط مهمة"><a href={HELP} target="_blank" rel="noopener noreferrer">واتساب الدعم</a><a href={`${SITE}/terms`}>الشروط والأحكام</a><a href={`${SITE}/refund`}>الإلغاء والاسترجاع</a><a href={`${SITE}/privacy`}>الخصوصية</a></nav>
+    <nav aria-label="روابط مهمة"><a href={signupWithOrder()}>كمّل صفحتك</a><a href={HELP} target="_blank" rel="noopener noreferrer">واتساب الدعم</a><a href={`${SITE}/terms`}>الشروط والأحكام</a><a href={`${SITE}/refund`}>الإلغاء والاسترجاع</a><a href={`${SITE}/privacy`}>الخصوصية</a></nav>
     <div className="st-footer__pay"><PayMarks /><small>الدفع عبر بوابة جيديا</small></div>
   </div><VerifySeal /></footer>;
 }
@@ -127,8 +128,9 @@ const PLACES = [['counter', 'الكاونتر'], ['box', 'التغليف'], ['va
 const faq = (renewal: number | null | undefined, nfc: boolean): [string, string][] => ([
   nfc && ['وش الفرق بين البطاقتين؟', 'بطاقة NFC تعطيك الطريقتين: بطاقة ملموسة تقرّبها من الجوال، ومعها بطاقة لمحفظة جوالك. والرقمية للمحفظة فقط، وبدون شحن. الصفحة ومزاياها نفسها، فما تحتاج تشتري الاثنتين لنفس الشخص.'],
   ['وش يصير بعد السنة؟', `ما نخصم منك شيئًا تلقائيًا. إذا حاب تكمل، تجدد من حسابك${renewal == null ? '' : ` بـ${amount(renewal)} ريال للسنة`} وتبقى صفحتك وبطاقتك تشتغل بنفس الرابط.`],
-  nfc && ['متى تنشحن بطاقة NFC؟', 'بعد ما تفعّل صفحتك برمز التفعيل. نربط البطاقة بصفحتك أولًا ثم نشحنها، فكل ما فعّلت أسرع بدأنا أسرع.'],
-  ['وش أستلم بعد الدفع؟', 'رمز تفعيل من ست خانات لكل بطاقة، يظهر لك مباشرة ونرسله على بريدك. تدخله في code.onwan.link وتجهّز صفحتك.'],
+  nfc && ['متى تنشحن بطاقة NFC؟', 'بعد ما تنشر صفحتك. نربط البطاقة بها أولًا ثم نشحنها، فكل ما خلصتها أسرع بدأنا أسرع.'],
+  ['وش يصير بعد الدفع؟', 'تضغط «صمّم صفحتك» وتجاوب على أسئلة بسيطة، وتنطلق صفحتك وبطاقتك.'],
+  ['وقفت قبل ما أخلص، كيف أكمل؟', 'افتح «كمّل صفحتك» في آخر المتجر واكتب بريدك، أو اضغط الزر في رسالة الطلب. تكمل من حيث وقفت، ومن أي جهاز.'],
   ['هل يحتاج العالم تطبيق عشان يفتحون صفحتي؟', `لا. يمسحون رمز QR بكاميرا الجوال، وتنفتح صفحتك في المتصفح.${nfc ? ' وبطاقة NFC تحتاج جوالًا يدعم التقنية.' : ''}`],
   ['أقدر أعدّل صفحتي بعد ما أنشرها؟', 'نعم، في أي وقت من الجوال أو الكمبيوتر، والرابط والبطاقة ما يتغيرون.'],
   ['أقدر أشتري أكثر من بطاقة؟', 'الطلب الواحد فيه بطاقة وحدة من كل نوع. وإذا تبي بطاقات لفريقك، راسلنا على الواتساب.'],
@@ -206,7 +208,7 @@ function Home() {
     <section id="cards" ref={cardsRef} className="st-wrap st-section st-shop">
       <div className="st-title"><h2>اختر بطاقتك</h2><p>مع كل بطاقة صفحة باسمك لمدة سنة.{nfc && ' وبطاقة NFC تجمع لك البطاقة الملموسة وبطاقة المحفظة.'}</p></div>
       <div id="buy" className={`st-cards${lead ? ' is-lead' : ''}`}>{cards.map(product => <ProductCard key={product.id} id={product.id} aside={lead && !onSale(catalog, product.id)} />)}</div>
-      <ul className="st-trust"><li><BadgeCheck size={21} />صفحة لمدة سنة مع كل بطاقة</li><li><Zap size={21} />رمز التفعيل بعد الدفع مباشرة</li><li><ShieldCheck size={21} />دفع آمن عبر جيديا</li></ul>
+      <ul className="st-trust"><li><BadgeCheck size={21} />صفحة لمدة سنة مع كل بطاقة</li><li><Zap size={21} />تصمّم صفحتك بعد الدفع مباشرة</li><li><ShieldCheck size={21} />دفع آمن عبر جيديا</li></ul>
     </section>
 
     <Reviews />
@@ -235,7 +237,7 @@ function Home() {
       <div className="st-title"><h2>من الشراء إلى المشاركة</h2><Link to="/#buy" className="st-btn is-accent">{prices.length ? 'اشترِ بطاقتك' : 'شوف البطاقات'}<ArrowLeft size={19} /></Link></div>
       <ol className="st-steps">
         <li><h3>اشترِ بطاقتك</h3><p>أضفها للسلة، واكتب جوالك وبريدك، وادفع.</p></li>
-        <li><h3>فعّل صفحتك</h3><p>أدخل رمز التفعيل وجاوب على أسئلة بسيطة، وتجهز صفحتك.{nfc && ' بطاقة NFC نشحنها لك بعد هذه الخطوة.'}</p></li>
+        <li><h3>صمّم صفحتك</h3><p>جاوب على أسئلة بسيطة، وتشوفها تنبني قدامك.{nfc && ' بطاقة NFC نشحنها لك بعد هذه الخطوة.'}</p></li>
         <li><h3>شارك عنوانك</h3><p>{nfc ? 'قرّب بطاقتك من الجوال، أو افتحها من محفظتك.' : 'افتح بطاقتك من محفظة جوالك، وخلّ العالم يمسحون الرمز.'}</p></li>
       </ol>
     </div></section>

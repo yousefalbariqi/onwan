@@ -14,12 +14,12 @@ import '../../styles/creation-templates.css';
 import { isValidEmailAddress } from '../../../shared/accountRules';
 import { VerificationCodeInput } from '../components/VerificationCodeInput';
 import { TurnstileBox, useHumanOk } from '../lib/turnstile';
-import { bindCreationCode, clearCreationSession, creationSession, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
+import { bindCreationCode, openShopOrder, resumeShopOrder, clearCreationSession, creationSession, sendCreationCode, storeCreationSession, verifyCreationCode, type CreationSession } from '../lib/creationCloud';
 import { createGuestPageSource } from '../lib/creationDraftSource';
 import { ApiError, accountCall, checkUsername, signup } from '../lib/api';
 import { createPortal, flushSync } from 'react-dom';
 import { useSubscriptionPrices, priceLabel } from '../lib/subscriptionPrices';
-import { codeStartedBefore, forgetActivationCode, takeActivationCode } from '../lib/activation';
+import { codeStartedBefore, forgetActivationCode, forgetShopLink, keepShopBuyer, SHOP, shopLink, takeActivationCode } from '../lib/activation';
 import { CODE_WHATSAPP } from '../lib/site';
 import { startGeideaPopup } from './SubscriptionCheckout';
 import '../../styles/pay-sheet.css';
@@ -92,6 +92,9 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // A code bought in the Salla shop (28 Dec 2026): the same chat, with no plans or payment
   // at the end. The email comes first, so the code is theirs and every step is kept.
   const [activation, setActivation] = useState(() => onGift ? null : takeActivationCode());
+  // A buyer from store.onwan.link (owner, 30 Dec 2026) comes with the email proved and the
+  // year paid: the same questions, without the email, the plans or a code.
+  const shop = activation === SHOP;
   const [owned, setOwned] = useState(false);
   const [step, setStep] = useState(activation ? STEPS.length : 0);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -352,7 +355,8 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     // Typed answer → typed question (name → bio): the field changes element, so
     // focus moves to the new one inside this same tap and the keyboard stays up.
     const typingNow = Boolean(document.activeElement?.closest('.creation-chat__input'));
-    flushSync(() => { setText(''); setStep(next); });
+    // The shop already knows the buyer's name: it waits in the field, to keep or change.
+    flushSync(() => { setText(shop && STEPS[next].field === 'name' ? name : ''); setStep(next); });
     if (typingNow && STEPS[next].field) input.current?.focus({ preventScroll: true });
     // Back to the choices: put the keyboard away unless the next question needs typing.
     setTyping(false);
@@ -667,6 +671,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const finishLinks = (label: string) => {
     setMessages(items => [...items, { from: 'me', text: label }]);
     // Then the typing run: the name, then the bio.
+    if (shop) setText(name);
     setStep(NAME_STEP); show(askOf(NAME_STEP));
   };
   // Looks (owner, 10 Dec 2026): the same tiles as the old looks screen, inside
@@ -715,7 +720,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
 
   // Saving with the same cloud calls as the old email screen: send a code,
   // verify it (green boxes), then save this page to the verified mailbox.
-  type SaveMode = null | 'email' | 'fix' | 'code' | 'saving' | 'done' | 'existing' | 'link' | 'accounts' | 'terms' | 'activate' | 'refused' | 'plan';
+  type SaveMode = null | 'email' | 'fix' | 'code' | 'saving' | 'done' | 'existing' | 'link' | 'accounts' | 'terms' | 'activate' | 'refused' | 'nothing' | 'plan';
   const [saveMode, setSaveMode] = useState<SaveMode>(null);
   const [email, setEmail] = useState('');
   const [fixedEmail, setFixedEmail] = useState('');
@@ -755,21 +760,26 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   const saveNow = async (typed: string) => {
     if (sending || (!verified.current && typed.length !== 4)) return;
     setSending(true); setCodeError('');
+    let result: Awaited<ReturnType<typeof verifyCreationCode>> | undefined;
     try {
       if (!verified.current) {
-        const result = await verifyCreationCode(email, typed, undefined, activation ?? undefined);
-        if (result.existingAccount) { setSaveMode('existing'); say([activation ? 'بريدك عليه حساب من قبل 👋\nسجّل دخولك واكتب رمزك في خانة الكود وقت النشر، أو استخدم بريد ثاني.' : 'بريدك مرتبط بحساب موجود 👋\nسجّل الدخول وتصميمك محفوظ على هذا الجهاز.']); return; }
+        result = await verifyCreationCode(email, typed, undefined, shop ? undefined : activation ?? undefined);
+        if (result.existingAccount) { setSaveMode('existing'); say([result.paid ? 'عندك بطاقة مدفوعة ✓\nوبريدك عليه حساب من قبل. سجّل دخولك وانشر صفحتك بدون دفع.' : shop ? 'بريدك عليه حساب من قبل 👋\nسجّل دخولك وكمّل من صفحتك.' : activation ? 'بريدك عليه حساب من قبل 👋\nسجّل دخولك واكتب رمزك في خانة الكود وقت النشر، أو استخدم بريد ثاني.' : 'بريدك مرتبط بحساب موجود 👋\nسجّل الدخول وتصميمك محفوظ على هذا الجهاز.']); return; }
+        if (shop && !result.paid) { setCode(''); setSaveMode('nothing'); say(['ما لقينا بطاقة مدفوعة على هذا البريد.\nيمكن اشتريت ببريد ثاني؟']); return; }
         verified.current = result;
         setCodeOk(true);
         await new Promise(resolve => window.setTimeout(resolve, 450));
       }
       storeCreationSession(verified.current!);
-      if (activation) { openOwned(verified.current!.pageData as SavedChatPage | null); return; }
+      if (shop) { keepShopBuyer(); forgetShopLink(); }
+      if (activation) { openOwned(verified.current!.pageData as SavedChatPage | null, result?.name); return; }
+      // Bought in the shop, then started here as anyone would: nothing left to pay.
+      if (result?.paid) { keepShopBuyer(); setActivation(SHOP); setOwned(true); }
       setSaveMode('saving');
       await createGuestPageSource().saveDraft!(mergeWithDefaults(pageToSave()));
       setSlug(cleanLinkName(readableArabicSlug(name)) || linkFromEmail(email));
       setSaveMode('link');
-      show('تم! صفحتك محفوظة ✓'); show('اختر رابط صفحتك 🔗\nتشاركه مع مجتمعك، ويلقونك فيه بمحركات البحث.');
+      show(result?.paid ? 'عندك بطاقة مدفوعة ✓ وصفحتك محفوظة.' : 'تم! صفحتك محفوظة ✓'); show('اختر رابط صفحتك 🔗\nتشاركه مع مجتمعك، ويلقونك فيه بمحركات البحث.');
     } catch (problem) {
       const message = problem instanceof Error ? problem.message : 'ما قدرنا نحفظ صفحتك، جرّب مرة ثانية.';
       if (activation && codeProblem(problem, message)) return;
@@ -789,10 +799,39 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   };
   const askBuyerEmail = () => {
     setSaveMode('email');
-    say([codeStartedBefore() ? 'حياك من جديد 👋\nاكتب البريد اللي بدأت فيه، ونكمل من حيث وقفت.' : 'رمزك مقبول ✓ واشتراكك سنة مدفوع.\nاكتب بريدك، نربط رمزك فيه ونحفظ شغلك 💾']);
+    say([shop ? 'حياك الله 👋\nاكتب البريد اللي اشتريت فيه، ونكمل صفحتك.' : codeStartedBefore() ? 'حياك من جديد 👋\nاكتب البريد اللي بدأت فيه، ونكمل من حيث وقفت.' : 'رمزك مقبول ✓ واشتراكك سنة مدفوع.\nاكتب بريدك، نربط رمزك فيه ونحفظ شغلك 💾']);
+  };
+  // From the shop: the order's link opens the page; this device's own session does too.
+  const startFromShop = async () => {
+    const order = shopLink(), session = creationSession();
+    if (!order && !session) { askBuyerEmail(); return; }
+    setBotTyping(true);
+    try {
+      let page: SavedChatPage | null, buyer: string | undefined;
+      if (order) {
+        const result = await openShopOrder(order.id, order.key);
+        if (result.existingAccount) {
+          forgetActivationCode(); setEmail(result.email); setSaveMode('existing');
+          say([result.used ? 'صفحتك جاهزة من هذا الطلب ✓\nسجّل دخولك وعدّلها متى ما تبي.' : 'عندك بطاقة مدفوعة ✓\nوبريدك عليه حساب من قبل. سجّل دخولك وانشر صفحتك بدون دفع.']); return;
+        }
+        verified.current = result; page = result.pageData as SavedChatPage | null; buyer = result.name;
+      } else {
+        const result = await resumeShopOrder(session!);
+        verified.current = { ...session!, revision: result.revision }; page = result.pageData as SavedChatPage | null; buyer = result.name;
+      }
+      storeCreationSession(verified.current!); setEmail(verified.current!.email); keepShopBuyer(); forgetShopLink();
+      openOwned(page, buyer);
+    } catch (problem) {
+      setBotTyping(false);
+      const reason = (problem as { code?: string })?.code, message = problem instanceof Error ? problem.message : '';
+      if (reason === 'creation_completed') { setEmail(session?.email ?? ''); setSaveMode('existing'); say(['حسابك جاهز وباقي النشر ✓\nسجّل دخولك وانشر صفحتك بدون دفع.']); return; }
+      if (reason === 'order_stopped' || reason === 'order_unpaid' || reason === 'order_preparing') { setActivateError(message); setSaveMode('refused'); return; }
+      forgetShopLink(); askBuyerEmail();
+    }
   };
   // Back on the same device: the kept session opens the page with no new email code.
   const startWithCode = async (shopCode: string) => {
+    if (shopCode === SHOP) { await startFromShop(); return; }
     const session = creationSession();
     if (!session) { askBuyerEmail(); return; }
     setBotTyping(true);
@@ -809,24 +848,27 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     }
   };
   // The email is proved and the code is theirs: a new chat, or the one they left.
-  const openOwned = (page: SavedChatPage | null) => {
+  const openOwned = (page: SavedChatPage | null, buyer = '') => {
     const kept = page?.chat;
     if (page) {
       if (page.profileImage && page.profileImage !== '/template-samples/mark.svg') updatePageData({ profileImage: page.profileImage, profileStyle: page.profileStyle });
       setName(kept ? kept.name : page.name === 'صفحتي' ? '' : page.name); setBio(page.bio ?? ''); setAdded(page.links ?? []);
     }
+    const known = (kept?.name || (page && page.name !== 'صفحتي' ? page.name : '') || buyer).trim();
+    if (shop && known) setName(known);
     setOwned(true); setText('');
     if (!kept?.kind) {
       setSaveMode(null); setBioMode('ask'); setStep(0);
-      say([`${page ? 'حياك من جديد 👋' : 'تم ✓ رمزك صار مرتبط ببريدك.'}\n${STEPS[0].ask}`]);
+      say([`${page ? `حياك من جديد 👋${shop ? ' عندك بطاقة مدفوعة ✓' : ''}` : shop ? 'شكرًا لك، دفعتك وصلت ✓ خلنا نصمّم صفحتك.' : 'تم ✓ رمزك صار مرتبط ببريدك.'}\n${STEPS[0].ask}`]);
       return;
     }
     setKind(kept.kind); setThemeId(kept.themeId); setQueued(kept.queued ?? []); acctRaw.current = kept.raw ?? {}; setSlug(kept.slug ?? '');
-    const back = 'حياك من جديد 👋 شغلك محفوظ.\n';
+    const back = shop ? 'حياك من جديد 👋 عندك بطاقة مدفوعة، ونكمل من حيث وقفت.\n' : 'حياك من جديد 👋 شغلك محفوظ.\n';
     if (kept.stage === 'link') { setStep(STEPS.length); setBioMode('done'); setSaveMode('link'); say([`${back}اختر رابط صفحتك 🔗`]); return; }
     const at = Math.min(Math.max(kept.step, 0), STEPS.length - 1);
     setSaveMode(null); setStep(at);
     if (kept.stage === 'look') { setBioMode('done'); setTheming(true); say([`${back}اختر شكل صفحتك 🎨`]); return; }
+    if (shop && STEPS[at].field === 'name') setText(known);
     setBioMode('ask'); say([`${back}${askOf(at, kept.kind)}`]);
   };
   // The link step: format first (instant), then availability from the server.
@@ -898,7 +940,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     setActivating(true); setActivateError('');
     const began = Date.now();
     try {
-      await accountCall('checkout.redeem', { code: shopCode });
+      await accountCall('checkout.redeem', shopCode === SHOP ? { shop: true } : { code: shopCode });
       forgetActivationCode();
       (document.activeElement as HTMLElement | null)?.blur();
       setFinale(true);
@@ -906,7 +948,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     } catch (problem) {
       setActivating(false);
       const message = problem instanceof Error ? problem.message : 'ما قدرنا نفعّل صفحتك، جرّب مرة ثانية.';
-      if (problem instanceof ApiError && (['activation_used', 'activation_invalid', 'activation_bound'].includes(problem.code ?? ''))) {
+      if (problem instanceof ApiError && (['activation_used', 'activation_invalid', 'activation_bound', 'order_none'].includes(problem.code ?? ''))) {
         forgetActivationCode(); setCodeRefused(true);
         setActivateError(problem.code === 'activation_invalid' ? 'رمزك ما عاد يعمل.' : message);
         return;
@@ -971,6 +1013,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
       setTermsError(message);
     } finally { setTermsBusy(false); }
   };
+  const helpLink = `https://wa.me/${CODE_WHATSAPP}?text=${encodeURIComponent(shop ? 'مرحبًا، اشتريت من متجر عنوان وأبي أكمل صفحتي.' : 'مرحبًا، رمز اشتراكي من سلة ما تفعّل.')}`;
   const openPlans = () => { setMessages(items => [...items, { from: 'me', text: 'اختر اشتراكك' }]); setPlanView('pick'); say(['اختر اللي يناسبك 👇']); };
   const choosePlan = () => { setMessages(items => [...items, { from: 'me', text: planPick === 'annual' ? 'الاشتراك السنوي' : 'الاشتراك الشهري' }]); setPlanView('pay'); say(['تمام! راجع طلبك 🧾']); };
   const changeEmail = () => {
@@ -1063,8 +1106,8 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
   // ── Wide layout ──
   const stage = theming ? 5 : saveMode ? 6 : Math.min(step, STEPS.length - 1);
   // A shop buyer gives the email first and picks the link last, so theirs is one step longer.
-  const total = onGift ? 6 : activation ? 8 : 7;
-  const at = activation ? (saveMode && !owned ? 1 : stage + 2) : Math.min(stage + 1, total);
+  const total = onGift ? 6 : activation && !shop ? 8 : 7;
+  const at = shop ? (saveMode && !owned ? 1 : Math.min(stage + 1, total)) : activation ? (saveMode && !owned ? 1 : stage + 2) : Math.min(stage + 1, total);
   const canGoBack = wide && !botTyping && !sending && (theming || (!saveMode && step > 0 && !done) || (saveMode === 'email' && !activation));
   // One question back, with what was answered still in place.
   const stepBack = () => {
@@ -1088,7 +1131,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
     if (saveMode === 'code') return { status: '', title: codeOk ? 'تم التحقق ✓' : 'اكتب رمز التحقق', notes: [`أرسلناه إلى \u2068${email}\u2069`] };
     if (saveMode === 'saving') return { status: '', title: 'تم التحقق ✓', notes: ['نحفظ صفحتك…'] };
     if (saveMode === 'fix') return { status: '', title: 'تقصد هذا البريد؟', notes: [] };
-    if (saveMode === 'refused') return { status: '', title: 'رمزك ما يعمل', notes: [] };
+    if (saveMode === 'refused') return { status: '', title: shop ? 'طلبك يحتاج مراجعة' : 'رمزك ما يعمل', notes: [] };
     if (saveMode === 'activate') return { status: '', title: activating ? 'نفعّل صفحتك…' : 'باقي التفعيل', notes: [] };
     const words = chatHead(messages);
     if (stage === 0 && !kind) words.notes = [...words.notes, 'خطوات بسيطة، وتشوف صفحتك تنبني قدامك.'];
@@ -1406,15 +1449,20 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
         </div>}
         {saveMode === 'refused' && <div className="creation-chat__bio-card">
           <p role="alert" className="creation-chat__error">{activateError}</p>
-          <a className="creation-chat__bio-go creation-chat__link-btn" href={`https://wa.me/${CODE_WHATSAPP}?text=${encodeURIComponent('مرحبًا، رمز اشتراكي من سلة ما تفعّل.')}`} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a>
-          <button type="button" className="creation-chat__bio-back" onClick={() => window.location.reload()}>أكمل بدون رمز</button>
+          <a className="creation-chat__bio-go creation-chat__link-btn" href={helpLink} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a>
+          <button type="button" className="creation-chat__bio-back" onClick={() => window.location.reload()}>{shop ? 'جرّب مرة ثانية' : 'أكمل بدون رمز'}</button>
+        </div>}
+        {saveMode === 'nothing' && !botTyping && <div className="creation-chat__bio-card">
+          <button type="button" className="creation-chat__bio-go" onClick={changeEmail}>جرّب بريد ثاني</button>
+          <a className="creation-chat__bio-back creation-chat__link-btn" href={helpLink} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a>
+          <button type="button" className="creation-chat__bio-back" onClick={() => { forgetActivationCode(); clearCreationSession(); window.location.reload(); }}>صمّم الآن وادفع في الأخير</button>
         </div>}
         {saveMode === 'activate' && <div className="creation-chat__bio-card">
           {activating ? <p className="creation-chat__slug-status" role="status">نجهّز صفحتك…</p> : <>
             {activateError && <p role="alert" className="creation-chat__error">{activateError}</p>}
             <p className="creation-chat__slug-status">صفحتك وحسابك محفوظين.</p>
             {codeRefused
-              ? <a className="creation-chat__bio-go creation-chat__link-btn" href={`https://wa.me/${CODE_WHATSAPP}?text=${encodeURIComponent('مرحبًا، رمز اشتراكي من سلة ما تفعّل.')}`} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a>
+              ? <a className="creation-chat__bio-go creation-chat__link-btn" href={helpLink} target="_blank" rel="noopener noreferrer">راسلنا على الواتساب</a>
               : <button type="button" className="creation-chat__bio-go" onClick={() => activation && void activateWithCode(activation)}>جرّب مرة ثانية</button>}
             {codeRefused && <button type="button" className="creation-chat__bio-back" onClick={() => { setActivation(null); setSaveMode('plan'); }}>أكمل باختيار باقة</button>}
           </>}
@@ -1499,7 +1547,7 @@ function Chat({ onGift }: { onGift?: (page: PageData) => void }) {
         </div>}
         {/* 11 Dec 2026 (owner): someone who already has an account can leave from
             the first question only; once they answer, the chat no longer offers it. */}
-        {!onGift && !wide && current.cards && !typing && !botTyping && <a className="creation-chat__login" href="/login">عندك حساب؟ <b>سجّل دخولك</b></a>}
+        {!onGift && !wide && current.cards && !typing && !botTyping && !shop && <a className="creation-chat__login" href="/login">عندك حساب؟ <b>سجّل دخولك</b></a>}
         <div ref={spacer} className="creation-chat__room" aria-hidden="true" />
       </div>
       {!botTyping && (current.chips.length > 0 || (current.other && !typing)) && <div className="creation-chat__chips">

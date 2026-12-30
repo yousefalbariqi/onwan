@@ -15,7 +15,7 @@ function cleanLines(value: unknown): StoreLine[] {
   return [...new Set(ids)].map(id => ({ id, quantity: 1 }));
 }
 
-// The key that opens an order's codes: kept by the browser that bought it.
+// The key that opens an order and its page: kept by the browser that bought it.
 export const orderKey = (id: string) => read<Record<string, string>>(ORDERS_KEY, {})[id] ?? '';
 export const keepOrderKey = (id: string, key: string) => write(ORDERS_KEY, { ...read<Record<string, string>>(ORDERS_KEY, {}), [id]: key });
 
@@ -78,8 +78,8 @@ export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string;
     points: ['لمسة وتنفتح صفحتك', 'يحفظون رقمك بضغطة', 'عدّلها والبطاقة نفسها', 'اعرف عدد زياراتك'],
     badge: 'تحتاج شحن',
     images: [{ src: 'nfc', alt: 'بطاقة عنوان السوداء فوق بطاقة بلون بيج' }, { src: 'tap', alt: 'بطاقة عنوان قريبة من جوال وصفحة صاحبها مفتوحة' }, { src: 'hero', alt: 'بطاقة عنوان بجانب جوال' }],
-    receives: ['بطاقة NFC واحدة مرتبطة بصفحتك', 'صفحة باسمك لمدة سنة كاملة', 'رمز تفعيل يعمل مرة واحدة', 'بطاقة لمحفظة جوالك ورمز QR'],
-    delivery: 'رمز التفعيل بعد الدفع. فعّل صفحتك أول، وبعدها نشحن بطاقتك.',
+    receives: ['بطاقة NFC واحدة مرتبطة بصفحتك', 'صفحة باسمك لمدة سنة كاملة', 'بطاقة لمحفظة جوالك ورمز QR'],
+    delivery: 'بعد الدفع تصمّم صفحتك، وبعدها نشحن بطاقتك.',
   },
   'wallet-card': {
     line: 'في جوالك اليوم، والعالم يوصلون لك بمسحة.',
@@ -93,8 +93,8 @@ export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string;
       { src: 'card-4', alt: 'شاشة تعديل الصفحة من الجوال، وفيها إضافة زر أو صورة أو نص وتغيير اللون', note: 'عدّلها بنفسك من جوالك، في أي وقت.' },
       { src: 'card-5', alt: 'بطاقة المحفظة بثلاثة ألوان: فاتح وبرتقالي غامق وأخضر', note: 'لون بطاقتك من لون صفحتك.' },
     ],
-    receives: ['بطاقة لمحفظة جوالك', 'صفحة باسمك لمدة سنة كاملة', 'رمز تفعيل يعمل مرة واحدة', 'رمز QR تنزّله صورة وتطبعه'],
-    delivery: 'رمز التفعيل بعد الدفع مباشرة، وتضيف البطاقة من صفحتك.',
+    receives: ['بطاقة لمحفظة جوالك', 'صفحة باسمك لمدة سنة كاملة', 'رمز QR تنزّله صورة وتطبعه'],
+    delivery: 'بعد الدفع مباشرة تصمّم صفحتك، وتضيف البطاقة منها.',
   },
 };
 

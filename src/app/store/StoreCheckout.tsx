@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate } from 'react-router';
-import { Lock, ShoppingBag, Truck, X, Zap } from 'lucide-react';
+import { Check, Lock, ShoppingBag, Truck, X, Zap } from 'lucide-react';
 import { openGeidea } from '../lib/geideaPopup';
 import { checkCustomer, needsShipping, storeProduct, type StoreCustomer, type StoreErrors } from '../../../shared/store';
+import { VerificationCodeInput } from '../components/VerificationCodeInput';
+import { signupWithOrder } from '../lib/activation';
 import { ROOT_DOMAIN } from '../lib/site';
 import { PayMarks, Totals } from './Store';
 import { amount, keepOrderKey, Money, PRODUCT_COPY, Shot, storeCall, StoreError, useShop } from './shop';
 
-const FORM_KEY = 'onwan_store_form';
+const FORM_KEY = 'onwan_store_form', PROOF_KEY = 'onwan_store_proof';
 const EMPTY: StoreCustomer = { name: '', phone: '', email: '', city: '', district: '', address: '', note: '' };
 const ORDER: (keyof StoreCustomer)[] = ['name', 'phone', 'email', 'city', 'district', 'address', 'note'];
 type Started = { orderId: string; key: string; sessionId: string; scriptUrl: string; checkoutUrl?: string };
@@ -16,12 +18,50 @@ type Started = { orderId: string; key: string; sessionId: string; scriptUrl: str
 // What was typed survives a cancelled payment in this tab, and is gone when it closes.
 function saved(): StoreCustomer { try { return { ...EMPTY, ...JSON.parse(sessionStorage.getItem(FORM_KEY) ?? '{}') }; } catch { return EMPTY; } }
 
+// The email is proved once, before the payment (owner, 30 Dec 2026); nothing after it asks again.
+type Proof = { email: string; token: string };
+const mailOf = (form: StoreCustomer) => form.email.trim().toLowerCase();
+function savedProof(): Proof | null { try { return JSON.parse(sessionStorage.getItem(PROOF_KEY) ?? 'null'); } catch { return null; } }
+type Checked = { state: 'ready'; token: string } | { state: 'subscribed' } | { state: 'paid'; order: { id: string; key: string } };
+
+function EmailCheck({ email, wait: first, onProved, onClose }: { email: string; wait: number; onProved: (token: string) => void; onClose: () => void }) {
+  const box = useRef<HTMLDialogElement>(null);
+  const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
+  const [wait, setWait] = useState(first); const [found, setFound] = useState<Checked | null>(null);
+  useEffect(() => { const dialog = box.current!; if (!dialog.open) dialog.showModal(); dialog.querySelector('input')?.focus(); }, []);
+  useEffect(() => { if (!wait) return; const timer = setTimeout(() => setWait(wait - 1), 1000); return () => clearTimeout(timer); }, [wait]);
+  const check = async (value: string) => {
+    setCode(value); setError('');
+    if (value.length !== 4 || busy) return;
+    setBusy(true);
+    try {
+      const result = await storeCall<Checked>({ action: 'email-verify', email, code: value });
+      setFound(result); if (result.state === 'ready') setTimeout(() => onProved(result.token), 450);
+    } catch (problem) { setError((problem as Error).message); setCode(''); } finally { setBusy(false); }
+  };
+  const again = async () => {
+    setBusy(true); setError('');
+    try { setWait((await storeCall<{ retryAfter: number }>({ action: 'email-send', email })).retryAfter); setCode(''); } catch (problem) { setError((problem as Error).message); } finally { setBusy(false); }
+  };
+  return <dialog ref={box} className="st-verify" aria-labelledby="st-verify-title" onClose={onClose}>
+    <button type="button" className="st-verify__x" onClick={() => box.current?.close()} aria-label="إغلاق"><X size={22} /></button>
+    {found?.state === 'paid' ? <><h2 id="st-verify-title">عندك بطاقة مدفوعة</h2><p>ما تحتاج تدفع مرة ثانية. كمّل صفحتك من حيث وقفت.</p><a className="st-btn is-accent is-wide" href={signupWithOrder(found.order.id, found.order.key)}>كمّل صفحتك</a></>
+      : found?.state === 'subscribed' ? <><h2 id="st-verify-title">عندك صفحة على هذا البريد</h2><p>ما خصمنا منك شيء. ادخل حسابك لتعديل صفحتك أو تجديدها، أو اشترِ ببريد ثاني.</p><a className="st-btn is-accent is-wide" href={`https://${ROOT_DOMAIN}/login?email=${encodeURIComponent(email)}`}>ادخل حسابك</a><button type="button" className="st-verify__link" onClick={() => box.current?.close()}>استخدم بريد ثاني</button></>
+      : <><h2 id="st-verify-title">أكّد بريدك</h2><p>أرسلنا رمزًا من 4 أرقام على <bdi dir="ltr">{email}</bdi></p>
+        <VerificationCodeInput value={code} onChange={value => void check(value)} invalid={Boolean(error)} success={found?.state === 'ready'} disabled={busy || Boolean(found)} describedBy="st-verify-error" autoFocus />
+        <p id="st-verify-error" className="st-error" role="alert">{error}</p>
+        <div className="st-verify__row"><button type="button" className="st-verify__link" disabled={busy || wait > 0} onClick={() => void again()}>{wait > 0 ? <>إعادة الإرسال بعد <bdi>{wait}</bdi> ثانية</> : 'أرسل رمزًا جديدًا'}</button><button type="button" className="st-verify__link" onClick={() => box.current?.close()}>تعديل البريد</button></div></>}
+  </dialog>;
+}
+
 export function StoreCheckout() {
   const { catalog, lines, totals, reload, remove } = useShop();
   const [form, setForm] = useState(saved);
   const [errors, setErrors] = useState<StoreErrors>({});
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [proof, setProof] = useState(savedProof);
+  const [asking, setAsking] = useState<{ email: string; wait: number } | null>(null);
   const [gateway, setGateway] = useState(false);
   const sheet = useRef<HTMLDialogElement>(null);
   const id = useId(); const navigate = useNavigate();
@@ -46,9 +86,19 @@ export function StoreCheckout() {
     const wrong = checkCustomer(form, shipping); setErrors(wrong); setProblem('');
     const first = ORDER.find(key => wrong[key]);
     if (first) { document.getElementById(`${id}-${first}`)?.focus(); return; }
+    const email = mailOf(form);
+    if (proof?.email === email) { await open(proof.token); return; }
+    setBusy(true);
+    try { setAsking({ email, wait: (await storeCall<{ retryAfter: number }>({ action: 'email-send', email })).retryAfter }); }
+    catch (error) { setProblem((error as Error).message); }
+    setBusy(false);
+  };
+  const keep = (next: Proof | null) => { setProof(next); try { if (next) sessionStorage.setItem(PROOF_KEY, JSON.stringify(next)); else sessionStorage.removeItem(PROOF_KEY); } catch { /* private window */ } };
+  const open = async (emailToken: string) => {
+    if (!totals) return;
     setBusy(true);
     try {
-      const started = await storeCall<Started>({ action: 'checkout', lines, customer: form, expectedTotal: totals.total });
+      const started = await storeCall<Started>({ action: 'checkout', lines, customer: form, emailToken, expectedTotal: totals.total });
       keepOrderKey(started.orderId, started.key);
       if (started.checkoutUrl) {
         const target = new URL(started.checkoutUrl);
@@ -62,6 +112,8 @@ export function StoreCheckout() {
       sheet.current?.close();
       setProblem((error as Error).message); setBusy(false);
       if (error instanceof StoreError && (error.code === 'price_changed' || error.code === 'unavailable')) void reload();
+      // The proof is short-lived, and what the email holds may have changed: the next press checks it again.
+      if (error instanceof StoreError && ['email_unverified', 'already_paid', 'already_subscribed'].includes(error.code ?? '')) keep(null);
     }
   };
 
@@ -72,7 +124,7 @@ export function StoreCheckout() {
         {field('name', 'الاسم الكامل', { autoComplete: 'name' })}
         <div className="st-two">{field('phone', 'رقم الجوال', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', dir: 'ltr', placeholder: '05xxxxxxxx' })}
           {field('email', 'البريد الإلكتروني', { type: 'email', autoComplete: 'email', dir: 'ltr', placeholder: 'name@example.com' })}</div>
-        <p className="st-hint">نرسل رمز التفعيل على بريدك، فتأكد منه.</p>
+        {form.email && proof?.email === mailOf(form) ? <p className="st-hint is-ok"><Check size={17} aria-hidden="true" />تم تأكيد بريدك</p> : <p className="st-hint">نؤكد بريدك برمز قبل الدفع، وبه ترجع لصفحتك متى ما تبي.</p>}
       </fieldset>
       {shipping ? <fieldset disabled={busy}><legend>عنوان الشحن</legend>
         <div className="st-two">{field('city', 'المدينة', { autoComplete: 'address-level2' })}{field('district', 'الحي', { autoComplete: 'address-level3' })}</div>
@@ -89,10 +141,11 @@ export function StoreCheckout() {
       <Totals />
       {catalog && !totals && <p className="st-error" role="alert">أحد المنتجات غير متاح الآن. ارجع للسلة واحذفه.</p>}
       {problem && <p className="st-error" role="alert">{problem}</p>}
-      <button className="st-btn is-accent is-wide" disabled={busy || !totals || !catalog?.open}><Lock size={18} aria-hidden="true" />{busy ? 'نفتح صفحة الدفع…' : totals ? `ادفع ${amount(totals.total)} ريال` : 'ادفع'}</button>
+      <button className="st-btn is-accent is-wide" disabled={busy || !totals || !catalog?.open}><Lock size={18} aria-hidden="true" />{busy ? 'لحظة…' : totals ? `ادفع ${amount(totals.total)} ريال` : 'ادفع'}</button>
       <PayMarks />
       <p className="st-hint">تنتقل لصفحة جيديا الآمنة لإدخال بطاقتك. بالدفع توافق على <a href={`https://${ROOT_DOMAIN}/terms`} target="_blank" rel="noopener">الشروط</a> و<a href={`https://${ROOT_DOMAIN}/refund`} target="_blank" rel="noopener">سياسة الاسترجاع</a>.</p>
     </aside>
+    {asking && <EmailCheck email={asking.email} wait={asking.wait} onClose={() => setAsking(null)} onProved={token => { setAsking(null); keep({ email: asking.email, token }); void open(token); }} />}
     <dialog ref={sheet} className="st-gateway" aria-label="الدفع" onClose={() => { setGateway(false); setBusy(false); }}>
       <button type="button" onClick={() => sheet.current?.close()} aria-label="إلغاء الدفع"><X size={22} /></button>{gateway && <div id="geidea-checkout" />}
     </dialog>

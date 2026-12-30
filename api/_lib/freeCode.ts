@@ -5,6 +5,9 @@
 // The codes themselves are rows in discount_codes (PAY-03).
 // 28 Dec 2026: codes bought in the Salla shop (phase52) are spent here too, so a
 // page is activated in one place whichever code it came with.
+// 30 Dec 2026: a buyer from store.onwan.link has no code to type. `shop: true` spends the
+// paid order held by the account's own proved email.
+import { shopYearUsed, waitingShopOrder } from './shopOrders.js';
 import { isShopCode, notifyCodeAccepted, spendActivationCode, spentByUser } from './activationCodes.js';
 import { pool } from './db.js';
 import { HttpError } from './http.js';
@@ -62,15 +65,19 @@ export async function checkFreeCode(params: any, user: SessionUser) {
 }
 
 export async function redeemFreeCode(params: any, user: SessionUser) {
-  if (await spentByUser(params.code, user.id)) return { state: 'published', username: (await getPageDataByUserId(user.id))?.username, account: await getAccountSummary(user.id) };
-  const bought = await isShopCode(params.code, `user:${user.id}`);
+  const shop = params.shop === true;
+  if (shop ? await shopYearUsed(user.id) : await spentByUser(params.code, user.id)) return { state: 'published', username: (await getPageDataByUserId(user.id))?.username, account: await getAccountSummary(user.id) };
+  const order = shop ? await waitingShopOrder(user.email) : null;
+  if (shop && !order) throw new HttpError(409, 'ما لقينا بطاقة مدفوعة على بريد حسابك.', 'order_none');
+  const paidCode = order?.code ?? params.code;
+  const bought = shop || await isShopCode(paidCode, `user:${user.id}`);
   const client = await pool.connect(); let username: string | undefined;
   let spent: Awaited<ReturnType<typeof spendActivationCode>> | undefined;
   try {
     await client.query('begin');
     const check = await eligible(client, user.id, { lock: true, bought });
-    if (bought) spent = await spendActivationCode(client, params.code, user.id);
-    const code = spent ? `SALLA-${spent.code}` : (await freeCode(client, params.code, user.id, true)).code;
+    if (bought) spent = await spendActivationCode(client, paidCode, user.id);
+    const code = spent ? `${shop ? 'STORE' : 'SALLA'}-${spent.code}` : (await freeCode(client, params.code, user.id, true)).code;
     const page = (await client.query('select status,draft_json from pages where user_id=$1 for update', [user.id])).rows[0];
     const data = page?.draft_json ?? await getPageDataByUserId(user.id, client);
     if (!page || page.status === 'suspended' || !check.name || !data?.name?.trim() || data.editorForm) throw new HttpError(409, 'أكمل صفحتك واختر رابطها واحفظها أولًا.');
@@ -80,7 +87,7 @@ export async function redeemFreeCode(params: any, user: SessionUser) {
     await client.query("update pages set status='published',draft_json=null,draft_saved_at=null,draft_base_revision=null where user_id=$1", [user.id]);
     // A zero line in the ledger, so the administration sees how it was paid.
     await client.query(`insert into payments(user_id,kind,amount,reference,label,recorded_by) values($1,'subscription',0,$2,$3,'code')`,
-      [user.id, reference, bought ? `اشتراك سنوي مدفوع في سلة — رمز ${code.slice(6)}` : `اشتراك سنوي مجاني — كود ${code}`]);
+      [user.id, reference, shop ? `اشتراك سنوي مدفوع في متجر عنوان — رمز ${code.slice(6)}` : bought ? `اشتراك سنوي مدفوع في سلة — رمز ${code.slice(6)}` : `اشتراك سنوي مجاني — كود ${code}`]);
     if (!bought) await client.query('update discount_codes set used_count = used_count + 1 where code = $1', [code]);
     username = (await getPageDataByUserId(user.id, client))?.username;
     await client.query('commit');
