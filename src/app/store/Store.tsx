@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, CheckCheck, ContactRound, CreditCard, FileText, Link2, Mail, MapPin, MessageCircle, Nfc, Palette, Pencil, Phone, Plus, QrCode, ScanLine, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, BriefcaseBusiness, ChartNoAxesColumn, Check, CheckCheck, ContactRound, FileText, Link2, Mail, MapPin, MessageCircle, Nfc, Palette, Pencil, Phone, Plus, QrCode, ShieldCheck, ShoppingBag, Tag, Trash2, Truck, WalletCards, X, Zap } from 'lucide-react';
+import VerifySeal from '../components/VerifySeal';
 import { How } from './StoreHow';
 import { OnwanMark } from '../components/OnwanLogo';
 import { BRAND_PATHS } from '../lib/brandIcons';
@@ -39,7 +40,7 @@ function PriceNote({ id }: { id: StoreProductId }) {
   const { catalog } = useShop();
   if (catalog && !onSale(catalog, id)) return null;
   const shipping = catalog?.shippingPrice; const renewal = catalog?.renewalPrice;
-  return <small className="st-price-note">{!storeProduct(id)!.physical ? 'بدون شحن' : shipping == null ? 'تحتاج شحن' : shipping > 0 ? <>+ الشحن <Money value={shipping} /></> : 'الشحن مجاني'} · {renewal == null ? 'بدون تجديد تلقائي' : <>التجديد اختياري بـ<Money value={renewal} /> للسنة</>}</small>;
+  return <small className="st-price-note">{!storeProduct(id)!.physical ? 'صفحتك لمدة سنة' : shipping == null ? 'تحتاج شحن' : shipping > 0 ? <>+ الشحن <Money value={shipping} /></> : 'الشحن مجاني'} · {renewal == null ? 'بدون تجديد تلقائي' : <>التجديد اختياري بـ<Money value={renewal} /> للسنة</>}</small>;
 }
 
 function BuyButtons({ id }: { id: StoreProductId }) {
@@ -69,7 +70,7 @@ function Footer() {
   return <footer className="st-footer"><div className="st-wrap">
     <div><Link to="/" className="st-brand"><OnwanMark /><span>عنوان</span></Link><p>بطاقات أعمال ذكية، وصفحة واحدة تجمع كل ما يعرّف بك.</p></div>
     <nav aria-label="روابط مهمة"><a href={HELP} target="_blank" rel="noopener noreferrer">واتساب الدعم</a><a href={`${SITE}/terms`}>الشروط والأحكام</a><a href={`${SITE}/refund`}>الإلغاء والاسترجاع</a><a href={`${SITE}/privacy`}>الخصوصية</a></nav>
-    <div className="st-footer__pay"><PayMarks /><small>الدفع عبر بوابة جيديا</small></div>
+    <div className="st-footer__pay"><PayMarks /><small>الدفع عبر بوابة جيديا</small><VerifySeal /></div>
   </div></footer>;
 }
 
@@ -247,7 +248,7 @@ function Home() {
   </>;
 }
 
-const POINT_ICONS = { 'nfc-card': [CreditCard, Nfc, Pencil], 'wallet-card': [WalletCards, ScanLine, Zap] };
+const POINT_ICONS = { 'nfc-card': [Nfc, ContactRound, Pencil, ChartNoAxesColumn], 'wallet-card': [ContactRound, Pencil, ChartNoAxesColumn, QrCode] };
 
 function Product() {
   const { id } = useParams(); const product = storeProduct(id);
@@ -268,15 +269,11 @@ function Product() {
       <h1>{product.name}</h1>
       <Price id={product.id} /><PriceNote id={product.id} />
       <p className="st-info__lead">{copy.line}</p>
-      <ul className="st-points">{copy.points.map((text, index) => { const Icon = POINT_ICONS[product.id][index]; return <li key={text}><Icon size={30} strokeWidth={1.7} aria-hidden="true" />{text}</li>; })}</ul>
+      <ul className="st-points">{copy.points.map((text, index) => { const Icon = POINT_ICONS[product.id][index]; return <li key={text}><Icon size={27} strokeWidth={1.8} aria-hidden="true" />{text}</li>; })}</ul>
       <BuyButtons id={product.id} />
-      <PayMarks />
+      <div className="st-pay"><PayMarks /><VerifySeal className="is-over" /></div>
     </div>
     <How id={product.id} />
-    <div className="st-get">
-      <div><h2>وش تستلم</h2><ul className="st-checks">{copy.receives.map(item => <li key={item}><Check size={19} aria-hidden="true" />{item}</li>)}</ul></div>
-      <dl><div><dt>{product.physical ? <Truck size={21} /> : <Zap size={21} />}الاستلام</dt><dd>{copy.delivery}</dd></div><div><dt>{product.physical ? <Nfc size={21} /> : <QrCode size={21} />}الاستخدام</dt><dd>{copy.use}</dd></div></dl>
-    </div>
     <Link to={`/product/${other.id}`} className={`st-other is-${other.id}`}><Shot name={PRODUCT_COPY[other.id].images[0].src} alt="" sizes="180px" /><span><small>شوف أيضًا</small><b>{other.name}</b>{PRODUCT_COPY[other.id].short}</span><ArrowLeft size={22} aria-hidden="true" /></Link>
   </div>;
 }

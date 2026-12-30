@@ -71,21 +71,20 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 }
 
 // Words and pictures of each product. Its price and availability come from the server.
-export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string; points: [string, string, string]; badge: string; images: { src: string; alt: string; note?: string }[]; receives: string[]; use: string; delivery: string }> = {
+export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string; points: [string, string, string, string]; badge: string; images: { src: string; alt: string; note?: string }[]; receives: string[]; delivery: string }> = {
   'nfc-card': {
     line: 'لمسة وحدة، ويعرف العالم كل شيء عنك.',
     short: 'بطاقة ملموسة تقرّبها من أي جوال وتنفتح صفحتك، ومعها بطاقة لمحفظة جوالك.',
-    points: ['بطاقة ملموسة', 'تعمل باللمس', 'بياناتك تتعدّل'],
+    points: ['لمسة وتنفتح صفحتك', 'يحفظون رقمك بضغطة', 'عدّلها والبطاقة نفسها', 'اعرف عدد زياراتك'],
     badge: 'تحتاج شحن',
     images: [{ src: 'nfc', alt: 'بطاقة عنوان السوداء فوق بطاقة بلون بيج' }, { src: 'tap', alt: 'بطاقة عنوان قريبة من جوال وصفحة صاحبها مفتوحة' }, { src: 'hero', alt: 'بطاقة عنوان بجانب جوال' }],
     receives: ['بطاقة NFC واحدة مرتبطة بصفحتك', 'صفحة باسمك لمدة سنة كاملة', 'رمز تفعيل يعمل مرة واحدة', 'بطاقة لمحفظة جوالك ورمز QR'],
-    use: 'للجوالات اللي تدعم NFC. وغيرها يمسح رمز QR من جوالك.',
     delivery: 'رمز التفعيل بعد الدفع. فعّل صفحتك أول، وبعدها نشحن بطاقتك.',
   },
   'wallet-card': {
     line: 'في جوالك اليوم، والعالم يوصلون لك بمسحة.',
     short: 'بطاقة في محفظة جوالك فقط، يمسح العالم رمزها وتنفتح صفحتك.',
-    points: ['في محفظة جوالك', 'بدون تطبيق', 'بدون شحن'],
+    points: ['يحفظون رقمك بضغطة', 'عدّلها ورمزك نفسه', 'اعرف عدد زياراتك', 'اطبع رمزك وين ما تبي'],
     badge: 'بدون شحن',
     images: [
       { src: 'card-1', alt: 'بطاقة عنوان في محفظة الجوال، وبجانبها الصفحة التي تفتحها وشاشة تعديلها', note: 'بطاقة في محفظتك، وصفحة باسمك، وتعديل من جوالك.' },
@@ -95,7 +94,6 @@ export const PRODUCT_COPY: Record<StoreProductId, { line: string; short: string;
       { src: 'card-5', alt: 'بطاقة المحفظة بثلاثة ألوان: فاتح وبرتقالي غامق وأخضر', note: 'لون بطاقتك من لون صفحتك.' },
     ],
     receives: ['بطاقة لمحفظة جوالك', 'صفحة باسمك لمدة سنة كاملة', 'رمز تفعيل يعمل مرة واحدة', 'رمز QR تنزّله صورة وتطبعه'],
-    use: 'كاميرا الجوال تكفي، بدون أي تطبيق.',
     delivery: 'رمز التفعيل بعد الدفع مباشرة، وتضيف البطاقة من صفحتك.',
   },
 };
