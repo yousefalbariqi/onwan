@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { accountCall } from '../lib/api';
+import { setSessionToken } from '../lib/session';
 import { usePageContext } from '../context/PageContext';
 import { PasswordInput } from './PasswordInput';
 
@@ -21,7 +22,11 @@ export function TemporaryPasswordGate() {
             event.preventDefault();
             setBusy(true);
             setError('');
-            try { setAccount((await accountCall('password.replaceTemporary', { password })).account); }
+            try {
+              const response = await accountCall('password.replaceTemporary', { password });
+              setSessionToken(response.token);
+              setAccount(response.account);
+            }
             catch (err) { setError(err instanceof Error ? err.message : 'تعذر حفظ كلمة المرور.'); }
             finally { setBusy(false); }
           }}

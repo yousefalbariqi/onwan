@@ -74,9 +74,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     'Content-Type': 'application/json',
   };
 
-  if (options.authenticated || options.token) {
-    const token = options.token ?? getSessionToken();
+  const token = options.authenticated || options.token ? options.token ?? getSessionToken() : null;
 
+  if (options.authenticated || options.token) {
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
@@ -99,7 +99,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 
   if (!response.ok) {
     // 401: session expired. 403 "banned": the account was blocked (MOD-06).
-    if (options.authenticated && (response.status === 401 || payload?.code === 'banned')) {
+    // A late answer to a request sent before a password change carries the old
+    // token; it must not end the session that replaced it.
+    if (options.authenticated && token === getSessionToken() && (response.status === 401 || payload?.code === 'banned')) {
       clearSessionToken();
     }
 

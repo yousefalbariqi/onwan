@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { digitsOnly } from '../lib/digits';
 import { Account, accountCall, resendWait } from '../lib/api';
+import { setSessionToken } from '../lib/session';
 import { Group, Notice, PrimaryButton } from './ios';
 import { PasswordInput } from './PasswordInput';
 
@@ -262,7 +263,9 @@ export function AccountSecurity({ change, onAccount, onDone }: { change: Change;
 
   const submit = () => run(async () => {
     if (change === 'password') {
-      onDone((await accountCall('change.password', { code, password: value })).message);
+      const response = await accountCall('change.password', { code, password: value });
+      setSessionToken(response.token);
+      onDone(response.message);
     } else if (change === 'phone') {
       const response = await accountCall('change.phone', { code, phone: value });
       onAccount(response.account);

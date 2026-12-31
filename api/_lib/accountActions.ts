@@ -7,6 +7,7 @@ import { getEnv } from './runtime.js';
 import { demoPricesOn } from './demoPrices.js';
 import { getAccountSummary, getPlans, isPlan, pricePlan, isValidEmail, isValidPhone, normalizeEmail, normalizePhone, requestSubscription, startFreeTrial } from './account.js';
 import { shopOrderIfAny } from './shopOrders.js';
+import { createSessionToken } from './auth.js';
 import { pool } from './db.js';
 import { sendAdminEmail } from './email.js';
 import { HttpError } from './http.js';
@@ -572,14 +573,15 @@ const handlers: Record<string, Handler> = {
     const password = String(params.password ?? '');
     const passwordError = validatePassword(password);
     if (passwordError) throw new HttpError(400, passwordError);
-    const result = await pool.query(
-      "update users set password_hash = $2, must_change_password = false, updated_at = now() where id = $1 and to_jsonb(users)->>'must_change_password' = 'true' returning id",
+    const result = await pool.query<{ session_version: number }>(
+      "update users set password_hash = $2, must_change_password = false, session_version = session_version + 1, updated_at = now() where id = $1 and to_jsonb(users)->>'must_change_password' = 'true' returning session_version",
       [user.id, hashPassword(password)],
     );
     if (!result.rowCount) throw new HttpError(409, 'لا توجد كلمة مرور مؤقتة لتغييرها.');
-    return { account: await getAccountSummary(user.id) };
+    return { token: createSessionToken(user.id, user.email ?? '', undefined, result.rows[0].session_version), account: await getAccountSummary(user.id) };
   },
 
+  // A new password signs out every other device; this one goes on with the new token.
   'change.password': async (params, user) => {
     const password = String(params.password ?? '');
     const passwordError = validatePassword(password);
@@ -587,9 +589,15 @@ const handlers: Record<string, Handler> = {
     if (passwordError) throw new HttpError(400, passwordError);
 
     await requireChangeCode(user, params.code);
-    await pool.query('update users set password_hash = $2, updated_at = now() where id = $1', [user.id, hashPassword(password)]);
+    const updated = await pool.query<{ session_version: number }>(
+      'update users set password_hash = $2, session_version = session_version + 1, updated_at = now() where id = $1 returning session_version',
+      [user.id, hashPassword(password)],
+    );
 
-    return { message: 'تم تغيير كلمة المرور.' };
+    return {
+      token: createSessionToken(user.id, user.email ?? '', undefined, updated.rows[0].session_version),
+      message: 'تم تغيير كلمة المرور، وسجّلنا خروج أجهزتك الأخرى.',
+    };
   },
 
   'change.phone': async (params, user) => {

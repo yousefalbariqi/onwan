@@ -17,7 +17,7 @@ function setup() {
     if (sql.includes('update users')) {
       assert.match(sql, /session_version = session_version \+ 1/);
       assert.match(sql, /password_hash = \$2/);
-      return { rows: [{ session_version: ++version }] };
+      return { rowCount: 1, rows: [{ session_version: ++version }] };
     }
     return { rows: [{ id: 'customer', email: 'test@example.invalid', phone: '0512345678', status: 'active', session_version: version }] };
   } };
@@ -34,7 +34,7 @@ function setup() {
     '../_lib/session.js': sessions,
   }).default;
   const check = async token => { const res = response(); const user = await sessions.requireUser({ headers: { authorization: `Bearer ${token}` } }, res); return { user, res }; };
-  return { auth, reset, check };
+  return { auth, reset, check, pool };
 }
 test('reset revokes every previous customer session and preserves the new one across repeated resets', async () => {
   const { auth, reset, check } = setup();
@@ -62,3 +62,25 @@ test('customer validation still rejects staff and partner tokens', async () => {
   const { auth, check } = setup();
   for (const kind of ['staff', 'partner', 'creation']) assert.equal((await check(auth.createSessionToken('customer', 'test@example.invalid', kind))).res.statusCode, 401);
 });
+
+// A password chosen from inside the account ends the other sessions too, and
+// the device that chose it goes on with the token it gets back.
+for (const [action, params] of [['change.password', { code: '7392' }], ['password.replaceTemporary', {}]]) {
+  test(`${action} signs out every other device and keeps this one`, async () => {
+    const { auth, check, pool } = setup();
+    const unused = new Proxy({}, { get: () => () => undefined });
+    const account = load('api/_lib/accountActions.ts', {
+      ...Object.fromEntries([...fs.readFileSync('api/_lib/accountActions.ts', 'utf8').matchAll(/from '([^']+)'/g)].map(m => [m[1], unused])),
+      './auth.js': auth, './db.js': { pool }, './http.js': load('api/_lib/http.ts', {}),
+      './otp.js': { consumeCode: async () => true },
+      './account.js': { getAccountSummary: async () => ({}) },
+      './password.js': { validatePassword: () => null, hashPassword: () => 'test-hash' },
+    });
+    const thisDevice = auth.createSessionToken('customer', 'test@example.invalid');
+    const otherDevice = auth.createSessionToken('customer', 'test@example.invalid');
+    const { user } = await check(thisDevice);
+    const answer = await account.runAccountAction(action, { ...params, password: 'Strong-Pass2026' }, user);
+    assert.equal((await check(otherDevice)).res.statusCode, 401);
+    assert.ok((await check(answer.token)).user);
+  });
+}

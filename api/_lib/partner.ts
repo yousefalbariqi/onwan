@@ -571,7 +571,7 @@ const handlers: Record<string, Handler> = {
       if (!(await consumeCode(row.email, 'verify_email', String(params.code ?? '')))) throw await codeFailure(row.email, 'verify_email');
       const used = await pool.query('update account_setup_tokens set used_at = now() where token_hash = $1 and used_at is null returning 1', [tokenHash]);
       if (!used.rowCount) throw new HttpError(409, 'استُخدم هذا الرابط للتو. سجّل الدخول.');
-      const updatedUser = await pool.query<{ session_version: number }>('update users set password_hash = $2, email_verified_at = coalesce(email_verified_at, now()), updated_at = now() where id = $1 returning session_version', [row.user_id, hashPassword(password)]);
+      const updatedUser = await pool.query<{ session_version: number }>('update users set password_hash = $2, session_version = session_version + 1, email_verified_at = coalesce(email_verified_at, now()), updated_at = now() where id = $1 returning session_version', [row.user_id, hashPassword(password)]);
       return {
         token: createSessionToken(row.user_id, row.email, undefined, updatedUser.rows[0].session_version),
         pageData: await getPageDataByUserId(row.user_id),
@@ -603,7 +603,7 @@ const handlers: Record<string, Handler> = {
       }
 
       const user = await pool.query<{ email: string; session_version: number }>(
-        'update users set password_hash = $2, updated_at = now() where id = $1 returning email, session_version',
+        'update users set password_hash = $2, session_version = session_version + 1, updated_at = now() where id = $1 returning email, session_version',
         [userId, hashPassword(password)],
       );
 

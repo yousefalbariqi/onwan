@@ -71,7 +71,7 @@ export default async function handler(req: any, res: any) {
           // A lost response can be retried, but the scoped token alone must never
           // become a reusable login credential after account completion.
           await assertNotLocked('creation_complete', email);
-          const owner = (await client.query('select password_hash from users where id=$1', [lockedCreation.account_user_id])).rows[0];
+          const owner = (await client.query('select password_hash, session_version from users where id=$1', [lockedCreation.account_user_id])).rows[0];
           // A passwordless account retried from the same chat (lost response) gets
           // back in once more, but only while it still has no password.
           const retry = passwordless && owner && !owner.password_hash;
@@ -80,7 +80,7 @@ export default async function handler(req: any, res: any) {
           userId = lockedCreation.account_user_id;
           await client.query('commit');
           const pageData = (await loadDraft(userId))?.pageData ?? await getPageDataByUserId(userId);
-          sendJson(res, 200, { token: createSessionToken(userId, email), pageData, account: await getAccountSummary(userId) });
+          sendJson(res, 200, { token: createSessionToken(userId, email, undefined, owner.session_version), pageData, account: await getAccountSummary(userId) });
           return;
         }
         if (!lockedCreation.page_json) throw new HttpError(400, 'احفظ التصميم قبل إكمال الحساب.');
